@@ -17,7 +17,7 @@ def step(w):
     if w.policy.auto_rate and w.month % 3 == 0:
         boom = (w.demand - w.normal) * 100                       # 소비가 평소보다 몇 % 많나
         house = (w.price / w.year_price[0] - 1).mean() * 100     # 1년 집값 상승률
-        want = w.policy.start_rate + 0.5 * boom + 0.1 * house
+        want = w.policy.start_rate + w.rule.react[0] * boom + w.rule.react[1] * house
         if abs(want - w.rate) >= 0.25:
             w.rate = float(np.clip(w.rate + 0.25 * np.sign(want - w.rate), 0.5, 6.0))
     w.loan_rate = w.rate + SPREAD

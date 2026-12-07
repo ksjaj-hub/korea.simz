@@ -27,6 +27,7 @@ class Policy:
     shock: float = 0.0                             # 첫 달에 갑자기 바꾸는 금리 (%p)
     auto_rate: bool = True                         # 중앙은행이 경기를 보고 금리를 바꾼다
     ltv: tuple = (0.40, 0.70)                      # 집값 대비 대출 한도 (서울=규제지역, 그 외)
+    first: tuple = (0.70, 0.70)                    # 생애최초 구입자의 LTV. 10·15 대책도 규제지역 70% 유지 (금융위 FAQ 2025-10-17)
     dsr: tuple = (0.40, 0.40)                      # 1년 원리금 / 1년 소득 한도 (서울, 그 외)
     cap: bool = True                               # 서울 집값 구간별 대출 금액 상한
     stress: tuple = (3.0, 1.5)                     # 한도 계산 때 더하는 금리 (%p)
@@ -43,12 +44,21 @@ class Rule:
     news: float = 2.0
     cut: float = 0.2            # 걱정이 최대일 때 줄이는 소비
     quit: float = 0.006         # 매달 일을 그만두거나 잃는 비율
-    find: float = 0.2775          # 매달 새 일을 찾는 비율 (맞춤)
-    buy: tuple = (0.0374, 0.0343)   # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
-    sell: float = 0.0064         # 집주인이 집을 내놓는 비율 (맞춤)
+    find: float = 0.2793         # 매달 새 일을 찾는 비율 (맞춤)
+    buy: tuple = (0.046, 0.0334)   # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
+    sell: float = 0.0065         # 집주인이 집을 내놓는 비율 (맞춤)
     price: float = 1.0          # 살 사람이 많을 때 집값이 오르는 속도
     rate: float = 0.15          # 대출금리 1%p가 오르면 집 보러 가는 사람이 줄어드는 정도
     memory: float = 0.1         # 시작할 때 지난 분기 집값 변화를 얼마나 믿나 (variables/mood.py)
+    # 아래는 모두 가정(D)이다. 민감도 분석(sensitivity.py)이 이 값들을 흔든다. 화면 엔진(web/engine.js)에는 기본값이 숫자로 박혀 있다
+    hope: float = 2.5           # 집값 기대가 사고팔 마음을 바꾸는 정도
+    fear: float = 1.5           # 경기 걱정이 살 마음을 줄이는 정도
+    pull: float = 3.0           # 집값이 오르면 살 마음이 줄어드는 정도 (집값^-pull)
+    push: float = 2.0           # 집값이 오르면 팔 마음이 커지는 정도 (집값^push)
+    typical: float = 0.3        # '보통 첫 집'으로 보는 집값 순위 (아래에서 30%)
+    richer: float = 0.05        # 집값 1%가 오를 때 집주인이 더 쓰는 몫 (%)
+    jeonse: float = 0.7         # 전세 가구 금융자산 중 보증금 몫
+    react: tuple = (0.5, 0.1)   # 중앙은행이 소비 격차, 집값 상승률에 반응하는 정도
 
 
 @dataclass

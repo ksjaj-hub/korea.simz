@@ -41,7 +41,7 @@ def payment(w):
 def household(w):
     """번 돈에서 빚과 월세를 먼저 내고, 남은 돈으로 학원비와 생활비를 쓴다."""
     pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
-    richer = np.where(w.tenure == OWN, 0.05 * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
+    richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
     mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
     want = w.usual * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - w.pay_usual)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
