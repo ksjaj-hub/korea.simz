@@ -53,7 +53,7 @@
 <body>
 <main>
   <h1>정책 실험실 <small>1단계 · 한국</small></h1>
-  <p class="sub">정책 하나만 바꾼 한국과 바꾸지 않은 한국(기준 세계)을 같은 운(시드)으로 짝지어 24개월 돌리고, 그 차이를 봅니다. 가상의 2,250집(한 집 = 실제 약 1만 가구)으로 계산합니다.</p>
+  <p class="sub">정책 하나만 바꾼 한국과 바꾸지 않은 한국(기준 세계)을 같은 운(시드)으로 짝지어 24개월 돌리고, 그 차이를 봅니다. 가상의 2만 2,500집(한 집 = 실제 약 1천 가구)으로 계산합니다.</p>
   <div class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</div>
 
   <section class="card" aria-label="정책 고르기">
@@ -78,11 +78,11 @@
         <label for="scenario">두 세계에 같이 일어나는 일</label>
         <select id="scenario">
           <option value="none">평소 (특별한 일 없음)</option>
-          <option value="worry">경기가 나빠진다는 소문 (300집이 처음 들음)</option>
+          <option value="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</option>
         </select>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 경기와 집값을 보고 금리를 석 달마다 조정</span></label>
         <label for="seeds" style="margin-top:8px">시드(서로 다른 운) 수</label>
-        <select id="seeds"><option value="30">30개 (약 10초)</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select>
+        <select id="seeds"><option value="30">30개</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select>
       </div>
     </div>
     <div class="buttons">
@@ -121,9 +121,7 @@
     </ul>
   </section>
 </main>
-<script src="engine.js"></script>
 <script src="lab.js"></script>
-<script src="homes.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -149,28 +147,24 @@
   }
   for (const id of ["rate", "ltv", "coupon"]) $(id).addEventListener("input", labels);
 
-  // 기준 세계는 정책과 상관없으니 (상황, 자동 조정)마다 한 번만 계산해 둔다
-  const cache = {};
-  const tick = () => new Promise(r => setTimeout(r, 0));
+  // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
+  const q = new URLSearchParams(location.search);
+  Lab.start({ pyodide: q.get("pyodide") || undefined });
   let busy = false;
   async function go() {
     if (busy) return; busy = true; $("go").disabled = true;
-    const c = read(), n = +$("seeds").value, b = Lab.baseOf(c), key = b.scenario + "|" + b.auto;
+    const c = read(), n = +$("seeds").value;
     // 슬라이더 값을 정확히 기준값으로 맞춘다 (소수 오차로 차이가 생기지 않게)
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
-    const base = cache[key] = cache[key] || [], pol = [], todo = n * 2;
-    let done = 0;
     const t0 = performance.now();
-    for (let s = 1; s <= n; s++) {
-      if (!base[s - 1]) { base[s - 1] = Lab.world(HOMES, s, b); await tick(); }
-      done++;
-      pol.push(Lab.world(HOMES, s, c)); done++;
-      $("prog").style.width = (done / todo * 100) + "%"; $("status").textContent = `계산 중 ${s}/${n}`;
-      await tick();
+    $("status").textContent = "계산 준비 중 (처음에는 파이썬을 내려받아요)";
+    try {
+      const r = await Lab.experiment(c, n, done => { $("prog").style.width = (done / n * 100) + "%"; $("status").textContent = `계산 중 ${done}/${n}`; });
+      draw(r, c, n);
+      $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
+    } catch (e) {
+      $("status").textContent = "계산 실패: " + e.message;
     }
-    const r = Lab.summarize(base.slice(0, n), pol);
-    draw(r, c, n);
-    $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     busy = false; $("go").disabled = false;
   }
 
@@ -207,7 +201,7 @@
       </section>`;
     }).join("");
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
-    const row = (name, g) => `<tr><td>${name} <small>${g.homes}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
+    const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
     $("groups").innerHTML = `<tr><th>소득 5분위</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
       <tr><th>점유 형태</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
   }

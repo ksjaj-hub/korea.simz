@@ -2,12 +2,14 @@
 import numpy as np
 from base import OLD, dice
 
-BIG, SMALL = 5, 250             # 회사 수 (가정). 앞의 5개가 대기업
+BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
+PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
 
 
 def setup(w):
     w.works = (w.age < OLD) | (dice(7, 0, 120, w.ids) < 0.4)     # 60세 이상은 40%가 일한다고 가정
     staff = np.flatnonzero(w.works)
+    small = round(w.n / PER_SMALL)
     n_big = round(0.159 * len(staff))                            # 대기업 비중 15.9% (현대경제연구원)
     noise = -np.log(-np.log(dice(7, 0, 121, staff).clip(1e-12, 1 - 1e-12)))
     lo, hi = 0.0, 10.0                                           # 대기업 소득이 중소기업의 1.7배가 되게 맞춘다
@@ -19,9 +21,9 @@ def setup(w):
     w.wage_ratio = ratio
     w.firm = np.full(w.n, -1)                                    # -1 = 회사에 안 다님
     w.firm[staff[rank[:n_big]]] = (dice(7, 0, 122, staff[rank[:n_big]]) * BIG).astype(int)
-    w.firm[staff[rank[n_big:]]] = BIG + (dice(7, 0, 122, staff[rank[n_big:]]) * SMALL).astype(int)
+    w.firm[staff[rank[n_big:]]] = BIG + (dice(7, 0, 122, staff[rank[n_big:]]) * small).astype(int)
     w.off = np.zeros(w.n, int)                                   # 일을 잃은 지 몇 달째
-    f = np.arange(BIG + SMALL)
+    f = np.arange(BIG + small)
     w.big = f < BIG
     w.seats = np.bincount(w.firm[w.works], minlength=len(f)).astype(float)
     w.payroll = np.bincount(w.firm[w.works], w.income[w.works] / 12, len(f))

@@ -1,25 +1,14 @@
-// 정책 실험실 계산. 화면(index.html)과 검사(test.js)가 같이 쓴다. 파이썬 sim/lab.py와 같은 순서로 같은 값을 낸다.
-// 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 돌리고, 시드마다의 차이로 중앙값과 80% 범위를 낸다.
+// 정책 실험실 계산. 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 비교한다.
+// 정책 세계는 브라우저 안의 파이썬(pyworker.js)이 sim/lab.py의 world()로 계산하고, 기준 세계는 미리 계산한 base_worlds.json을 쓴다.
+// 요약(summarize)은 sim/lab.py의 summarize와 같은 순서로 같은 값을 낸다.
 const Lab = (() => {
-  const K = typeof Korea !== "undefined" ? Korea : require("./engine.js");
   const BASE = { rate: 3.25, ltv: 0.40, coupon: 0, auto: true, scenario: "none" };
   const POLICIES = ["rate", "ltv", "coupon"], SERIES = ["seoul", "rest", "jobless", "demand"];
+  const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 
-  function crowd(n, k, seed) { const d = K.dice(seed, 0, 99); return Array.from({ length: n }, (_, i) => i).sort((a, b) => d(a) - d(b)).slice(0, k); }
-
-  function world(homes, seed, c, months = 24) {
-    const w = K.build(homes, seed);
-    if (!c.auto) w.policy.auto_rate = false;
-    if (c.scenario === "worry") for (const i of crowd(w.n, 300, seed)) w.worry[i] = 0.9;
-    const d = c.rate - BASE.rate;
-    w.rate += d; w.loanRate += d; w.policy.start_rate += d; w.policy.ltv = [c.ltv, 0.7]; w.policy.coupon = c.coupon;
-    const tenure = [...w.tenure], rank = [...w.rank];
-    for (let m = 0; m < months; m++) K.step(w);
-    const worth = w.cash.map((x, i) => x + w.deposit[i] + w.value[i] * w.price[w.region[i]] - w.debt[i]);
-    return { series: Object.fromEntries(SERIES.map(k => [k, w.log.map(x => x[k])])), spent: w.spent, worth, tenure, rank };
-  }
-
-  const band = a => [0.1, 0.5, 0.9].map(p => K.quantile(a, p));
+  // numpy.quantile(기본 linear)과 같은 값
+  function quantile(a, p) { const s = [...a].sort((x, y) => x - y), h = (s.length - 1) * p, lo = Math.floor(h); return lo + 1 < s.length ? s[lo] + (h - lo) * (s[lo + 1] - s[lo]) : s[lo]; }
+  const band = a => [0.1, 0.5, 0.9].map(p => quantile(a, p));
   function summarize(base, pol) {
     const out = { series: {}, groups: {} };
     for (const k of SERIES) {
@@ -30,27 +19,49 @@ const Lab = (() => {
         diff: Array.from({ length: months }, (_, m) => band(pol.map((r, s) => r.series[k][m] - base[s].series[k][m]))),
       };
     }
-    const first = base[0];
-    for (const [name, key, n] of [["quintile", "rank", 5], ["tenure", "tenure", 3]]) {
-      out.groups[name] = Array.from({ length: n }, (_, g) => {
-        const ids = first[key].map((x, i) => x === g ? i : -1).filter(i => i >= 0), spend = [], worth = [];
-        base.forEach((b, s) => {
-          const p = pol[s]; let sb = 0, sp = 0, dw = 0;
-          for (const i of ids) { sb += b.spent[i]; sp += p.spent[i]; dw += p.worth[i] - b.worth[i]; }
-          spend.push((sp - sb) / sb * 100); worth.push(dw / ids.length);
-        });
-        return { spend: band(spend), worth: band(worth), homes: ids.length };
+    for (const [name, from, n] of [["quintile", 0, 5], ["tenure", 5, 3]]) {
+      out.groups[name] = Array.from({ length: n }, (_, j) => {
+        const g = from + j;
+        return { spend: band(pol.map((p, s) => (p.spent[g] - base[s].spent[g]) / base[s].spent[g] * 100)),
+                 worth: band(pol.map((p, s) => (p.worth[g] - base[s].worth[g]) / base[s].homes[g])), homes: base[0].homes[g] };
       });
     }
     return out;
   }
   const baseOf = c => ({ ...c, ...Object.fromEntries(POLICIES.map(k => [k, BASE[k]])) });
-  function experiment(homes, c, seeds = 30, months = 24) {
-    c = { ...BASE, ...c };
-    const b = [], p = [];
-    for (let s = 1; s <= seeds; s++) { b.push(world(homes, s, baseOf(c), months)); p.push(world(homes, s, c, months)); }
-    return summarize(b, p);
+  const isBase = c => POLICIES.every(k => c[k] === BASE[k]);
+
+  // 일꾼 여러 개를 띄워 둔다. 처음 한 번 파이썬과 numpy를 내려받는다(약 10MB).
+  let pool, bases, jobNo = 0;
+  function start(opts = {}) {
+    if (pool) return pool;
+    const n = Math.max(1, Math.min(opts.workers || navigator.hardwareConcurrency || 2, 8)), url = opts.pyodide || PYODIDE, sim = opts.sim || new URL("../sim/", location.href).href;
+    bases = fetch(opts.bases || "base_worlds.json").then(r => r.json());
+    pool = Promise.all(Array.from({ length: n }, () => new Promise((ok, bad) => {
+      const w = new Worker(opts.worker || "pyworker.js");
+      w.onmessage = e => e.data.ready ? ok(w) : bad(new Error(e.data.error));
+      w.onerror = e => bad(e);
+      w.postMessage({ init: true, pyodide: url, sim });
+    })));
+    return pool;
   }
-  return { BASE, POLICIES, SERIES, world, summarize, experiment, baseOf };
+  // c: 정책, seeds: 시드 수. onSeed(끝난 수)로 진행을 알린다
+  async function experiment(c, seeds = 30, onSeed = () => {}) {
+    c = { ...BASE, ...c };
+    const workers = await start(), all = await bases, base = all[`${c.scenario}|${c.auto}`].slice(0, seeds);
+    if (base.length < seeds) throw new Error(`기준 세계가 시드 ${base.length}개뿐이다`);
+    if (isBase(c)) { onSeed(seeds); return summarize(base, base); }     // 정책이 기준값이면 같은 세계라 차이가 정확히 0
+    const job = ++jobNo, pol = new Array(seeds);
+    let done = 0;
+    await Promise.all(workers.map((w, i) => new Promise(ok => {
+      const mine = Array.from({ length: seeds }, (_, s) => s + 1).filter(s => s % workers.length === i);
+      if (!mine.length) return ok();
+      let left = mine.length;
+      w.onmessage = e => { if (e.data.job !== job) return; pol[e.data.seed - 1] = e.data.world; onSeed(++done); if (--left === 0) ok(); };
+      w.postMessage({ job, c, seeds: mine });
+    })));
+    return summarize(base, pol);
+  }
+  return { BASE, POLICIES, SERIES, summarize, experiment, baseOf, start, quantile };
 })();
 if (typeof module !== "undefined") module.exports = Lab;

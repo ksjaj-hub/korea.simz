@@ -1,4 +1,5 @@
-"""정책 실험실: 화면(web/lab.js)과 똑같은 실험을 파이썬으로 한다. 두 결과가 같은지 web/test.js가 확인한다.
+"""정책 실험실: 화면(web/index.html)이 브라우저 안에서 돌리는 바로 그 코드다(Pyodide). 화면은 정책 세계만 계산하고,
+기준 세계는 미리 계산해 둔 web/base_worlds.json을 쓴다(python3 lab.py base로 다시 만든다). web/test.js가 둘이 같은지 확인한다.
 
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
@@ -23,7 +24,7 @@ def world(homes, seed, c, months=24, rule=None):
     w = build(homes, seed, None, rule, None)
     if not c["auto"]:
         w.policy = replace(w.policy, auto_rate=False)
-    if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300집이 처음 듣는다
+    if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300만 가구가 처음 듣는다
         w.worry[crowd(w.n, 300, seed)] = 0.9
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
@@ -33,7 +34,10 @@ def world(homes, seed, c, months=24, rule=None):
     for _ in range(months):
         step(w)
     worth = w.cash + w.deposit + w.value * w.price[w.region] - w.debt
-    return dict(series={k: [x[k] for x in w.log] for k in SERIES}, spent=w.spent, worth=worth, tenure=tenure, rank=rank)
+    groups = [rank == g for g in range(5)] + [tenure == g for g in range(3)]   # 소득 5분위, 점유 형태 3 (시작할 때 기준)
+    return dict(series={k: [float(v) for v in (x[k] for x in w.log)] for k in SERIES},
+                spent=[float(w.spent[g].sum()) for g in groups], worth=[float(worth[g].sum()) for g in groups],
+                homes=[int(g.sum()) for g in groups])
 
 
 def band(a):
@@ -47,16 +51,12 @@ def summarize(base, pol):
         b = np.array([r["series"][k] for r in base])
         p = np.array([r["series"][k] for r in pol])
         out["series"][k] = {name: [band(x[:, m]) for m in range(b.shape[1])] for name, x in (("base", b), ("policy", p), ("diff", p - b))}
-    first = base[0]
-    for name, key, n in (("quintile", "rank", 5), ("tenure", "tenure", 3)):
+    for name, at in (("quintile", range(0, 5)), ("tenure", range(5, 8))):
         rows = []
-        for g in range(n):
-            spend, worth = [], []
-            for b, p in zip(base, pol):
-                at = first[key] == g
-                spend.append((p["spent"][at].sum() - b["spent"][at].sum()) / b["spent"][at].sum() * 100)
-                worth.append((p["worth"][at] - b["worth"][at]).mean())
-            rows.append({"spend": band(spend), "worth": band(worth), "homes": int(at.sum())})
+        for g in at:
+            spend = [(p["spent"][g] - b["spent"][g]) / b["spent"][g] * 100 for b, p in zip(base, pol)]
+            worth = [(p["worth"][g] - b["worth"][g]) / b["homes"][g] for b, p in zip(base, pol)]
+            rows.append({"spend": band(spend), "worth": band(worth), "homes": base[0]["homes"][g]})
         out["groups"][name] = rows
     return out
 
@@ -67,7 +67,20 @@ def experiment(homes, c, seeds=SEEDS, months=24):
     return summarize([world(homes, s, base, months) for s in seeds], [world(homes, s, c, months) for s in seeds])
 
 
+def base_worlds(homes, seeds=range(1, 101)):
+    """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
+    from multiprocessing import Pool
+    keys = [(s, a) for s in ("none", "worry") for a in (True, False)]
+    with Pool() as pool:
+        runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
+    n = len(seeds)
+    return {f"{s}|{str(a).lower()}": runs[i * n:(i + 1) * n] for i, (s, a) in enumerate(keys)}
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["base"]:
+        json.dump(base_worlds(load()), open("../web/base_worlds.json", "w"), separators=(",", ":"))
+        sys.exit()
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")

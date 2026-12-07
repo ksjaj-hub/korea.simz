@@ -37,10 +37,13 @@ def error(a, b):
 if __name__ == "__main__":
     real = {p: np.array([grew(y) for y in p]) for p in (STUDY, EXAM)}
     sets = [c for k in range(len(ALL) + 1) for c in combinations(ALL, k)]
-    study = {c: error(table(c, STUDY, range(1, 9))[:, 0], real[STUDY]) for c in sets}
-    best = min(study, key=study.get)
-
-    exam = {c: error(table(c, EXAM, range(1, 9))[:, 0], real[EXAM]) for c in sets}   # 고른 뒤에 확인만 한다
+    from multiprocessing import Pool                             # 조합마다 따로 계산해 코어 여러 개에 나눈다 (결과는 같다)
+    with Pool() as pool:
+        study = dict(zip(sets, pool.starmap(table, [(c, STUDY, range(1, 9)) for c in sets])))
+        study = {c: error(v[:, 0], real[STUDY]) for c, v in study.items()}
+        best = min(study, key=study.get)
+        exam = dict(zip(sets, pool.starmap(table, [(c, EXAM, range(1, 9)) for c in sets])))   # 고른 뒤에 확인만 한다
+        exam = {c: error(v[:, 0], real[EXAM]) for c, v in exam.items()}
 
     print("변수를 켜면 전국 집값 오차가 얼마나 변하나 (%p, 빼기면 도움. 괄호는 32가지 조합 중 도움 된 수)")
     for n in ALL:
@@ -49,7 +52,9 @@ if __name__ == "__main__":
     print("고른 변수:", ", ".join(best) or "없음", f"(오차 {study[best]:.2f})")
 
     pick = {"금리만 (지난번)": ("금리",), "고른 변수": best, "변수 전부": tuple(ALL)}
-    answers = {k: {p: table(v, p, FRESH) for p in (STUDY, EXAM)} for k, v in pick.items()}
+    with Pool() as pool:
+        got = pool.starmap(table, [(v, p, FRESH) for v in pick.values() for p in (STUDY, EXAM)])
+    answers = {k: {p: got[2 * i + j] for j, p in enumerate((STUDY, EXAM))} for i, k in enumerate(pick)}
     print(f"\n{'전국 집값 평균 오차 (%p)':<22}{'공부 04~15':>10}{'시험 16~25':>10}{'방향':>7}")
     for k, v in answers.items():
         ok = int((np.sign(v[EXAM][:, 0]) == np.sign(real[EXAM])).sum())
