@@ -16,3 +16,6 @@ module.exports = () => new Promise(ok => {
     ok({ url: base, close: () => server.close() });
   });
 });
+
+// 직접 실행하면 화면을 연다: node web/serve.js → 나오는 주소를 브라우저에 붙여넣기
+if (require.main === module) module.exports().then(s => console.log("화면 주소:", s.url, "(끝내려면 Ctrl+C)"));
