@@ -1,0 +1,109 @@
+"""대한민국 2,250집. 매달 소문 → 회사 → 정부 → 학교 → 집 → 가계 → 금리 순서로 움직인다.
+
+실행: python3 korea.py            여러 사건을 비교한 표
+      from korea import run       다른 코드에서 쓰기
+"""
+import numpy as np
+import company, government, housing, rate, rumor, school
+from base import OWN, Policy, Rule, World, dice, load
+
+SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
+# 쿠폰 중 새 소비가 되는 몫(한계소비성향), 소득 1~5분위. 한국은행 이슈노트 제2026-13호(2026-06-10): 전체 0.20,
+# 하위 20% 0.25, 상위 20% 0.17. 2~4분위는 원문에 없어 두 끝을 곧게 이은 어림이다.
+MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
+
+
+def build(homes, seed, policy, rule, word, year=None, outside=()):
+    w = World(seed, policy or Policy(), rule or Rule())
+    for k, v in homes.items():
+        setattr(w, k, v.copy())
+    w.n = len(w.income)
+    w.ids = np.arange(w.n)
+    housing.setup(w); rate.setup(w); rumor.setup(w, word); company.setup(w); government.setup(w); school.setup(w)
+    w.year, w.outside = year, outside                            # 밖에서 들어오는 실제 변수들 (variables 폴더)
+    for v in outside:
+        v.start(w)
+    w.rank = np.empty(w.n, int)
+    w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
+    net = w.income / 12 * (1 - government.TAX)
+    w.pay_usual = payment(w)
+    w.usual = np.maximum(0.3 * net, np.minimum(SHARE[w.rank] * net, net - w.pay_usual) - w.rent_usual - w.fee_usual)
+    w.total = (w.usual + w.fee_usual).sum()
+    w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
+    w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
+    return w
+
+
+def payment(w):
+    return w.debt * (w.loan_rate / 1200 + 1 / 360)               # 이자 + 원금 30년 분할
+
+
+def household(w):
+    """번 돈에서 빚과 월세를 먼저 내고, 남은 돈으로 학원비와 생활비를 쓴다."""
+    pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
+    richer = np.where(w.tenure == OWN, 0.05 * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
+    mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
+    want = w.usual * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - w.pay_usual)
+    want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
+    have = w.cash + w.net - pay - rent
+    unpaid = np.maximum(0, -have)                                # 못 낸 돈은 빚이 된다
+    w.late = np.where(unpaid > 0, w.late + 1, 0)
+    spend = np.minimum(want, np.maximum(have, 0))
+    w.learn += np.minimum(w.fee, spend)
+    w.spent += spend
+    w.cash = np.maximum(have, 0) - spend
+    w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
+    w.last_demand, w.demand = w.demand, spend.sum() / w.total
+    w.normal += 0.03 * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
+    w.flow = (w.net - pay - rent - spend + unpaid).sum()
+
+
+def step(w):
+    w.month += 1
+    for v in w.outside:
+        v.step(w)
+    rumor.step(w); company.step(w); government.step(w); school.step(w); housing.step(w); household(w); rate.step(w)
+    w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
+                      seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades, bust=w.bust,
+                      crisis=int((w.late >= 3).sum()), fee=w.fee.sum() / w.kids.sum(), help=w.spent_help,
+                      worried=int((np.abs(w.worry) >= 0.15).sum()), hopeful=int((np.abs(w.hope) >= 0.15).sum())))
+
+
+def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
+    w = build(homes, seed, policy, rule, word, year, outside)
+    for _ in range(months):
+        step(w)
+    return w
+
+
+def crowd(n, k, seed):
+    """소문을 처음 들을 k집을 아무나 고른다."""
+    return np.argsort(dice(seed, 0, 99, np.arange(n)))[:k]
+
+
+def compare(homes, name, word=None, policy=None, base=None, seeds=range(1, 21), months=24):
+    """같은 나라에서 사건 하나만 바꿔 24개월을 비교한다. 나라 20개의 평균."""
+    rows = []
+    for s in seeds:
+        said = None if word is None else (*word[:2], crowd(len(homes["income"]), word[2], s))
+        a, b = run(homes, months, s, base).log, run(homes, months, s, policy or base, word=said).log
+        d = {k: np.array([y[k] - x[k] for x, y in zip(a, b)]) for k in a[0]}
+        big = lambda v: v[np.argmax(np.abs(v))]
+        rows.append([big(d["demand"]), big(d["jobless"]), d["seoul"][-1], d["rest"][-1], d["crisis"].max(), big(d["fee"])])
+    m = np.mean(rows, 0)
+    print(f"{name:<26}{m[0]:>+8.1f}%p{m[1]:>+9.1f}%p{m[2]:>+9.1f}%{m[3]:>+9.1f}%{m[4]:>+9.1f}만{m[5]:>+9.1f}만원")
+    return m
+
+
+if __name__ == "__main__":
+    homes, P = load(), Policy
+    print("사건 하나만 바꿨을 때, 바꾸지 않은 나라와의 차이 (24개월, 나라 20개 평균)")
+    print(f"{'':<26}{'소비 최대':>8}{'실업률 최대':>9}{'서울 집값':>8}{'그 외 집값':>8}{'위기 가구':>8}{'학원비 최대':>8}")
+    compare(homes, "집값 오른대 (300집)", ("hope", 0.9, 300))
+    compare(homes, "집값 떨어진대 (300집)", ("hope", -0.9, 300))
+    compare(homes, "경기 나빠진대 (300집)", ("worry", 0.9, 300))
+    compare(homes, " └ 실업급여가 없는 나라", ("worry", 0.9, 300), base=P(benefit=False))
+    compare(homes, " └ 1인당 쿠폰 20만원", ("worry", 0.9, 300), policy=P(coupon=20))
+    compare(homes, "금리 갑자기 +1%p", policy=P(shock=1, auto_rate=False), base=P(auto_rate=False))
+    compare(homes, "금리 갑자기 -1%p", policy=P(shock=-1, auto_rate=False), base=P(auto_rate=False))
+    compare(homes, "서울 대출 한도 40→70%", policy=P(ltv=(0.7, 0.7)))

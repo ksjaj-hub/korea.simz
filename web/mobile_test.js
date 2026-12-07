@@ -1,0 +1,20 @@
+// 휴대폰 화면 검사(선택): 폭 360px에서 화면이 가로로 넘치지 않고, 실험이 끝나며, 결과마다 근거 등급과 한계가 있는지 본다.
+// 필요: npm i playwright && npx playwright install chromium   실행: node mobile_test.js
+const assert = require("assert"), path = require("path"), { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true }), errs = [];
+  p.on("pageerror", e => errs.push(e.message));
+  await p.goto("file://" + path.join(__dirname, "index.html"));
+  const done = () => p.waitForFunction(() => !document.getElementById("go").disabled && /시드 \d+개 ·/.test(document.getElementById("status").textContent), null, { timeout: 120000 });
+  await done();
+  assert.strictEqual(await p.evaluate(() => getComputedStyle(document.getElementById("zero")).display), "block", "기준값인데 '차이 0' 안내가 없다");
+  await p.evaluate(() => { const s = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input")); }; s("rate", 2.25); s("ltv", 0.7); s("coupon", 30); document.getElementById("scenario").value = "worry"; });
+  await p.tap("#go"); await done();
+  const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tables: [...document.querySelectorAll(".tablewrap")].map(t => t.scrollWidth - t.clientWidth),
+    cards: [...document.querySelectorAll("[data-result]")].map(c => !!c.querySelector(".grade") && /한계/.test(c.innerText)) }));
+  assert(r.wide <= 360, `가로로 ${r.wide}px까지 넘친다`); assert(r.tables.every(x => x <= 0), "표가 넘친다");
+  assert(r.cards.length === 4 && r.cards.every(Boolean), "결과 카드에 근거 등급이나 한계가 없다");
+  assert.deepStrictEqual(errs, []);
+  console.log("통과: 360px 화면에서 실험이 돌고, 넘치지 않고, 결과마다 근거 등급과 한계가 있어요");
+  await b.close();
+})();

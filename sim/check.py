@@ -1,0 +1,29 @@
+"""검사: 돈, 집, 보증금이 저절로 생기거나 사라지지 않는지 매달 확인한다."""
+import numpy as np
+from base import OWN, Policy, load
+from korea import build, crowd, run, step
+from variables import ALL
+
+homes = load()
+n = len(homes["income"])
+cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1000), Policy(benefit=False), None), (("hope", -1.0, 1000), Policy(coupon=20), None),
+         (None, Policy(shock=3, auto_rate=False), None), (None, Policy(ltv=(0.9, 0.9), dsr=(0.9, 0.9)), None),
+         (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
+for seed in range(1, 6):
+    for word, policy, year in cases:
+        w = build(homes, seed, policy, None, word and (*word[:2], crowd(n, word[2], seed)), year, tuple(ALL.values()) if year else ())
+        owners = [((w.tenure == OWN) & (w.region == k)).sum() for k in range(2)]
+        worth = np.sort(w.value[w.value > 0])
+        for _ in range(12 if year else 60):
+            cash, dep = w.cash.sum(), w.deposit.sum()
+            step(w)
+            assert [((w.tenure == OWN) & (w.region == k)).sum() for k in range(2)] == owners, "집주인 수가 변했다"
+            assert np.array_equal(np.sort(w.value[w.value > 0]), worth), "집이 생기거나 사라졌다"
+            assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow), "현금이 안 맞는다"
+            assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
+            assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min()) >= -1e-6, "음수 돈이 생겼다"
+            assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())
+a, b = run(homes, 24, 3).log, run(homes, 24, 3).log
+assert a == b, "같은 나라인데 결과가 다르다"
+assert a == run(homes, 24, 3, word=("worry", 0.9, crowd(n, 0, 3))).log, "아무도 못 들었는데 달라졌다"
+print(f"통과: {len(cases) * 5}가지 나라를 12~60개월씩, 매달 돈·집·보증금을 검사했어요")
