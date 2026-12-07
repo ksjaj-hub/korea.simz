@@ -4,8 +4,8 @@ const Korea = (() => {
   const OLD = 3, SEOUL = 0, OWN = 0, RENT = 2, BIG = 5, FIRMS = 255, SPREAD = 5.51 - 3.25, TAX = 1 - 6152 / 7587;
   const FLOOR = [82.1, 134.4, 171.5, 207.8], SHARE = [0.95, 0.88, 0.80, 0.72, 0.62];
   const MPC = [0.25, 0.23, 0.21, 0.19, 0.17];   // 쿠폰 중 새 소비, 소득 1~5분위 (한국은행 이슈노트 제2026-13호. 2~4분위는 어림)
-  const POLICY = { start_rate: 3.25, ltv: [0.40, 0.70], dsr: 0.40, stress: [3.0, 1.5], coupon: 0, auto_rate: true };
-  const RULE = { talk: 0.7, spread: 0.8, forget: 0.9, news: 2, cut: 0.2, quit: 0.006, find: 0.2775, buy: [0.0374, 0.0343], sell: 0.0064, price: 1, rate: 0.15 };
+  const POLICY = { start_rate: 3.25, ltv: [0.40, 0.70], first: [0.70, 0.70], dsr: 0.40, stress: [3.0, 1.5], coupon: 0, auto_rate: true };
+  const RULE = { talk: 0.7, spread: 0.8, forget: 0.9, news: 2, cut: 0.2, quit: 0.006, find: 0.2793, buy: [0.046, 0.0334], sell: 0.0065, price: 1, rate: 0.15 };
   const sum = a => { let s = 0; for (const x of a) s += x; return s; };
   const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const range = n => Array.from({ length: n }, (_, i) => i);
@@ -49,12 +49,13 @@ const Korea = (() => {
     w.value = zero();
     for (const k of [0, 1]) {
       const own = ids.filter(i => w.tenure[i] === OWN && w.region[i] === k), m = median(own.map(i => real[i] / w.income[i]));
-      for (const i of own) w.value[i] = real[i] * [8.2, 5.8][k] / m;
+      for (const i of own) w.value[i] = real[i] * [11.7, 5.8][k] / m;   // 2025년도 주거실태조사 PIR (서울, 광역시 등)
     }
     const part = [0, 0.7, 0.25];
     w.deposit = ids.map(i => homes.fin[i] * part[w.tenure[i]]); w.cash = ids.map(i => homes.fin[i] * (1 - part[w.tenure[i]]));
     w.price = [1, 1]; w.move = [0, 0]; w.rentLevel = [1, 1]; w.late = zero();
-    w.rent = ids.map(i => w.tenure[i] === RENT ? w.income[i] / 12 * [0.197, 0.162][w.region[i]] : 0);
+    w.rent = ids.map(i => w.tenure[i] === RENT ? w.income[i] / 12 * [0.234, 0.162][w.region[i]] : 0);
+    const d125 = dice(7, 0, 125); w.first = ids.map(i => w.tenure[i] !== OWN && d125(i) < 0.33);   // 생애최초 구입자 (매수자 중 32.8%)
     w.rate = w.policy.start_rate; w.loanRate = w.rate + SPREAD; w.yearPrice = [[1, 1]];
     // 친구 6집
     const pool = range(8).map(() => []);
@@ -157,7 +158,7 @@ const Korea = (() => {
   function limit(w, i, worth, k) {                                            // LTV, 금액 상한, DSR 중 가장 작은 만큼만 빌려준다
     const p = w.policy, r = (w.loanRate + p.stress[k]) / 1200, byIncome = w.income[i] / 12 * p.dsr * (1 - (1 + r) ** -360) / r - w.debt[i];
     const cap = k !== SEOUL ? Infinity : worth <= 150000 ? 60000 : worth <= 250000 ? 40000 : 20000;
-    return Math.max(0, Math.min(worth * p.ltv[k], cap, byIncome));
+    return Math.max(0, Math.min(worth * (w.first[i] ? Math.max(p.ltv[k], p.first[k]) : p.ltv[k]), cap, byIncome));
   }
   function housing(w) {
     const r = RULE, look = dice(w.seed, w.month, 30), list = dice(w.seed, w.month, 31); w.trades = 0;
@@ -184,7 +185,7 @@ const Korea = (() => {
   function swap(w, b, s, v, loan) {                                           // b가 s의 집을 사고, s는 b가 살던 셋집으로 간다
     const repay = Math.min(w.debt[s], v), left = v - repay, dep = Math.min(w.deposit[b], left + w.cash[s]);
     w.cash[b] += w.deposit[b] + loan - v; w.debt[b] += loan; w.cash[s] += left - dep; w.debt[s] -= repay;
-    w.value[b] = w.value[s]; w.value[s] = 0; w.deposit[b] = 0; w.deposit[s] = dep;
+    w.value[b] = w.value[s]; w.value[s] = 0; w.first[b] = false; w.deposit[b] = 0; w.deposit[s] = dep;
     w.tenure[s] = w.tenure[b]; w.tenure[b] = OWN; w.rent[s] = w.rent[b]; w.rent[b] = 0; w.late[s] = 0; w.trades++;
   }
   function household(w) {

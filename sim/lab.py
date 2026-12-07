@@ -18,9 +18,9 @@ SERIES = ("seoul", "rest", "jobless", "demand")
 SEEDS = range(1, 31)
 
 
-def world(homes, seed, c, months=24):
-    """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다."""
-    w = build(homes, seed, None, None, None)
+def world(homes, seed, c, months=24, rule=None):
+    """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다. rule은 민감도 분석이 흔드는 행동 규칙."""
+    w = build(homes, seed, None, rule, None)
     if not c["auto"]:
         w.policy = replace(w.policy, auto_rate=False)
     if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300집이 처음 듣는다

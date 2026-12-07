@@ -12,11 +12,12 @@ INCOME = {200310: (FREE, FREE), 200702: (0.50, FREE), 200811: (FREE, FREE), 2009
           201103: (0.50, FREE), 201408: (0.60, FREE), 201708: (0.40, FREE), 202207: (0.40, 0.40)}
 STRESS = {200310: (0.0, 0.0), 202402: (0.38, 0.38), 202409: (1.2, 0.75), 202507: (1.5, 0.75), 202510: (3.0, 0.75)}
 CAP = {200310: False, 202507: True}                              # 서울 대출 금액 상한
+FIRST = {200310: (0.0, 0.0), 202208: (0.80, 0.80), 202507: (0.70, 0.70)}   # 생애최초 LTV (0 = 따로 없음. 2022-08 80%, 6·27 대책 수도권 70%)
 
 
 def start(w, month=0):
     day = when(w.year, month)
-    w.policy = replace(w.policy, ltv=latest(LTV, day), dsr=latest(INCOME, day), stress=latest(STRESS, day), cap=latest(CAP, day))
+    w.policy = replace(w.policy, ltv=latest(LTV, day), dsr=latest(INCOME, day), stress=latest(STRESS, day), cap=latest(CAP, day), first=latest(FIRST, day))
 
 
 def step(w):
