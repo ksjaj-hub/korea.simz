@@ -21,7 +21,8 @@ console.log("통과: base_worlds.json이 지금 엔진과 같아요");
 
 // 2. 화면 결과 = 파이썬 결과
 const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, coupon: 30, scenario: "worry" }, seeds: 30, months: 24 },
-  { c: { rate: 4.25, auto: false }, seeds: 30, months: 24 }, { c: { ltv: 0.2, coupon: 10, auto: false, scenario: "worry" }, seeds: 30, months: 24 }];
+  { c: { rate: 4.25, auto: false }, seeds: 30, months: 24 }, { c: { ltv: 0.2, coupon: 10, auto: false, scenario: "worry" }, seeds: 30, months: 24 },
+  { c: { tax_shift: 0.02, pension: 0.13 }, seeds: 30, months: 24 }];
 const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: JSON.stringify(jobs), maxBuffer: 1e8 }));
 (async () => {
   const server = await serve(), b = await chromium.launch(), p = await b.newPage(), errs = [];
@@ -30,7 +31,7 @@ const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: 
   const js = await p.evaluate(async jobs => { const out = []; for (const j of jobs) out.push(await Lab.experiment(j.c, j.seeds)); return out; }, jobs);
   jobs.forEach((j, g) => {
     near(js[g], labPy[g], `실험실 ${g}`);
-    const still = Object.keys(j.c).every(k => !["rate", "ltv", "coupon"].includes(k));
+    const still = Object.keys(j.c).every(k => !["rate", "ltv", "coupon", "tax_shift", "pension"].includes(k));
     for (const r of [js[g], labPy[g]]) {
       const d = [Object.values(r.series).map(s => s.diff), r.groups];
       assert.strictEqual(zero(d), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 차이가 0이 아니다" : "바뀌었는데 차이가 모두 0이다"}`);

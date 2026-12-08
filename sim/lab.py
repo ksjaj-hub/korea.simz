@@ -11,11 +11,11 @@ import json, sys
 from dataclasses import replace
 import numpy as np
 from base import load
-from korea import build, crowd, step
+from korea import build, crowd, retax, step
 
-BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, auto=True, scenario="none")   # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "coupon")                     # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-SERIES = ("seoul", "rest", "jobless", "demand")
+BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, auto=True, scenario="none")   # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "coupon", "tax_shift", "pension")                     # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+SERIES = ("seoul", "rest", "jobless", "demand", "fiscal")
 SEEDS = range(1, 31)
 
 
@@ -29,7 +29,10 @@ def world(homes, seed, c, months=24, rule=None):
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
     w.loan_rate += d
-    w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), coupon=c["coupon"])
+    w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), coupon=c["coupon"],
+                       tax_shift=c["tax_shift"], pension=c["pension"])
+    if (c["tax_shift"], c["pension"]) != (BASE["tax_shift"], BASE["pension"]):
+        retax(w)                                         # 세금을 바꾸면 세금·보험료와 평소 생활비를 다시 정한다
     tenure, rank = w.tenure.copy(), w.rank.copy()
     for _ in range(months):
         step(w)

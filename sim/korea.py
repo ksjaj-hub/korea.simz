@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import company, government, housing, rate, rumor, school
+import company, government, housing, rate, rumor, school, tax
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -20,19 +20,31 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); rumor.setup(w, word); company.setup(w); government.setup(w); school.setup(w)
+    housing.setup(w); rate.setup(w); rumor.setup(w, word); company.setup(w); government.setup(w); school.setup(w); tax.setup(w)
     w.year, w.outside = year, outside                            # 밖에서 들어오는 실제 변수들 (variables 폴더)
     for v in outside:
         v.start(w)
     w.rank = np.empty(w.n, int)
     w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
-    net = w.income / 12 * (1 - government.TAX)
     w.pay_usual = payment(w)
-    w.usual = np.maximum(0.3 * net, np.minimum(SHARE[w.rank] * net, net - w.pay_usual) - w.rent_usual - w.fee_usual)
+    w.usual = habit(w)
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
     w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
     return w
+
+
+def habit(w):
+    """평소 생활비: 세금·보험료를 뗀 월소득에서 소득 분위별 몫(SHARE)만큼, 빚·월세·학원비를 먼저 낸 나머지 안에서."""
+    net = w.income / 12 * (1 - w.tax_rate)
+    return np.maximum(0.3 * net, np.minimum(SHARE[w.rank] * net, net - w.pay_usual) - w.rent_usual - w.fee_usual)
+
+
+def retax(w):
+    """첫 달 전에 세금 정책을 바꿨을 때: 세금·보험료를 다시 계산하고, 오래 갈 변화로 보고 평소 생활비도 바로 새 소득에 맞춘다(가정 D).
+    전체 소비의 기준(w.total, w.normal)은 그대로 두어 소비가 준 만큼 회사 매출이 준다."""
+    tax.setup(w)
+    w.usual = habit(w)
 
 
 def payment(w):
@@ -66,7 +78,7 @@ def step(w):
     rumor.step(w); company.step(w); government.step(w); school.step(w); housing.step(w); household(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
-                      crisis=int((w.late >= 3).sum()) * w.scale, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
+                      crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
