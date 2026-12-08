@@ -29,7 +29,8 @@ const Lab = (() => {
     return out;
   }
   const baseOf = c => ({ ...c, ...Object.fromEntries(POLICIES.map(k => [k, BASE[k]])) });
-  const isBase = c => POLICIES.every(k => c[k] === BASE[k]);
+  // 나라 살림 처리(budget)와 지원금 대상(aid_who)은 다른 정책이 바뀌어야 의미가 있다. 그것만 다르면 기준 세계와 같다
+  const isBase = c => POLICIES.every(k => c[k] === BASE[k] || k === "budget" || (k === "aid_who" && !c.aid));
 
   // 일꾼 여러 개를 띄워 둔다. 처음 한 번 파이썬과 numpy를 내려받는다(약 10MB).
   let pool, bases, jobNo = 0;
