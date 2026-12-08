@@ -65,7 +65,8 @@ def step(w):
         seats = w.target
         filled = np.bincount(w.firm[w.firm >= 0], minlength=len(f))
         extra = (np.maximum(0, filled - seats) / np.maximum(filled, 1) / 12)[at]
-    lose = (w.firm >= 0) & ((w.closed[at] > 0) | (dice(w.seed, w.month, 21, w.ids) < r.quit + 0.25 * short[at] + extra))
+    k = r.okun if w.policy.labor != "off" else 1.0               # 오쿤 계수에 맞춘 반응 크기 (labor_check.py)
+    lose = (w.firm >= 0) & ((w.closed[at] > 0) | (dice(w.seed, w.month, 21, w.ids) < r.quit + 0.25 * k * short[at] + extra))
     look = w.works & (w.firm < 0)
     w.off[look] += 1
     open_ = (w.closed == 0) & (w.seats > 0)
@@ -73,7 +74,7 @@ def step(w):
     if w.policy.labor != "off":                                  # 빈자리가 줄면 취업도 그만큼 어렵다: 2026년 제도의 빈자리 대비 지금 빈자리
         gap0 = np.maximum(0, w.seats - filled)[open_].sum()
         vacancy = np.maximum(0, seats - filled)[open_].sum() / gap0 if gap0 > 0 else 1.0
-    get = look & (dice(w.seed, w.month, 22, w.ids) < r.find * vacancy * np.clip(1 - 4 * (1 - level), 0.1, 1.5))
+    get = look & (dice(w.seed, w.month, 22, w.ids) < r.find * vacancy * np.clip(1 - 4 * k * (1 - level), 0.1, 1.5))
     room = np.where(open_, np.maximum(0.05, seats - np.bincount(w.firm[w.firm >= 0], minlength=len(f))), 0)
     pick = np.searchsorted(np.cumsum(room) / room.sum(), dice(w.seed, w.month, 23, np.flatnonzero(get)), side="right")
     w.firm[get], w.off[get] = np.minimum(pick, len(f) - 1), 0

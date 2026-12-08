@@ -26,6 +26,7 @@ MEDIAN = np.array([256.4238, 419.9292, 535.9036, 649.4738])     # 2026년 기준
 # 아래 둘은 실제 수급자·지출에 맞춘 값이다 (C, fit()으로 다시 찾는다). 가상 가구의 소득이 사람 단위 행정 자료와 달라서 필요하다
 OWN_INCOME = 0.8502                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
 TAKE = 0.6516                                                 # 근로·자녀장려금을 받는 몫(신청·심사). 연간 약 5.4조(2024년 귀속 정기 3.01조 + 반기 약 2.4조 어림)에 맞춤
+OWN_V6, TAKE_V6 = 1.064, 0.6079                                # 노동(K3)을 끄면 쓰는 v6 값
 ASSET_SEEN = 1.0                                               # 생계·주거급여 재산 환산을 법대로 다 본다. 재산을 0으로 봐도 생계급여 가구가 실제보다 적다(112만 < 133.8만)
 OFFICIAL = 0.69                                                # 공시가격 / 시세
 OLD_PEOPLE = 1000                                              # 가구주 60세 이상 집에 사는 65세 이상 (만 명). 2025년 말 1,081.8만 중 약 8%는 젊은 가구주 집에 산다고 봄 (D)
@@ -121,7 +122,7 @@ def top_up(w, earn_month, grant, floor_rate):
 
 def basic_pension(w, amount):
     """기초연금 (월, 집 합계)."""
-    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * OWN_INCOME + w.nps
+    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * (OWN_INCOME if w.policy.labor != "off" else OWN_V6) + w.nps
     base = np.where(w.region == SEOUL, 13500, 8500)
     asset = np.maximum(0, w.net_asset - base - np.minimum(w.fin, 2000)) * 0.04 / 12
     line = np.where(w.old65 == 2, 395.2, 247.0)
@@ -145,7 +146,7 @@ def eitc(w, scale):
     kids = getattr(w, "kids", 0) + w.kid9
     ctc = np.where((total < 7000) & (earned > 0) & (kids > 0), kids * np.clip(100 - 50 * (total - 2100) / 4900, 50, 100), 0)
     w.eitc_homes, w.ctc_homes = (amt * asset_cut > 0), (ctc * asset_cut > 0)
-    take = dice(7, 0, 158, w.ids) < TAKE                           # 신청해서 받는 집
+    take = dice(7, 0, 158, w.ids) < (TAKE if w.policy.labor != "off" else TAKE_V6)                           # 신청해서 받는 집
     w.eitc_homes, w.ctc_homes = w.eitc_homes & take, w.ctc_homes & take
     return (amt + ctc) * asset_cut * take * scale / 12
 

@@ -36,6 +36,7 @@ HEALTH, CARE, JOB = 0.0719, 0.009448, 0.009  # 건강보험, 장기요양(소득
 # 연말정산 2,107.9만 명 × 평균 4,477만원 = 943.7조). 사업소득에도 같은 몫을 쓴다 (D)
 REPORTED = 0.5                               # 사업소득 중 세금·보험료가 붙는 몫 (D). 가계 조사의 사업소득을 그대로 쓰면 지역가입자 보험료가
                                              # 실제(대략 연금 8조, 건보 12조)의 두 배가 된다. 종합소득세·지역가입자 통계로 바꿀 것
+OTHER_V6 = 0.0988                            # 노동(K3)을 끄면 쓰는 v5~v6 값
 OTHER = 0.0792                               # fit_other()로 찾은 값 (2만 2,500집, 노동 K3 반영, 2026-12-08)
 
 
@@ -68,7 +69,8 @@ def person(wage, biz, people, young, policy):
     job = wage * JOB
     insure = pension + health + job
     earned = np.maximum(0, wage - wage_deduction(wage)) + biz
-    base = np.maximum(0, earned * (1 - OTHER) - BASIC * people - pension - wage * (HEALTH + CARE) / 2 - job)
+    other = OTHER if policy.labor != "off" else OTHER_V6
+    base = np.maximum(0, earned * (1 - other) - BASIC * people - pension - wage * (HEALTH + CARE) / 2 - job)
     tax = income_tax(base, policy.tax_shift)
     tax = np.maximum(0, tax - wage_credit(tax, wage) * (wage > 0) - np.where(wage > 0, STANDARD[0], STANDARD[1]) * (earned > 0))
     return tax * 1.1, insure                                                    # 지방소득세 = 소득세의 10%
