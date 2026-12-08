@@ -5,7 +5,7 @@
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
 
 실행: python3 lab.py rate=2.25 ltv=0.4 coupon=20 auto=1 scenario=worry
-      python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70
+      python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
@@ -14,10 +14,10 @@ import numpy as np
 from base import load
 from korea import build, crowd, retax, step
 
-BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all",
+BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032,
             budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-REBUILD = ("tax_shift", "pension", "basic", "child")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
+POLICIES = ("rate", "ltv", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
 SERIES = ("seoul", "rest", "jobless", "demand", "fiscal")
 SEEDS = range(1, 31)
 
@@ -34,7 +34,7 @@ def world(homes, seed, c, months=24, rule=None):
     w.loan_rate += d
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
-                       aid=c["aid"], aid_who=c["aid_who"], budget=c["budget"])
+                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], budget=c["budget"])
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     tenure, rank = w.tenure.copy(), w.rank.copy()

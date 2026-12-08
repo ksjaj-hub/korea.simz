@@ -36,7 +36,7 @@ HEALTH, CARE, JOB = 0.0719, 0.009448, 0.009  # 건강보험, 장기요양(소득
 # 연말정산 2,107.9만 명 × 평균 4,477만원 = 943.7조). 사업소득에도 같은 몫을 쓴다 (D)
 REPORTED = 0.5                               # 사업소득 중 세금·보험료가 붙는 몫 (D). 가계 조사의 사업소득을 그대로 쓰면 지역가입자 보험료가
                                              # 실제(대략 연금 8조, 건보 12조)의 두 배가 된다. 종합소득세·지역가입자 통계로 바꿀 것
-OTHER = 0.0988                               # fit_other()로 찾은 값 (2만 2,500집, 2026-12-08)
+OTHER = 0.0792                               # fit_other()로 찾은 값 (2만 2,500집, 노동 K3 반영, 2026-12-08)
 
 
 def income_tax(base, shift=0.0):
@@ -88,17 +88,19 @@ def rates(w, policy):
     t1, i1 = person(w1, biz * REPORTED, people - dual, young, policy)                      # 주 소득자가 나머지 가족을 기본공제
     t2, i2 = person(w2, np.zeros(w.n), np.ones(w.n), young, policy)
     t, i = np.where(dual, t1 + t2, t1), np.where(dual, i1 + i2, i1)
-    pay = getattr(w, "market", w.income)                                                 # 복지(K2)를 켜면 세금은 시장소득에서 뗀다 (공적이전은 비과세로 단순화, D)
+    pay = w.pay                                                                          # 복지(K2)를 켜면 세금은 시장소득에서 뗀다 (공적이전은 비과세로 단순화, D)
     return (t + i) / pay, t, i
 
 
 def split(w):
     """집의 근로소득을 주 소득자와 배우자에게 나눈다: (주 소득자 급여, 배우자 급여, 사업소득, 맞벌이 여부, 기본공제 인원, 59세 이하)."""
+    people = np.array([1, 2, 3, 4])[w.size]
+    if hasattr(w, "share"):                                                  # 노동(K3): 일하는 사람마다의 근로소득 + 최저임금으로 오른 몫
+        return (w.wage1 + w.raised[0], w.wage2 + w.raised[1], w.income * w.share[:, 1], w.dual, people, w.age <= FIFTY)
     q = np.empty(w.n, int)
     q[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
     part = w.income[:, None] * SHARE[q]
     wage, biz = part[:, 0], part[:, 1]
-    people = np.array([1, 2, 3, 4])[w.size]
     dual = (people >= 2) & (dice(7, 0, 140, w.ids) < DUAL)
     return np.where(dual, wage * (1 - SECOND), wage), np.where(dual, wage * SECOND, 0), biz, dual, people, w.age <= FIFTY
 

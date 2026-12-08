@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import company, government, housing, rate, rumor, school, tax, welfare
+import company, government, housing, labor, rate, rumor, school, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -20,9 +20,10 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); rumor.setup(w, word); company.setup(w); government.setup(w); school.setup(w); welfare.setup(w)
-    w.pay = getattr(w, "market", w.income)                       # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
-    tax.setup(w)
+    housing.setup(w); rate.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); government.setup(w); school.setup(w)
+    labor.wages(w); welfare.setup(w)
+    w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
+    labor.firms(w); tax.setup(w)
     w.year, w.outside = year, outside                            # 밖에서 들어오는 실제 변수들 (variables 폴더)
     for v in outside:
         v.start(w)
@@ -44,11 +45,15 @@ def habit(w):
 
 
 def retax(w):
-    """첫 달 전에 세금이나 복지 정책을 바꿨을 때: 세금·보험료와 지원금을 다시 계산하고, 오래 갈 변화로 보고 평소 생활비도
+    """첫 달 전에 세금, 복지, 최저임금 정책을 바꿨을 때: 세금·보험료와 지원금을 다시 계산하고, 오래 갈 변화로 보고 평소 생활비도
     바로 새 소득에 맞춘다(가정 D). 전체 소비의 기준(w.total, w.normal)은 그대로 두어 소비가 달라진 만큼 회사 매출이 달라진다."""
-    tax.setup(w)
+    labor.wages(w)
     if w.policy.welfare != "off":
         welfare.reset(w)
+        w.pay = w.market
+    else:
+        w.pay = w.income + getattr(w, "wage_extra", 0)
+    labor.firms(w); tax.setup(w)
     w.usual = habit(w)
 
 

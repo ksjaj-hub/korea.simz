@@ -1,0 +1,133 @@
+"""노동(K3): 일하는 사람마다 월급, 시급, 일하는 시간을 정하고 최저임금을 적용한다. 회사는 인건비가 오르면 사람을 덜 쓴다.
+
+Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이상은 40%가 일하고, 근로소득은 분위 평균 비율).
+"2026"이면:
+1. 일하는 집: 소득 분위마다 일하는 집 몫(EARN)을 정하고, 나이 든 집일수록 덜 일한다. 분위의 근로소득 합계는 조사 그대로 두고 일하는 집에만 나눈다.
+   일하는 집의 나머지 소득(사업·재산·공적이전·사적이전)은 그만큼 줄이고, 안 일하는 집은 늘려 집의 총소득은 조사와 같다.
+2. 사람: 일하는 집은 주 소득자 한 명, 2인 이상이면 맞벌이 확률(분위가 높을수록 높게)로 배우자도 일한다.
+   정기 월급 = 1년 근로소득 / 12 / BONUS. 월급이 2025년 최저임금 월액보다 적으면 PART 확률로 시간제(시급은 최저임금의 1~1.6배, 시간은 월급/시급),
+   아니면 주 40시간(월 209시간 유급)으로 시급을 계산한다. 그래서 최저임금보다 적게 받는 사람(미만율)이 생긴다.
+3. 최저임금: 2025년 최저임금 이상을 받던 사람(법을 지키는 일터)은 새 최저임금까지 오른다. 그 아래(안 지키는 일터)는 오른 폭의 절반만 (D).
+   최저임금보다 위 임금은 그대로 둔다(파급 효과 없음, D).
+4. 회사: 최저임금이나 회사 부담 보험료로 인건비가 c만큼 오르면, 오른 몫의 PASS를 값에 얹어 매출로 되찾는다(D).
+   그만큼 물건값이 올라 같은 돈으로 덜 사므로 모든 회사의 실제 매출 수준이 1 + PASS × 평균 c로 나뉜다(물가 대신, K4에서 교체).
+   필요한 사람 수를 (1+c)^-ELAST로 줄여 1년에 걸쳐 맞추고, 빈자리가 줄어든 만큼 취업도 어려워진다.
+금액은 만원. 시급은 만원/시간 (1.032 = 10,320원).
+
+출처
+- 최저임금 2025년 10,030원, 2026년 10,320원(+2.9%), 2027년 10,700원(+3.7%) A (최저임금위원회, 보도)
+- 미만율 2025년 12.4% (경제활동인구조사 부가조사 기준, 최저임금위원회 누리집) A
+- 2026년 영향률 4.5%(78.2만 명) (보도, 고용형태별 기준으로 보임) B
+- 임금근로자 월 임금 구간 2025년 상반기: 100만 미만 9.6%, 100~200만 9.9%, 200~300만 30.6%, 300~400만 22.4%, 400~500만 11.2%, 500만 이상 16.3%,
+  임금근로자 2,241.5만 명 (지역별고용조사, 보도 2025-10-28) A
+- 노동 수요 탄력성 0.3: 해머메시(1993)의 장기 임금 탄력성 범위(0.15~0.75)의 아래쪽 B
+- 회사 부담 사회보험료: 국민연금 절반, 건강·장기요양 절반, 고용보험 사업주 약 1.15%, 산재보험 평균 약 1.43% (2026) B
+"""
+import numpy as np
+from base import OLD, dice
+import tax
+
+MW_2025, MW_2026 = 1.003, 1.032                  # 만원/시간
+HOURS = 209                                      # 주 40시간 + 주휴 = 월 209시간 유급
+EARN = np.array([0.544, 0.535, 0.746, 0.888, 1.0])   # 분위별 일하는 집 몫. 임금 구간 분포와 일하는 집 1,690만에 맞춘 값 (C)
+DUAL_TILT = 0.485                                # 맞벌이 확률 = 48.6% × (1 + 기울기 × (분위-3)/2), 같은 맞춤 (C)
+BONUS = 1.15                                     # 조사의 1년 근로소득 / (정기 월급 × 12). 상여금 등. 두 조사의 평균 차이로 어림 (C)
+PART = 0.5585                                     # 최저임금 월액보다 적게 받는 사람 중 시간제 몫. 미만율 12.4%에 맞춤 (C, fit()이 다시 찾는다)
+NONCOMPLY = 0.5                                  # 최저임금을 안 지키는 일터가 올려 주는 몫 (D)
+PASS = 0.5                                       # 오른 인건비 중 값에 얹는 몫 (D)
+ELAST = 0.3                                      # 노동 수요 탄력성 (B)
+EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
+
+
+def setup(w):
+    """일하는 집, 사람, 시급을 정한다. company.setup보다 먼저 부른다."""
+    if w.policy.labor == "off":
+        return
+    q = np.empty(w.n, int)
+    q[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
+    w.q = q
+    people = np.array([1, 2, 3, 4])[w.size]
+    score = dice(7, 0, 160, w.ids) + np.where(w.age == OLD, 0.6, 0)     # 60세 이상은 덜 일한다 (D)
+    earner = np.zeros(w.n, bool)
+    for k in range(5):
+        idx = np.flatnonzero(q == k)
+        earner[idx[np.argsort(score[idx], kind="stable")[:round(EARN[k] * len(idx))]]] = True
+    w.earner = earner
+    s = np.zeros(w.n)
+    for k in range(5):
+        a = q == k
+        s[a & earner] = tax.SHARE[k, 0] * w.income[a].sum() / w.income[a & earner].sum()
+    s = np.minimum(s, 0.97)
+    rest = tax.SHARE[q, 1:] / (1 - tax.SHARE[q, :1])
+    w.share = np.column_stack([s, rest * (1 - s)[:, None]])              # 집마다 근로, 사업, 재산, 공적이전, 사적이전 몫
+    chance = np.clip(tax.DUAL * (1 + DUAL_TILT * (q - 2) / 2), 0, 1)
+    w.dual = earner & (people >= 2) & (dice(7, 0, 140, w.ids) < chance)
+    wage = w.income * s
+    w.wage1 = np.where(w.dual, wage * (1 - tax.SECOND), wage)             # 1년 근로소득 (조사 기준)
+    w.wage2 = np.where(w.dual, wage * tax.SECOND, 0)
+    w.hourly = np.zeros((2, w.n))
+    w.hours = np.zeros((2, w.n))
+    for j, yearly in enumerate((w.wage1, w.wage2)):
+        month = yearly / 12 / BONUS
+        low = (yearly > 0) & (month < MW_2025 * HOURS)
+        part = low & (dice(7, 0, 161 + j, w.ids) < PART)
+        rate = np.where(part, MW_2025 * (1 + 0.6 * dice(7, 0, 163 + j, w.ids)), month / HOURS)
+        w.hourly[j] = np.where(yearly > 0, rate, 0)
+        w.hours[j] = np.where(yearly > 0, month / np.maximum(rate, 1e-9), 0)
+    w.raised = np.zeros((2, w.n))
+    w.wage_extra = np.zeros(w.n)
+
+
+def raise_to(w, mw):
+    """최저임금 mw(만원/시간)일 때 1년 근로소득이 얼마나 늘어나나 (주 소득자, 배우자)."""
+    up = np.zeros((2, w.n))
+    for j in range(2):
+        h = w.hourly[j]
+        legal = h >= MW_2025
+        new = np.where(legal, np.maximum(h, mw), h + NONCOMPLY * max(0.0, mw - MW_2026))
+        up[j] = np.where(h > 0, (new - h) * w.hours[j] * 12 * BONUS, 0)
+    return up
+
+
+def wages(w):
+    """정책 최저임금에 맞춰 사람마다 오른 1년 근로소득(w.raised)을 정한다. 2026년 인상(10,030 → 10,320원)은 기준 세계에도 들어간다."""
+    if w.policy.labor == "off":
+        return
+    w.raised = raise_to(w, max(w.policy.min_wage, MW_2026))      # 최저임금을 내려도 이미 받던 임금은 안 깎는다 (D)
+    w.wage_extra = w.raised.sum(0)
+
+
+def firms(w):
+    """회사마다 인건비가 2026년 제도보다 몇 배인지(w.cost)와 맞출 사람 수(w.target)를 정한다. w.pay를 정한 뒤 부른다."""
+    if w.policy.labor == "off":
+        return
+    wage = w.wage1 + w.wage2
+    base = raise_to(w, MW_2026).sum(0)
+    e0, e = EMPLOYER + 0.095 / 2, EMPLOYER + w.policy.pension / 2
+    cost0 = (wage + base) * (1 + e0)
+    cost = (wage + w.wage_extra) * (1 + e)
+    staff = w.firm >= 0
+    f = np.maximum(w.firm, 0)
+    n = len(w.big)
+    w.cost = np.bincount(f[staff], cost[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)
+    w.cost[w.cost == 0] = 1.0
+    w.target = w.seats * w.cost ** -ELAST
+    w.prices = 1 + PASS * (np.average(w.cost, weights=w.payroll) - 1)     # 값을 올린 만큼 같은 돈으로 덜 산다 (물가 대신, K4에서 교체)
+    w.employer, w.employer0 = e, e0
+    w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
+
+
+def fit(w):
+    """PART를 미만율 12.4%에 다시 맞춘다. labor_check.py가 부른다."""
+    global PART
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        PART = (lo + hi) / 2
+        setup(w)
+        lo, hi = (PART, hi) if below(w) > 0.124 else (lo, PART)
+    return round(PART, 4)
+
+
+def below(w, mw=MW_2025):
+    h = w.hourly[w.hourly > 0]
+    return (h < mw).mean()

@@ -28,6 +28,8 @@ def start(w):
         working = ~(w.works & (w.firm < 0))
         grant0 = (w.grant0 + w.other).sum() if w.policy.welfare != "off" else 0.0
         w.flow0 = (w.pay / 12 * working * w.tax_rate0).sum() - grant0 - w.g0
+        if w.policy.labor != "off":                              # 회사가 내는 사회보험료 (K3)
+            w.flow0 += (w.pay / 12 * working * w.wage_frac * w.employer0).sum()
 
 
 def aid(w):
@@ -70,6 +72,10 @@ def step(w):
         return
     # 정책 때문에 달라진 나라 살림: 세수 변화 - 복지 지출 변화 - 쿠폰·지원금
     w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum()
+    if p.labor != "off":                                         # 회사가 내는 사회보험료 (K3)
+        boss = w.earn * w.wage_frac
+        tax = tax + boss * w.employer
+        w.gap += (boss * (w.employer - w.employer0)).sum()
     w.treasury += w.treasury * w.rate / 1200                     # 쌓인 빚·흑자의 이자 (기준금리로 단순화, D)
     w.treasury += tax.sum() - help_.sum() - w.gov - w.flow0
     if w.g0:
