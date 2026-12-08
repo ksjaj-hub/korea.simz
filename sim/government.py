@@ -1,7 +1,17 @@
-"""정부: 세금을 걷고, 일을 잃거나 가난한 집을 돕고, 불황이면 쿠폰을 준다."""
+"""정부: 세금을 걷고, 지원금을 주고, 물건을 사고(정부 소비), 모자라면 빚을 낸다.
+
+Policy.welfare = "off"이고 spend = "off"이면 v5와 똑같이 움직인다(실업급여·생계급여·쿠폰만 따로 주고, 정부 소비는 없다).
+- 복지(K2, welfare.py): 연금·수당·장려금 같은 규칙 지원금과 그 밖 공적이전을 일자리와 상관없이 매달 준다. 생계급여는 그 달 소득을 보고 채운다.
+- 정부 소비(K2): 2023년 명목 GDP에서 민간소비 49%, 정부소비 19%, 투자·순수출 32% (국회예산정책처 「2024 대한민국 경제」, 한국은행 국민계정) B.
+  회사 매출 = 49% 가계 소비 + 19% 정부 소비 + 32% 그 밖(투자·수출, K5 전까지는 고정, D). 정부 소비는 처음 가계 소비의 19/49로 시작한다.
+- 나라 살림: 정책 때문에 세수나 복지 지출이 달라진 만큼을 budget이 정한 대로 처리한다. save는 빚으로(정부 소비는 그대로),
+  spend는 다음 달 정부 소비를 그만큼 늘리거나 줄인다. 쌓인 빚(또는 흑자)에는 기준금리만큼 이자가 붙는다.
+"""
 import numpy as np
+import welfare
 
 FLOOR = np.array([82.1, 134.4, 171.5, 207.8])                    # 생계급여 월 기준 (2026년, 1~4인)
+HOME, GOV = 0.49, 0.19                                           # 명목 GDP 중 민간소비, 정부소비 몫 (2023년, B)
 
 
 def setup(w):
@@ -9,17 +19,59 @@ def setup(w):
     w.floor = FLOOR[w.size]
 
 
+def start(w):
+    """첫 달 전에: 정부 소비와 평소 나라 살림(세금 - 지원금 - 정부 소비)을 정한다. 평소만큼은 빚으로 세지 않는다."""
+    w.g0 = GOV / HOME * w.total if w.policy.spend != "off" else 0.0
+    w.gov, w.gov_level, w.gap = w.g0, 1.0, 0.0
+    w.flow0 = 0.0
+    if w.policy.welfare != "off" or w.policy.spend != "off":
+        working = ~(w.works & (w.firm < 0))
+        grant0 = (w.grant0 + w.other).sum() if w.policy.welfare != "off" else 0.0
+        w.flow0 = (w.pay / 12 * working * w.tax_rate0).sum() - grant0 - w.g0
+
+
+def aid(w):
+    """첫 달에 한 번 주는 지원금 (집마다 만원). 쿠폰처럼 일부만 새 소비가 된다."""
+    p = w.policy
+    if not p.aid or w.month != 1:
+        return np.zeros(w.n)
+    old = w.old65 if hasattr(w, "old65") else (w.age == 3).astype(int)
+    kids = w.kids + getattr(w, "kid9", 0)
+    who = dict(all=w.people, low70=w.people * (np.argsort(np.argsort(w.income)) < 0.7 * w.n), kids=kids, old=old)[p.aid_who]
+    return p.aid * who
+
+
 def step(w):
+    p = w.policy
     tax = w.earn * w.tax_rate                                    # 세금·보험료 비율은 tax.py가 집마다 정한다
     help_ = np.zeros(w.n)
-    if w.policy.benefit:                                         # 실업급여: 소득의 60%, 하루 최대 6만8100원, 6개월로 단순화
-        help_ = np.where(w.jobless & (w.off <= 6), np.minimum(w.income / 12 * 0.6, 6.81 * 30), 0)
-    poor = w.jobless & (w.cash < 1000)                           # 생계급여: 일도 저축도 없는 집의 소득을 최저선까지 채운다
-    help_ = np.where(poor, np.maximum(help_, w.floor), help_)
+    if p.benefit:                                                # 실업급여: 소득의 60%, 하루 최대 6만8100원, 6개월로 단순화
+        help_ = np.where(w.jobless & (w.off <= 6), np.minimum(w.pay / 12 * 0.6, 6.81 * 30), 0)
+    if p.welfare == "off":
+        poor = w.jobless & (w.cash < 1000)                       # 생계급여: 일도 저축도 없는 집의 소득을 최저선까지 채운다
+        help_ = np.where(poor, np.maximum(help_, w.floor), help_)
+        extra = 0.0
+    else:
+        top = welfare.top_up(w, w.earn + help_, w.grant, p.floor)   # 생계급여: 이번 달 소득인정액이 모자란 만큼
+        extra = 0.0                                              # 2026년 제도와 비교한 복지 지출 변화
+        if (p.basic, p.child, p.eitc, p.floor) != (34.97, 10.0, 1.0, 0.32):
+            extra = (w.grant - w.grant0).sum() + top.sum() - welfare.top_up(w, w.earn + help_, w.grant0, 0.32).sum()
+        help_ = help_ + w.grant + w.other + top
+        w.top = top
     w.coupon = np.zeros(w.n)
-    if w.policy.coupon and w.month % 3 == 0 and w.demand < w.normal - 0.02:
-        w.coupon = w.policy.coupon * w.people
-        help_ = help_ + w.coupon
+    if p.coupon and w.month % 3 == 0 and w.demand < w.normal - 0.02:
+        w.coupon = p.coupon * w.people
+    w.coupon = w.coupon + aid(w)
+    help_ = help_ + w.coupon
     w.net = w.earn - tax + help_
-    w.treasury += tax.sum() - help_.sum()
     w.spent_help = float(help_.sum())
+    if p.welfare == "off" and p.spend == "off":
+        w.treasury += tax.sum() - help_.sum()
+        return
+    # 정책 때문에 달라진 나라 살림: 세수 변화 - 복지 지출 변화 - 쿠폰·지원금
+    w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum()
+    w.treasury += w.treasury * w.rate / 1200                     # 쌓인 빚·흑자의 이자 (기준금리로 단순화, D)
+    w.treasury += tax.sum() - help_.sum() - w.gov - w.flow0
+    if w.g0:
+        w.gov = w.g0 + (w.gap if p.budget == "spend" else 0.0)  # 다음 달 정부 소비
+        w.gov_level = w.gov / w.g0

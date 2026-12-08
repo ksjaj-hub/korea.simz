@@ -85,6 +85,35 @@
         <small>2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
       </div>
       <div>
+        <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
+        <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
+        <small>2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
+      </div>
+      <div>
+        <label for="child">아동수당 (한 달) <span class="val" id="childV"></span></label>
+        <input type="range" id="child" min="0" max="30" step="1" value="10">
+        <small>2026년 9세 미만 10만원(서울·수도권). 서울 밖은 5천~2만원 더 받습니다.</small>
+      </div>
+      <div>
+        <label for="aid">한 번 주는 지원금 (1인당) <span class="val" id="aidV"></span></label>
+        <input type="range" id="aid" min="0" max="50" step="5" value="0">
+        <select id="aid_who" style="margin-top:6px">
+          <option value="all">모든 사람</option>
+          <option value="low70">소득 하위 70% 가구</option>
+          <option value="kids">아이(18세 미만)만</option>
+          <option value="old">65세 이상만</option>
+        </select>
+        <small>첫 달에 한 번 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행 2026).</small>
+      </div>
+      <div>
+        <label for="budget">정책으로 생긴 세수·지출 차이</label>
+        <select id="budget">
+          <option value="save">나라 빚으로 둔다 (정부 소비는 그대로)</option>
+          <option value="spend">정부가 그만큼 더 쓰거나 덜 쓴다</option>
+        </select>
+        <small>세금을 올리면 남는 돈을, 지원금을 늘리면 드는 돈을 어떻게 할지 정합니다. 회사 매출의 19%는 정부 소비입니다.</small>
+      </div>
+      <div>
         <label for="scenario">두 세계에 같이 일어나는 일</label>
         <select id="scenario">
           <option value="none">평소 (특별한 일 없음)</option>
@@ -150,7 +179,8 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value, auto: $("auto").checked, scenario: $("scenario").value });
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+    basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
     $("rateV").textContent = c.rate.toFixed(2) + "%" + (c.rate === Lab.BASE.rate ? " (기준)" : "");
@@ -158,8 +188,11 @@
     $("couponV").textContent = c.coupon ? c.coupon + "만원" : "없음 (기준)";
     $("tax_shiftV").textContent = c.tax_shift ? (c.tax_shift > 0 ? "+" : "−") + Math.abs(c.tax_shift * 100).toFixed(1) + "%p" : "그대로 (기준)";
     $("pensionV").textContent = (c.pension * 100).toFixed(1) + "%" + (Math.abs(c.pension - Lab.BASE.pension) < 1e-9 ? " (기준)" : "");
+    $("basicV").textContent = c.basic.toFixed(2) + "만원" + (Math.abs(c.basic - Lab.BASE.basic) < 1e-9 ? " (기준)" : "");
+    $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
+    $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "coupon", "tax_shift", "pension"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "coupon", "tax_shift", "pension", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
 
   // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
   const q = new URLSearchParams(location.search);
@@ -172,6 +205,8 @@
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
     if (Math.abs(c.pension - Lab.BASE.pension) < 1e-9) c.pension = Lab.BASE.pension;
     if (Math.abs(c.tax_shift) < 1e-9) c.tax_shift = 0;
+    if (Math.abs(c.basic - Lab.BASE.basic) < 1e-9) c.basic = Lab.BASE.basic;
+    if (!c.aid) c.aid_who = Lab.BASE.aid_who;                          // 지원금이 없으면 대상은 상관없다
     const t0 = performance.now();
     $("status").textContent = "계산 준비 중 (처음에는 파이썬을 내려받아요)";
     try {
@@ -202,7 +237,9 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`].filter(Boolean);
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+      c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
+      c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     $("what").textContent = `바꾼 정책: ${changed.join(", ") || "없음"} · 두 세계 공통: ${c.scenario === "worry" ? "경기 소문" : "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 굵은 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     $("charts").innerHTML = METRICS.map(m => {
       const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1];
@@ -223,7 +260,8 @@
   }
 
   $("go").addEventListener("click", go);
-  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension; labels(); go(); });
+  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+    $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; labels(); go(); });
   labels(); go();
 })();
 </script>

@@ -1,6 +1,7 @@
 """회사: 물건이 안 팔리면 사람을 줄이고, 돈이 떨어지면 문을 닫는다."""
 import numpy as np
 from base import OLD, dice
+from government import GOV, HOME
 
 BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
 PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
@@ -36,6 +37,8 @@ def setup(w):
 def step(w):
     r, f = w.rule, np.arange(len(w.big))
     level = w.demand / w.normal                                  # 회사가 익숙해진 매출과 비교한다
+    if w.policy.spend != "off":                                  # 가계 소비 49%, 정부 소비 19%, 그 밖 32% (government.py)
+        level = HOME * level + GOV * w.gov_level + (1 - HOME - GOV)
     sales = np.where(w.big, 0.5 + 0.5 * level, level)            # 대기업은 절반을 해외에 판다고 가정
     luck = 1 + (dice(w.seed, w.month, 20, f) - 0.5) * np.where(w.big, 0.05, 0.3)
     w.firm_cash += w.payroll * (1.06 * sales * luck - 1)         # 평소 이익 6%
@@ -59,4 +62,4 @@ def step(w):
     w.firm[lose], w.off[lose] = -1, 1
     w.jobless = w.works & (w.firm < 0)
     w.bust = int(bust.sum())
-    w.earn = w.income / 12 * np.where(w.jobless, 0, 1 - 0.3 * np.where(w.firm >= 0, short[at] * ~w.big[at], 0))
+    w.earn = w.pay / 12 * np.where(w.jobless, 0, 1 - 0.3 * np.where(w.firm >= 0, short[at] * ~w.big[at], 0))

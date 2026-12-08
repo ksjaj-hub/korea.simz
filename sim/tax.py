@@ -9,6 +9,7 @@ Policy.tax가 "flat"이면 예전처럼 모든 집에 같은 비율(1 - 6152/758
 - 보험료율(근로자 몫): 국민연금 9.5%의 절반(2026-01, 복지부), 건강보험 7.19%의 절반(2025-08-28 건정심),
   장기요양 0.9448%의 절반(2026년), 고용보험 0.9%
 """
+from dataclasses import replace
 import numpy as np
 from base import FIFTY, dice
 
@@ -74,16 +75,21 @@ def person(wage, biz, people, young, policy):
 
 
 def setup(w):
-    """집마다 1년 세금(w.tax_year), 보험료(w.insure_year), 그리고 매달 번 돈에 곱할 비율(w.tax_rate)을 정한다."""
-    w.tax_rate = np.full(w.n, FLAT)
-    w.tax_year = w.insure_year = np.zeros(w.n)
-    if w.policy.tax == "flat":
-        return
+    """집마다 1년 세금(w.tax_year), 보험료(w.insure_year), 그리고 매달 번 돈에 곱할 비율(w.tax_rate)을 정한다.
+    w.tax_rate0은 2026년 제도 그대로일 때의 비율이다. 정책으로 세수가 얼마나 달라졌나 셀 때 쓴다(government.py)."""
+    w.tax_rate, w.tax_year, w.insure_year = rates(w, w.policy)
+    w.tax_rate0 = rates(w, replace(w.policy, tax_shift=0.0, pension=0.095))[0]
+
+
+def rates(w, policy):
+    if policy.tax == "flat":
+        return np.full(w.n, FLAT), np.zeros(w.n), np.zeros(w.n)
     w1, w2, biz, dual, people, young = split(w)
-    t1, i1 = person(w1, biz * REPORTED, people - dual, young, w.policy)                    # 주 소득자가 나머지 가족을 기본공제
-    t2, i2 = person(w2, np.zeros(w.n), np.ones(w.n), young, w.policy)
-    w.tax_year, w.insure_year = np.where(dual, t1 + t2, t1), np.where(dual, i1 + i2, i1)
-    w.tax_rate = (w.tax_year + w.insure_year) / w.income
+    t1, i1 = person(w1, biz * REPORTED, people - dual, young, policy)                      # 주 소득자가 나머지 가족을 기본공제
+    t2, i2 = person(w2, np.zeros(w.n), np.ones(w.n), young, policy)
+    t, i = np.where(dual, t1 + t2, t1), np.where(dual, i1 + i2, i1)
+    pay = getattr(w, "market", w.income)                                                 # 복지(K2)를 켜면 세금은 시장소득에서 뗀다 (공적이전은 비과세로 단순화, D)
+    return (t + i) / pay, t, i
 
 
 def split(w):
