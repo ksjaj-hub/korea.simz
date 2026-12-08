@@ -8,7 +8,8 @@
 | docs/model_spec.md | 모형 구조, 수식, 매개변수와 근거 등급 |
 | docs/validation_plan.md | 검증 방법, 실제 연구와의 비교표 |
 | sim | 파이썬 엔진, 실제 변수, 백테스트 |
-| web | 화면용 자바스크립트 엔진과 1단계 정책 실험실 화면 (web/index.html을 브라우저로 열기) |
+| web | 정책 실험실 화면. sim의 파이썬 엔진을 브라우저 안에서 돌린다(Pyodide, 처음 한 번 약 10MB 내려받음). 파일을 더블클릭하면 안 돌고, 내 컴퓨터에서는 `node web/serve.js`로 연 주소로 본다 |
+| docs/roadmap.md | 한국 전체로 넓히는 단계별 계획 |
 
-검사: sim에서 `python3 check.py`, web에서 `node test.js` (선택: playwright가 있으면 `node mobile_test.js`로 360px 화면 검사)
+검사: sim에서 `python3 check.py`, web에서 `node test.js`와 `node mobile_test.js` (둘 다 playwright 필요. 인터넷이 막혀 있으면 `PYODIDE_DIR=내려받은_pyodide_폴더`)
 현실 예측이나 투자 판단에 쓸 수 없습니다.

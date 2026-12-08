@@ -25,7 +25,7 @@ def miss(x):
 
 
 if __name__ == "__main__":
-    out = differential_evolution(miss, [(0.05, 0.5), (0.002, 0.3), (0.002, 0.15), (0.001, 0.015)], seed=1, maxiter=25, popsize=8, tol=0.01)
+    out = differential_evolution(miss, [(0.05, 0.5), (0.002, 0.3), (0.002, 0.15), (0.001, 0.015)], seed=1, maxiter=25, popsize=8, tol=0.01, workers=-1, updating="deferred")
     print("찾은 값 find, buy(서울), buy(그 외), sell:", out.x.round(4).tolist(), "남은 차이:", round(out.fun, 3))
     for name, seeds in (("맞출 때 쓴 나라 8개", SEEDS), ("처음 보는 나라 30개", range(101, 131))):
         print(name, {k: round(float(v), 2) for k, v in measure(out.x, seeds).items()}, "목표", TARGET)

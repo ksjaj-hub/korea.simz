@@ -1,4 +1,4 @@
-"""공통 부품: 나라 상태(World), 주사위, 정책. 금액은 모두 만원, 집 하나 = 실제 약 1만 가구."""
+"""공통 부품: 나라 상태(World), 주사위, 정책. 금액은 모두 만원, 집 하나 = 실제 약 1천 가구."""
 from dataclasses import dataclass, field
 from pathlib import Path
 import numpy as np
@@ -33,6 +33,18 @@ class Policy:
     stress: tuple = (3.0, 1.5)                     # 한도 계산 때 더하는 금리 (%p)
     benefit: bool = True                           # 실업급여
     coupon: float = 0.0                            # 불황 때 1인당 소비쿠폰 (만원)
+    tax: str = "2026"                              # 세금·보험료: "2026" 2026년 소득세법과 4대 보험(tax.py, v5부터 기본), "flat" 모든 집 같은 비율(v4까지)
+    tax_shift: float = 0.0                         # 소득세 모든 구간 세율에 더하는 값 (0.01 = 1%p). "2026"일 때만
+    pension: float = 0.095                         # 국민연금 보험료율 (근로자·회사 합계, 2026년 9.5%). "2026"일 때만
+    welfare: str = "2026"                          # 복지(K2): "2026" 제도 규칙으로 지원금 계산(welfare.py, v6부터 기본), "off" v5처럼 소득 안에 섞음
+    basic: float = 34.97                           # 기초연금 기준연금액 (만원/월, 2026년)
+    child: float = 10.0                            # 아동수당 (만원/월, 수도권 기준, 9세 미만)
+    eitc: float = 1.0                              # 근로·자녀장려금 배수 (1 = 2026년 제도)
+    floor: float = 0.32                            # 생계급여 선정기준 (기준중위소득 대비)
+    aid: float = 0.0                               # 첫 달에 한 번 주는 지원금 (만원/사람)
+    aid_who: str = "all"                           # 지원금 대상: all 모두, low70 소득 하위 70%, kids 아이(18세 미만)만, old 65세 이상만
+    spend: str = "2026"                            # 정부 지출(K2): "2026" 회사 매출에 정부 소비와 그 밖 수요를 넣음, "off" v5처럼 가계 소비만
+    budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
 
 
 @dataclass
@@ -44,13 +56,13 @@ class Rule:
     news: float = 2.0
     cut: float = 0.2            # 걱정이 최대일 때 줄이는 소비
     quit: float = 0.006         # 매달 일을 그만두거나 잃는 비율
-    find: float = 0.2793         # 매달 새 일을 찾는 비율 (맞춤)
-    buy: tuple = (0.046, 0.0334)   # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
-    sell: float = 0.0065         # 집주인이 집을 내놓는 비율 (맞춤)
+    find: float = 0.2505         # 매달 새 일을 찾는 비율 (맞춤)
+    buy: tuple = (0.0419, 0.0263)   # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
+    sell: float = 0.0054         # 집주인이 집을 내놓는 비율 (맞춤)
     price: float = 1.0          # 살 사람이 많을 때 집값이 오르는 속도
     rate: float = 0.15          # 대출금리 1%p가 오르면 집 보러 가는 사람이 줄어드는 정도
     memory: float = 0.1         # 시작할 때 지난 분기 집값 변화를 얼마나 믿나 (variables/mood.py)
-    # 아래는 모두 가정(D)이다. 민감도 분석(sensitivity.py)이 이 값들을 흔든다. 화면 엔진(web/engine.js)에는 기본값이 숫자로 박혀 있다
+    # 아래는 모두 가정(D)이다. 민감도 분석(sensitivity.py)이 이 값들을 흔든다. 화면도 이 파일을 그대로 쓴다
     hope: float = 2.5           # 집값 기대가 사고팔 마음을 바꾸는 정도
     fear: float = 1.5           # 경기 걱정이 살 마음을 줄이는 정도
     pull: float = 3.0           # 집값이 오르면 살 마음이 줄어드는 정도 (집값^-pull)

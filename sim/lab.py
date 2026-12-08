@@ -1,20 +1,24 @@
-"""정책 실험실: 화면(web/lab.js)과 똑같은 실험을 파이썬으로 한다. 두 결과가 같은지 web/test.js가 확인한다.
+"""정책 실험실: 화면(web/index.html)이 브라우저 안에서 돌리는 바로 그 코드다(Pyodide). 화면은 정책 세계만 계산하고,
+기준 세계는 미리 계산해 둔 web/base_worlds.json을 쓴다(python3 lab.py base로 다시 만든다). web/test.js가 둘이 같은지 확인한다.
 
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
 
 실행: python3 lab.py rate=2.25 ltv=0.4 coupon=20 auto=1 scenario=worry
+      python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
 from dataclasses import replace
 import numpy as np
 from base import load
-from korea import build, crowd, step
+from korea import build, crowd, retax, step
 
-BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, auto=True, scenario="none")   # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "coupon")                     # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-SERIES = ("seoul", "rest", "jobless", "demand")
+BASE = dict(rate=3.25, ltv=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all",
+            budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+REBUILD = ("tax_shift", "pension", "basic", "child")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
+SERIES = ("seoul", "rest", "jobless", "demand", "fiscal")
 SEEDS = range(1, 31)
 
 
@@ -23,17 +27,24 @@ def world(homes, seed, c, months=24, rule=None):
     w = build(homes, seed, None, rule, None)
     if not c["auto"]:
         w.policy = replace(w.policy, auto_rate=False)
-    if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300집이 처음 듣는다
+    if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300만 가구가 처음 듣는다
         w.worry[crowd(w.n, 300, seed)] = 0.9
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
     w.loan_rate += d
-    w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), coupon=c["coupon"])
+    w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), coupon=c["coupon"],
+                       tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
+                       aid=c["aid"], aid_who=c["aid_who"], budget=c["budget"])
+    if any(c[k] != BASE[k] for k in REBUILD):
+        retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     tenure, rank = w.tenure.copy(), w.rank.copy()
     for _ in range(months):
         step(w)
     worth = w.cash + w.deposit + w.value * w.price[w.region] - w.debt
-    return dict(series={k: [x[k] for x in w.log] for k in SERIES}, spent=w.spent, worth=worth, tenure=tenure, rank=rank)
+    groups = [rank == g for g in range(5)] + [tenure == g for g in range(3)]   # 소득 5분위, 점유 형태 3 (시작할 때 기준)
+    return dict(series={k: [float(v) for v in (x[k] for x in w.log)] for k in SERIES},
+                spent=[float(w.spent[g].sum()) for g in groups], worth=[float(worth[g].sum()) for g in groups],
+                homes=[int(g.sum()) for g in groups])
 
 
 def band(a):
@@ -47,16 +58,12 @@ def summarize(base, pol):
         b = np.array([r["series"][k] for r in base])
         p = np.array([r["series"][k] for r in pol])
         out["series"][k] = {name: [band(x[:, m]) for m in range(b.shape[1])] for name, x in (("base", b), ("policy", p), ("diff", p - b))}
-    first = base[0]
-    for name, key, n in (("quintile", "rank", 5), ("tenure", "tenure", 3)):
+    for name, at in (("quintile", range(0, 5)), ("tenure", range(5, 8))):
         rows = []
-        for g in range(n):
-            spend, worth = [], []
-            for b, p in zip(base, pol):
-                at = first[key] == g
-                spend.append((p["spent"][at].sum() - b["spent"][at].sum()) / b["spent"][at].sum() * 100)
-                worth.append((p["worth"][at] - b["worth"][at]).mean())
-            rows.append({"spend": band(spend), "worth": band(worth), "homes": int(at.sum())})
+        for g in at:
+            spend = [(p["spent"][g] - b["spent"][g]) / b["spent"][g] * 100 for b, p in zip(base, pol)]
+            worth = [(p["worth"][g] - b["worth"][g]) / b["homes"][g] for b, p in zip(base, pol)]
+            rows.append({"spend": band(spend), "worth": band(worth), "homes": base[0]["homes"][g]})
         out["groups"][name] = rows
     return out
 
@@ -67,11 +74,24 @@ def experiment(homes, c, seeds=SEEDS, months=24):
     return summarize([world(homes, s, base, months) for s in seeds], [world(homes, s, c, months) for s in seeds])
 
 
+def base_worlds(homes, seeds=range(1, 101)):
+    """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
+    from multiprocessing import Pool
+    keys = [(s, a) for s in ("none", "worry") for a in (True, False)]
+    with Pool() as pool:
+        runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
+    n = len(seeds)
+    return {f"{s}|{str(a).lower()}": runs[i * n:(i + 1) * n] for i, (s, a) in enumerate(keys)}
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["base"]:
+        json.dump(base_worlds(load()), open("../web/base_worlds.json", "w"), separators=(",", ":"))
+        sys.exit()
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")
-        c[k] = v if k == "scenario" else bool(int(v)) if k == "auto" else float(v)
+        c[k] = v if k in ("scenario", "aid_who", "budget") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
         homes = load()

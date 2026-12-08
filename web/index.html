@@ -53,7 +53,7 @@
 <body>
 <main>
   <h1>정책 실험실 <small>1단계 · 한국</small></h1>
-  <p class="sub">정책 하나만 바꾼 한국과 바꾸지 않은 한국(기준 세계)을 같은 운(시드)으로 짝지어 24개월 돌리고, 그 차이를 봅니다. 가상의 2,250집(한 집 = 실제 약 1만 가구)으로 계산합니다.</p>
+  <p class="sub">정책 하나만 바꾼 한국과 바꾸지 않은 한국(기준 세계)을 같은 운(시드)으로 짝지어 24개월 돌리고, 그 차이를 봅니다. 가상의 2만 2,500집(한 집 = 실제 약 1천 가구)으로 계산합니다.</p>
   <div class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</div>
 
   <section class="card" aria-label="정책 고르기">
@@ -75,14 +75,53 @@
         <small>소비가 평소보다 2% 넘게 줄면 석 달마다 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행).</small>
       </div>
       <div>
+        <label for="tax_shift">소득세율 (모든 구간) <span class="val" id="tax_shiftV"></span></label>
+        <input type="range" id="tax_shift" min="-0.03" max="0.03" step="0.005" value="0">
+        <small>2026년 세율 6~45%의 모든 구간에 똑같이 더하거나 뺍니다. 지방소득세(10%)도 따라 움직입니다.</small>
+      </div>
+      <div>
+        <label for="pension">국민연금 보험료율 <span class="val" id="pensionV"></span></label>
+        <input type="range" id="pension" min="0.09" max="0.13" step="0.005" value="0.095">
+        <small>2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
+      </div>
+      <div>
+        <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
+        <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
+        <small>2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
+      </div>
+      <div>
+        <label for="child">아동수당 (한 달) <span class="val" id="childV"></span></label>
+        <input type="range" id="child" min="0" max="30" step="1" value="10">
+        <small>2026년 9세 미만 10만원(서울·수도권). 서울 밖은 5천~2만원 더 받습니다.</small>
+      </div>
+      <div>
+        <label for="aid">한 번 주는 지원금 (1인당) <span class="val" id="aidV"></span></label>
+        <input type="range" id="aid" min="0" max="50" step="5" value="0">
+        <select id="aid_who" style="margin-top:6px">
+          <option value="all">모든 사람</option>
+          <option value="low70">소득 하위 70% 가구</option>
+          <option value="kids">아이(18세 미만)만</option>
+          <option value="old">65세 이상만</option>
+        </select>
+        <small>첫 달에 한 번 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행 2026).</small>
+      </div>
+      <div>
+        <label for="budget">정책으로 생긴 세수·지출 차이</label>
+        <select id="budget">
+          <option value="save">나라 빚으로 둔다 (정부 소비는 그대로)</option>
+          <option value="spend">정부가 그만큼 더 쓰거나 덜 쓴다</option>
+        </select>
+        <small>세금을 올리면 남는 돈을, 지원금을 늘리면 드는 돈을 어떻게 할지 정합니다. 회사 매출의 19%는 정부 소비입니다.</small>
+      </div>
+      <div>
         <label for="scenario">두 세계에 같이 일어나는 일</label>
         <select id="scenario">
           <option value="none">평소 (특별한 일 없음)</option>
-          <option value="worry">경기가 나빠진다는 소문 (300집이 처음 들음)</option>
+          <option value="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</option>
         </select>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 경기와 집값을 보고 금리를 석 달마다 조정</span></label>
         <label for="seeds" style="margin-top:8px">시드(서로 다른 운) 수</label>
-        <select id="seeds"><option value="30">30개 (약 10초)</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select>
+        <select id="seeds"><option value="30">30개</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select>
       </div>
     </div>
     <div class="buttons">
@@ -121,9 +160,7 @@
     </ul>
   </section>
 </main>
-<script src="engine.js"></script>
 <script src="lab.js"></script>
-<script src="homes.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -133,44 +170,52 @@
     { k: "rest", name: "서울 밖 집값", unit: "%", note: "시작 = 100", grade: "D", why: "서울과 같은 가정 규칙을 씁니다. 서울 밖을 하나로 묶었습니다.",
       limit: "시·도 차이가 없고, 소득 대비 집값은 광역시 값을 빌렸습니다(B)." },
     { k: "jobless", name: "실업률", unit: "%p", note: "%", grade: "D", why: "매출이 줄 때 해고하는 정도(0.25)와 회사 수는 가정, 취업 확률은 목표값에 맞춘 값(C)입니다.",
-      limit: "산업 구분과 수출입이 없고, 대기업은 매출 절반이 해외라고 가정합니다." },
+      limit: "산업 구분과 수출입이 없고, 대기업은 매출 절반이 해외라고 가정합니다. 회사 매출은 가계 소비 49%, 정부 소비 19%, 그 밖 32%(투자·수출, 아직 고정)로 봅니다(GDP 비중, B)." },
+    { k: "fiscal", name: "정부 수지 (누적)", unit: "조", note: "조원, 평소보다 늘어난 흑자(+) 또는 빚(−), 이자 포함", grade: "B", why: "세율·보험료율과 기초연금·아동수당·장려금 등 지원금 규칙은 2026년 법과 고시(A)입니다. 신용카드 등 공제, 기초연금 소득 반영, 장려금 신청 비율은 실제 통계에 맞춘 값(C)입니다.",
+      limit: "부가세·법인세·재산세와 회사 부담 보험료가 아직 없습니다. 생계급여 받는 집이 실제보다 적게 나옵니다(69만 vs 134만 가구)." },
     { k: "demand", name: "소비", unit: "%p", note: "평소 = 100", grade: "D", why: "걱정할 때 최대 20% 줄이는 규칙이 가정입니다. 쿠폰의 새 소비 비율만 한국은행 추정(A)입니다.",
       limit: "물가가 없어 금액 그대로의 소비입니다. 소문 규칙도 가정입니다." },
   ];
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, coupon: +$("coupon").value, auto: $("auto").checked, scenario: $("scenario").value });
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+    basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
     $("rateV").textContent = c.rate.toFixed(2) + "%" + (c.rate === Lab.BASE.rate ? " (기준)" : "");
     $("ltvV").textContent = Math.round(c.ltv * 100) + "%" + (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9 ? " (기준)" : "");
     $("couponV").textContent = c.coupon ? c.coupon + "만원" : "없음 (기준)";
+    $("tax_shiftV").textContent = c.tax_shift ? (c.tax_shift > 0 ? "+" : "−") + Math.abs(c.tax_shift * 100).toFixed(1) + "%p" : "그대로 (기준)";
+    $("pensionV").textContent = (c.pension * 100).toFixed(1) + "%" + (Math.abs(c.pension - Lab.BASE.pension) < 1e-9 ? " (기준)" : "");
+    $("basicV").textContent = c.basic.toFixed(2) + "만원" + (Math.abs(c.basic - Lab.BASE.basic) < 1e-9 ? " (기준)" : "");
+    $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
+    $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "coupon"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "coupon", "tax_shift", "pension", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
 
-  // 기준 세계는 정책과 상관없으니 (상황, 자동 조정)마다 한 번만 계산해 둔다
-  const cache = {};
-  const tick = () => new Promise(r => setTimeout(r, 0));
+  // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
+  const q = new URLSearchParams(location.search);
+  Lab.start({ pyodide: q.get("pyodide") || undefined });
   let busy = false;
   async function go() {
     if (busy) return; busy = true; $("go").disabled = true;
-    const c = read(), n = +$("seeds").value, b = Lab.baseOf(c), key = b.scenario + "|" + b.auto;
+    const c = read(), n = +$("seeds").value;
     // 슬라이더 값을 정확히 기준값으로 맞춘다 (소수 오차로 차이가 생기지 않게)
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
-    const base = cache[key] = cache[key] || [], pol = [], todo = n * 2;
-    let done = 0;
+    if (Math.abs(c.pension - Lab.BASE.pension) < 1e-9) c.pension = Lab.BASE.pension;
+    if (Math.abs(c.tax_shift) < 1e-9) c.tax_shift = 0;
+    if (Math.abs(c.basic - Lab.BASE.basic) < 1e-9) c.basic = Lab.BASE.basic;
+    if (!c.aid) c.aid_who = Lab.BASE.aid_who;                          // 지원금이 없으면 대상은 상관없다
     const t0 = performance.now();
-    for (let s = 1; s <= n; s++) {
-      if (!base[s - 1]) { base[s - 1] = Lab.world(HOMES, s, b); await tick(); }
-      done++;
-      pol.push(Lab.world(HOMES, s, c)); done++;
-      $("prog").style.width = (done / todo * 100) + "%"; $("status").textContent = `계산 중 ${s}/${n}`;
-      await tick();
+    $("status").textContent = "계산 준비 중 (처음에는 파이썬을 내려받아요)";
+    try {
+      const r = await Lab.experiment(c, n, done => { $("prog").style.width = (done / n * 100) + "%"; $("status").textContent = `계산 중 ${done}/${n}`; });
+      draw(r, c, n);
+      $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
+    } catch (e) {
+      $("status").textContent = "계산 실패: " + e.message;
     }
-    const r = Lab.summarize(base.slice(0, n), pol);
-    draw(r, c, n);
-    $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     busy = false; $("go").disabled = false;
   }
 
@@ -180,7 +225,7 @@
     const y0 = lo - pad, y1 = hi + pad, X = i => L + (W - L - R) * i / (months - 1), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
     const line = (a, j) => a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v[j]).toFixed(1)}`).join("");
     const area = a => line(a, 2) + a.slice().reverse().map((v, i) => `L${X(months - 1 - i).toFixed(1)},${Y(v[0]).toFixed(1)}`).join("") + "Z";
-    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#5b6475">${v.toFixed(1)}</text>`).join("");
+    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#5b6475">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
     const xt = [1, 6, 12, 18, 24].filter(t => t <= months).map(t => `<text x="${X(t - 1)}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#5b6475">${t}</text>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.name} 24개월, 기준 세계와 정책 세계의 중앙값과 80% 범위">${ticks}${xt}
       <path d="${area(s.base)}" fill="#8a93a3" opacity=".18"/><path d="${area(s.policy)}" fill="#1f6feb" opacity=".16"/>
@@ -192,11 +237,13 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`].filter(Boolean);
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+      c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
+      c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     $("what").textContent = `바꾼 정책: ${changed.join(", ") || "없음"} · 두 세계 공통: ${c.scenario === "worry" ? "경기 소문" : "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 굵은 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     $("charts").innerHTML = METRICS.map(m => {
       const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1];
-      const u = m.unit === "%" ? "%" : "%p";
+      const u = m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
       return `<section class="card" data-result="${m.k}">
         <div class="head"><h3>${m.name} <small>(${m.note})</small></h3><span class="grade ${m.grade}" title="${m.why}">근거 등급 ${m.grade}</span></div>
         <div class="legend"><span style="--c:#8a93a3">기준 세계</span><span style="--c:#1f6feb">정책 세계</span><em>선 = 중앙값, 띠 = 80% 범위, 가로 = 개월</em></div>
@@ -207,13 +254,14 @@
       </section>`;
     }).join("");
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
-    const row = (name, g) => `<tr><td>${name} <small>${g.homes}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
+    const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
     $("groups").innerHTML = `<tr><th>소득 5분위</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
       <tr><th>점유 형태</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
   }
 
   $("go").addEventListener("click", go);
-  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("coupon").value = 0; labels(); go(); });
+  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+    $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; labels(); go(); });
   labels(); go();
 })();
 </script>

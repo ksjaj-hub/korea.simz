@@ -8,6 +8,9 @@ homes = load()
 n = len(homes["income"])
 cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1000), Policy(benefit=False), None), (("hope", -1.0, 1000), Policy(coupon=20), None),
          (None, Policy(shock=3, auto_rate=False), None), (None, Policy(ltv=(0.9, 0.9), dsr=(0.9, 0.9)), None),
+         (None, Policy(tax="flat"), None), (("worry", 0.9, 300), Policy(tax_shift=0.03, pension=0.13), None),
+         (None, Policy(welfare="off", spend="off"), None), (("worry", 0.9, 300), Policy(basic=50, child=30, eitc=2, floor=0.4, budget="spend"), None),
+         (("worry", 1.0, 1000), Policy(aid=50, aid_who="low70", coupon=20, benefit=False), None), (None, Policy(aid=30, aid_who="old", tax_shift=-0.03, budget="spend"), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
