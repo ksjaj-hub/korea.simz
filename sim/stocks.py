@@ -52,6 +52,7 @@ def on(w):
 def setup(w):
     """build() 끝에서, 복지·세금·소비 습관을 정한 다음 부른다 (그래서 시작 상태는 v15와 같다)."""
     w.kospi, w.k_mood, w.k_profit = 1.0, 1.0, 1.0
+    w.k_rate0 = w.rate       # 주가의 기준 금리 = 시작할 때 금리. 실제 변수(백테스트)가 처음 금리를 과거 값으로 바꿔도 그 해 안의 변화만 본다
     w.stock = np.zeros(w.n)
     w.stock_flow = 0.0
     w.gain_seen = np.zeros(w.n)
@@ -84,7 +85,7 @@ def target(w):
     import corp, money
     lv = corp.level(w) if corp.on(w) else 1.0
     w.k_profit += (lv - w.k_profit) / 12                          # 기업 이익은 12달 평균으로 본다
-    d = w.rate - getattr(w, "rate0", w.rate)
+    d = w.rate - w.k_rate0
     cap = 1 - (tau(w) - TAX0) * TRADE0 / 4500 * turn(tau(w)) / DISC   # 거래세가 오르면 앞으로 낼 세금만큼 주가가 낮아진다 (회전율 = 거래대금 / 시가총액 4,500조)
     return w.k_mood * max(w.k_profit, 0.05) ** EPS * (1 - RATE / 100 * d) * cap
 
