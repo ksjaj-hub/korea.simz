@@ -126,6 +126,33 @@
         <small>첫 달에 한 번 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행 2026).</small>
       </div>
       <div>
+        <label for="supply">2027년 아파트 입주 물량 <span class="val" id="supplyV"></span></label>
+        <input type="range" id="supply" min="-0.5" max="1" step="0.1" value="0">
+        <small>예정 물량(전국 21.6만, 서울 1.7만 가구, 한국부동산원·부동산R114)보다 더(덜) 지으면. 남는 집만큼 집값이 내리고, 쌓인 만큼 월세·전세가 내려갑니다(1%에 2%, 가정).</small>
+      </div>
+      <div>
+        <label for="jongbu">종합부동산세 법</label>
+        <select id="jongbu">
+          <option value="2026">2026년 법 (기준)</option>
+          <option value="2027">2026-12-02 국회 통과 개정법 (14억 이하 1주택 비과세, 세율·비율 인상)</option>
+          <option value="none">종부세 없앰</option>
+        </select>
+        <small>집마다 공시가격과 집 수로 계산합니다. 12월에 내고, 늘어난 세금의 1/12만큼 매달 덜 씁니다. 집값의 1%p만큼 세금이 늘면 금리 1%p처럼 살 마음이 줄고 팔 마음이 늘어납니다(가정).</small>
+      </div>
+      <div>
+        <label for="prop_x">재산세 (배수) <span class="val" id="prop_xV"></span></label>
+        <input type="range" id="prop_x" min="0.5" max="2" step="0.1" value="1">
+        <small>2026년 지방세법 세율(1주택 특례 포함)에 곱합니다. 7월·9월에 절반씩 냅니다.</small>
+      </div>
+      <div>
+        <label for="gap">서울 갭투자 (전세 끼고 사기)</label>
+        <select id="gap">
+          <option value="ban">막힘 (기준, 10·15 대책 토지거래허가구역)</option>
+          <option value="allow">허용</option>
+        </select>
+        <small>서울 밖에서는 돈 있는 집주인이 집을 사서 판 사람에게 전세를 줍니다. 서울은 실거주 2년 의무로 막혀 있습니다.</small>
+      </div>
+      <div>
         <label for="budget">정책으로 생긴 세수·지출 차이</label>
         <select id="budget">
           <option value="save">나라 빚으로 둔다 (정부 소비는 그대로)</option>
@@ -207,13 +234,17 @@
   const $ = id => document.getElementById(id);
   const METRICS = [
     { k: "seoul", name: "서울 집값", unit: "%", note: "시작 = 100", grade: "D", why: "집값이 살 사람과 팔 사람 수에 반응하는 정도(−3, 2), 기대(2.5), 속도(1.0)가 모두 가정입니다.",
-      limit: "주택 건설, 다주택자, 전세를 낀 투자가 없습니다. LTV 효과는 연구보다 클 수 있고, 가정한 규칙에 따라 크게 달라집니다." },
+      limit: "다주택자(집주인의 26%)와 서울 밖 갭투자는 있지만(v14), 다주택자가 사고파는 마음은 1주택자와 같은 가정 규칙입니다. 재건축·이사·지역 이동은 없습니다. LTV 효과는 연구보다 클 수 있습니다." },
     { k: "rest", name: "서울 밖 집값", unit: "%", note: "시작 = 100", grade: "D", why: "서울과 같은 가정 규칙을 씁니다. 서울 밖을 하나로 묶었습니다.",
       limit: "시·도 차이가 없고, 소득 대비 집값은 광역시 값을 빌렸습니다(B)." },
     { k: "jobless", name: "실업률", unit: "%p", note: "%", grade: "D", why: "매출이 줄 때 실업률이 오르는 정도는 오쿤 계수에 맞춘 값(C), 회사 수는 가정입니다. 인건비가 오를 때 사람을 덜 쓰는 정도(탄력성 0.3)는 연구 범위의 아래쪽(B), 값에 얹는 몫 50%는 가정(D)입니다.",
       limit: "회사마다 산업(7개)이 있고, 산업마다 가계 소비·정부 소비·투자·수출에서 오는 일감 몫은 2023년 산업연관표 값(A)입니다. 일자리의 40%가 소비, 21%가 정부, 19%가 투자, 20%가 수출에서 옵니다. 수출이 환율에 반응하는 정도(0.5)는 연구 범위의 아래쪽(B), 금리가 환율을 움직이는 정도는 가정(D)입니다." },
     { k: "fiscal", name: "정부 수지 (누적)", unit: "조", note: "조원, 평소보다 늘어난 흑자(+) 또는 빚(−), 이자 포함", grade: "B", why: "세율·보험료율과 기초연금·아동수당·장려금 등 지원금 규칙은 2026년 법과 고시(A)입니다. 신용카드 등 공제, 기초연금 소득 반영, 장려금 신청 비율은 실제 통계에 맞춘 값(C)입니다. 법인세는 2027년 예산안 216.7조(A)에 맞춘 과세표준으로 세고, 산업별 이익 몫과 이익이 매출에 반응하는 정도는 어림(D)입니다.",
-      limit: "부가세·법인세·재산세와 회사 부담 보험료가 아직 없습니다. 생계급여 받는 집이 실제보다 적게 나옵니다(69만 vs 134만 가구)." },
+      limit: "보유세는 2026년 종부세 고지 실적(개인 주택분 1.33조, 66.9만명)에 맞춘 공시가격(C)으로 계산합니다. 취득세·양도세는 없습니다. 생계급여 받는 집이 실제보다 적게 나옵니다(69만 vs 134만 가구)." },
+    { k: "jeonse", name: "서울 전세금 수준", unit: "%", note: "시작 = 100", grade: "C", why: "월세 수준 × (처음 전환율 / 지금 전환율)^0.5. 전환율(서울 4.7%, 국토교통부)은 대출금리를 따라가고, 0.5는 2022~23년 금리가 2.5%p 오를 때 전세가 약 20% 내린 것에 맞춘 값(C)입니다. 전세 계약의 1/24이 매달 다시 계약합니다.",
+      limit: "계약갱신청구권(5% 상한)과 전세대출 규제, 전세사기는 없습니다. 월세 보증금은 그대로입니다." },
+    { k: "own", name: "자가율", unit: "%p", note: "%, 자기 집에 사는 가구", grade: "D", why: "다주택자가 세 놓은 집을 팔면 오르고 갭투자로 사면 내립니다. 서울 밖이 제자리이도록 갭투자 마음(Rule.gap)을 맞췄고(C), 서울은 갭투자가 막혀 조금씩 오릅니다.",
+      limit: "법인·공공임대는 모형 밖 집주인으로 봅니다. 새로 지은 집이 실제로 늘지는 않습니다(값에만 반영)." },
     { k: "demand", name: "소비", unit: "%p", note: "평소 = 100", grade: "D", why: "걱정할 때 최대 20% 줄이는 규칙이 가정입니다. 쿠폰의 새 소비 비율만 한국은행 추정(A)입니다.",
       limit: "쓴 돈을 물가로 나눈 실제 소비입니다. 소비가 금리에 반응하는 정도(늘어난 이자의 절반만큼 덜 씀)는 가정이고, 소문 규칙도 가정입니다. 실업이 늘면 모두 덜 쓰고(실업률 1%p에 0.5%) 일감이 줄어 덜 번 돈의 절반만큼 덜 쓰는 것도 가정(D)입니다." },
     { k: "cpi", name: "물가 상승률", unit: "%p", note: "1년 전보다 %, 기준 경로는 2027년 한국은행 전망 2.4%", grade: "C", why: "중앙은행 반응 규칙은 한국 자료로 추정한 값(B, 허준영·오형석 2024)입니다. 경기 격차가 물가를 올리는 정도(0.2)와 환율 경로는 금리 1%p의 1년 효과(성장률 0.27%p, 물가 0.1~0.4%p, 한국은행)에 맞춘 값(C)입니다.",
@@ -222,7 +253,7 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -230,6 +261,8 @@
     $("ltvV").textContent = Math.round(c.ltv * 100) + "%" + (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9 ? " (기준)" : "");
     $("vatV").textContent = Math.round(c.vat * 100) + "%" + (Math.abs(c.vat - Lab.BASE.vat) < 1e-9 ? " (기준)" : "");
     $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
+    $("supplyV").textContent = Math.abs(c.supply) < 1e-9 ? "예정대로 (기준)" : (c.supply > 0 ? "+" : "−") + Math.round(Math.abs(c.supply) * 100) + "%";
+    $("prop_xV").textContent = c.prop_x.toFixed(1) + "배" + (Math.abs(c.prop_x - 1) < 1e-9 ? " (기준)" : "");
     $("dsrV").textContent = Math.round(c.dsr * 100) + "%" + (Math.abs(c.dsr - Lab.BASE.dsr) < 1e-9 ? " (기준)" : "");
     $("couponV").textContent = c.coupon ? c.coupon + "만원" : "없음 (기준)";
     $("tax_shiftV").textContent = c.tax_shift ? (c.tax_shift > 0 ? "+" : "−") + Math.abs(c.tax_shift * 100).toFixed(1) + "%p" : "그대로 (기준)";
@@ -239,7 +272,7 @@
     $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
 
   // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
   const q = new URLSearchParams(location.search);
@@ -252,6 +285,9 @@
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
     if (Math.abs(c.dsr - Lab.BASE.dsr) < 1e-9) c.dsr = Lab.BASE.dsr;
     if (Math.abs(c.vat - Lab.BASE.vat) < 1e-9) c.vat = Lab.BASE.vat;
+    if (Math.abs(c.supply) < 1e-9) c.supply = 0;
+    if (Math.abs(c.prop_x - 1) < 1e-9) c.prop_x = 1;
+    c.supply = Math.round(c.supply * 10) / 10; c.prop_x = Math.round(c.prop_x * 10) / 10;
     if (Math.abs(c.pension - Lab.BASE.pension) < 1e-9) c.pension = Lab.BASE.pension;
     if (Math.abs(c.tax_shift) < 1e-9) c.tax_shift = 0;
     if (Math.abs(c.basic - Lab.BASE.basic) < 1e-9) c.basic = Lab.BASE.basic;
@@ -287,7 +323,7 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
@@ -311,7 +347,7 @@
   }
 
   $("go").addEventListener("click", go);
-  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; labels(); go(); });
   // 장기 모드(K6)
   const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return"];

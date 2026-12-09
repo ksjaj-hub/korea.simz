@@ -6,6 +6,7 @@
 
 실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
+      python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
@@ -13,13 +14,14 @@ from dataclasses import replace
 import numpy as np
 from base import load
 from korea import build, crowd, retax, step
-import industry
+import estate, industry
 
 BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
-            budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
 REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
-SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal")
+SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own")
+ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
 
 
@@ -37,9 +39,12 @@ def world(homes, seed, c, months=24, rule=None):
     w.loan_rate += d
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
-                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"])
+                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
+                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban")
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
+    if any(c[k] != BASE[k] for k in ESTATE):
+        estate.reset(w)                                  # 입주 물량과 그해 보유세 (v14)
     tenure, rank = w.tenure.copy(), w.rank.copy()
     for _ in range(months):
         step(w)
@@ -94,7 +99,7 @@ if __name__ == "__main__":
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")
-        c[k] = v if k in ("scenario", "aid_who", "budget") else bool(int(v)) if k == "auto" else float(v)
+        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
         homes = load()

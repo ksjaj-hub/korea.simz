@@ -12,18 +12,26 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(welfare="off", spend="off"), None), (("worry", 0.9, 300), Policy(basic=50, child=30, eitc=2, floor=0.4, budget="spend"), None),
          (("worry", 1.0, 1000), Policy(aid=50, aid_who="low70", coupon=20, benefit=False), None), (None, Policy(aid=30, aid_who="old", tax_shift=-0.03, budget="spend"), None),
          (None, Policy(labor="off"), None), (None, Policy(money="off"), None), (None, Policy(industry="off"), None), (("worry", 0.9, 300), Policy(vat=0.13, budget="spend"), None), (("worry", 1.0, 1000), Policy(shock=-2, min_wage=1.25, dsr=(0.6, 0.6)), None), (("worry", 0.9, 300), Policy(min_wage=1.3, pension=0.13, budget="spend"), None),
+         (None, Policy(estate="off"), None), (("hope", 0.9, 300), Policy(supply=0.5, jongbu="2027", gap_ban=False), None), (("hope", -1.0, 1000), Policy(shock=3, auto_rate=False, jongbu_x=3, prop_x=2), None),
+         (None, Policy(jongbu="none", prop_x=0.5, supply=-0.5, gap_ban=False), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
         w = build(homes, seed, policy, None, word and (*word[:2], crowd(n, word[2], seed)), year, tuple(ALL.values()) if year else ())
-        owners = [((w.tenure == OWN) & (w.region == k)).sum() for k in range(2)]
-        worth = np.sort(w.value[w.value > 0])
+        homes_of = lambda: [((w.tenure == OWN) & (w.region == k)).sum() + ((w.lord >= 0) & (w.region == k)).sum() for k in range(2)]
+        owners = homes_of()                                          # 사는 집 + 다주택자가 세 놓은 집 (v14)
+        stock = lambda: np.sort(np.concatenate([w.value[w.value > 0], w.unit_value[w.lord >= 0]]))
+        worth = stock()
         for _ in range(12 if year else 60):
-            cash, dep = w.cash.sum(), w.deposit.sum()
+            cash, dep, lease = w.cash.sum(), w.deposit.sum(), w.lease.sum()
             step(w)
-            assert [((w.tenure == OWN) & (w.region == k)).sum() for k in range(2)] == owners, "집주인 수가 변했다"
-            assert np.array_equal(np.sort(w.value[w.value > 0]), worth), "집이 생기거나 사라졌다"
-            assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow), "현금이 안 맞는다"
+            assert homes_of() == owners, "집 수가 변했다"
+            assert np.array_equal(stock(), worth), "집이 생기거나 사라졌다"
+            assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow + w.lease.sum() - lease - w.tax_flow), "현금이 안 맞는다"
+            t = w.lord >= 0                                          # 다주택자의 보증금 빚 = 그 집 세입자들의 보증금 (v14)
+            assert np.allclose(w.lease, np.bincount(w.lord[t], weights=w.deposit[t], minlength=w.n)), "보증금 빚이 안 맞는다"
+            assert np.array_equal(w.units, np.bincount(w.lord[t], minlength=w.n)), "세 놓은 집 수가 안 맞는다"
+            assert (w.tenure[t] != OWN).all(), "집주인이 셋집에 산다"
             assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
             assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min()) >= -1e-6, "음수 돈이 생겼다"
             assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())

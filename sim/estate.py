@@ -1,0 +1,324 @@
+"""주택 공급·전세·다주택자·보유세 (v14). Policy.estate가 "off"면 v13처럼 움직인다(세입자의 집주인은 모두 모형 밖, 전세금은 그대로,
+보유세 변화 없음, 입주 물량 손잡이 없음).
+"2026"이면:
+1. 다주택자: 집주인 중 MULTI(26%)가 세 놓는 집을 더 가진다. 세입자 중 집주인 수의 EXTRA(34%)만큼은 모형 안 다주택자의 집에 산다
+   (나머지 세입자의 집주인은 공공임대·법인 등 모형 밖). 다주택자는 세입자의 보증금만큼 돌려줄 빚(w.lease)이 있다.
+   다주택자는 세 놓은 집을 팔 수 있고(그 집 세입자는 산 사람이 살던 셋집으로 옮긴다), 돈 있는 집주인은 집을 사서 판 사람에게
+   전세를 줄 수 있다(갭투자: 판 사람이 그 집에 전세로 남고, 산 사람은 집값 - 전세금만 현금으로 낸다). 서울은 10·15 대책의
+   토지거래허가구역(실거주 2년)으로 갭투자가 막혀 있다(Policy.gap_ban).
+2. 전세: 지역마다 전세금 수준 J. 목표는 월세 수준 × (처음 전환율 / 지금 전환율)^JB. 전환율은 대출금리를 따라간다.
+   전세 계약은 2년이라 매달 1/24이 다시 계약한다. 전세금이 오르면 세입자가 더 내고(모자라면 전세대출), 내리면 집주인이 돌려준다.
+   다주택자가 돌려줄 현금이 모자라면 빚을 내고, 그 세입자를 '보증금 돌려주기 빠듯한 집'으로 센다.
+3. 보유세: 재산세(지방교육세·도시지역분 포함)와 종부세를 집마다 2026년 법(또는 2026-12-02 통과한 개정법)으로 계산한다.
+   해마다 1월 1일 공시가격(시세 × REAL) 기준, 재산세는 7월·9월 절반씩, 종부세는 12월에 낸다. 모든 금액은 '2026년 법, 처음 집값'
+   으로 낸 세금과의 차이다. 그래서 기준 세계의 첫해는 차이가 0이다. 가계는 그해 더(덜) 낼 세금의 1/12만큼 매달 덜(더) 쓴다.
+   보유세가 집값의 1%p만큼 늘면 금리 1%p가 오른 것처럼 살 마음이 줄고 팔 마음이 는다(사용자 비용, B/D).
+4. 공급: Policy.supply는 2027년 입주 예정 물량에 대한 변화(0.2 = 20% 더). 늘어난 집은 집값을 정하는 수요-공급 차이(housing.step)에
+   더해지고, 지은 집이 쌓인 만큼 월세·전세 목표를 RSUP배로 낮춘다.
+
+출처
+- 2025년 주택소유통계(국가데이터처, 2026-11): 주택 소유 가구 1,296.5만(57.6%), 다주택 가구 337.4만(소유 가구의 26.0%),
+  소유 가구당 평균 1.34호, 무주택 953만 A
+- 2026년 종부세 고지(재정경제부·국세청, 2026-11-26): 주택분 72.6만명 2.3조. 1세대1주택 23.1만명 3,660억(평균 158.6만원),
+  다주택자 43.8만명 9,670억, 법인 5.8만명. 서울이 대상자의 63.2% A
+- 종부세법 개정(국회 본회의 2026-12-02): 실거주 1주택 공제 12억→14억(비거주 12억), 14억 이하 1주택 비과세, 공정시장가액비율
+  60→70%. 세율·다주택 공제는 2026-08 정부안(2027년 1~2주택 과표 6억 초과 1.3~3.5%, 2028년부터 모두 0.5~5.0%, 다주택 공제
+  4억+5억×거주 주택 몫, 2028년 서울 다주택·3주택 이상 공정시장가액비율 80%) A/B. 정부 세수 추계 2027년 +0.8조, 2028년 +1.9조(토지·법인 포함) A
+- 서울 재산세 주택분 2026년 7월 1조 9,545억(서울시, 2026-07) A. 재산세율·1주택 특례는 지방세법 A
+- 2027년 아파트 입주 예정 전국 21.6만, 서울 1.7만(한국부동산원·부동산R114, 2026-02-27) A
+- 서울 아파트 전세가율 50.9%(KB, 2026-01) A. 서울 밖 68%는 어림 D. 시장 전월세전환율 전국 5.3%, 서울 4.7%(국토교통부, 2026-05) A
+- 역전세 위험가구 2022-01 25.9% → 2023-04 52.4%(한국은행 금융안정보고서 2023-06), 같은 기간 전세가 약 −20%, 주담대 금리 약 +2.5%p.
+  JB는 이 시기 전세가 하락을 맞춘 값 C
+- 공동주택 공시가격 현실화율 69%(2020년 수준 동결) B
+"""
+import numpy as np
+from base import OWN, JEONSE, SEOUL, dice
+
+MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
+EXTRA = 0.34                # 집주인 1가구당 더 가진 집 (1.34호 - 1, A)
+JR = (0.51, 0.68)           # 전세가율 (서울 A, 그 외 D)
+CV = (4.7, 5.3)             # 전월세전환율 % (A)
+JB = 0.8                    # 전환율이 오를 때 전세금이 내리는 정도 (2022~23년 금리 +2.5%p에 전세가 18개월 약 −20%가 되게 맞춤, C)
+JSPEED = 0.1                # 전세금이 목표를 따라가는 속도 (달마다, D)
+RSUP = 2.0                  # 집이 1% 더 있으면 월세·전세 −2% (D)
+REAL = 0.69                 # 공시가격 / 시세 (B). 재산세에 쓴다
+TAIL = (0.8, 0.6)        # 종부세에 쓰는 공시가격 / 모형 집값 (서울, 그 외, C). 모형 집값은 실물자산 전체로 만들어 비싼 집 꼬리가 실제보다
+                            # 두껍다. 2026년 고지 개인 주택분(1.33조, 66.9만명, 서울 63%)에 맞춤
+SPREAD_L = 3.0              # 다주택자를 고를 때 자산 순위에 섞는 운 (클수록 자산과 덜 엮인다, D. 1주택 종부세 몫 28%에 맞춤)
+C1 = 0.4                    # 1주택자 종부세 고령·장기보유 세액공제 평균 몫 (D, 고지 평균세액에 맞춤)
+TREND = 0.024              # 전망 경로의 연 물가 상승률 (money.CPI0)
+GROW = (0.05, 0.02)         # 최근 2년 전세금 연 상승률 (서울, 그 외, D. 2026년 서울 전세 10년 만의 큰 상승)
+DONE = (17197, 216323 - 17197)   # 2027년 아파트 입주 예정 (가구, A)
+# 종부세 세율표: (과표 구간 끝 만원, 세율)
+T26 = ((30000, .005), (60000, .007), (120000, .010), (250000, .013), (500000, .015), (940000, .020), (np.inf, .027))
+T26M = ((30000, .005), (60000, .007), (120000, .010), (250000, .020), (500000, .030), (940000, .040), (np.inf, .050))   # 3주택 이상
+T27 = ((30000, .005), (60000, .007), (120000, .013), (250000, .015), (500000, .020), (940000, .027), (np.inf, .035))
+T28 = T26M[:2] + ((120000, .013),) + T26M[3:]
+JONGBU = ("2026", "2027", "none")
+
+
+def on(w):
+    return w.policy.estate != "off"
+
+
+def setup(w):
+    """housing.setup, rate.setup 다음에 부른다."""
+    n = w.n
+    w.lord = np.full(n, -1)                       # 세입자의 집주인 (모형 안 다주택자, -1은 모형 밖)
+    w.units = np.zeros(n, int)                    # 세 놓은 집 수
+    w.unit_value = np.zeros(n)                    # 세입자가 사는 집의 값 (처음 집값 기준, 모형 안 집주인일 때만)
+    w.lease = np.zeros(n)                         # 다주택자가 돌려줄 보증금
+    w.J = np.ones(2)                              # 전세금 수준
+    # 전세금 / J (계약할 때). 지금 계약들은 0~24개월 전에 맺어 그때 전세금이 지금보다 GROW만큼 쌌다
+    w.jbase = w.deposit * (1 + np.array(GROW)[w.region]) ** (dice(7, 0, 143, w.ids) * 2) if on(w) else w.deposit.copy()
+    w.supply_extra, w.built, w.built_step = np.zeros(2), np.zeros(2), np.zeros(2)
+    w.hold_extra = w.hold_gap = w.tax_flow = 0.0
+    w.reverse = w.stuck = 0.0
+    w.dtau = np.zeros(2)                          # 집 한 채 살 때 보유세 차이 (집값 대비, 연)
+    w.dtau_add = np.zeros(2)                      # 다주택자가 집을 하나 더 가질 때 보유세 차이 (다주택자 평균, 집값 대비, 연)
+    w.dtau_i = np.zeros(n)                        # 집마다 보유세 차이 (집값 대비, 연)
+    w.hold_cut = np.zeros(n)                      # 그해 더 낼 보유세 / 12 (가계가 덜 쓰는 몫)
+    w.gap_trades = w.unit_sales = 0
+    if not on(w):
+        return
+    for k in range(2):
+        own = np.flatnonzero((w.tenure == OWN) & (w.region == k))
+        ren = np.flatnonzero((w.tenure != OWN) & (w.region == k))
+        score = np.log(w.asset[own]) + SPREAD_L * (dice(7, 0, 140, own) - 0.5) * 2
+        lords = own[np.argsort(-score, kind="stable")[:round(MULTI * len(own))]]
+        t = ren[np.argsort(dice(7, 0, 141, ren), kind="stable")[:min(len(ren), round(EXTRA * len(own)))]]
+        first = min(len(lords), len(t))
+        w.lord[t[:first]] = lords[:first]
+        cum = np.cumsum(w.asset[lords])
+        rest = t[first:]
+        w.lord[rest] = lords[np.minimum(np.searchsorted(cum, dice(7, 0, 142, rest) * cum[-1]), len(lords) - 1)]
+    t = np.flatnonzero(w.lord >= 0)
+    jr, cv = np.array(JR)[w.region[t]], np.array(CV)[w.region[t]]
+    w.unit_value[t] = (w.deposit[t] + 12 * w.rent_usual[t] / (cv / 100)) / jr
+    w.units = np.bincount(w.lord[t], minlength=n)
+    w.lease = np.bincount(w.lord[t], weights=w.deposit[t], minlength=n)
+    w.mid = [float(np.median(w.value[(w.tenure == OWN) & (w.region == k)])) for k in range(2)]
+    reset(w)
+
+
+def reset(w):
+    """첫 달 전에 정책을 바꿨을 때 (lab.py): 입주 물량과 그해 보유세를 다시 정한다."""
+    if not on(w):
+        return
+    owners = np.array([((w.tenure == OWN) & (w.region == k)).sum() for k in range(2)]) * 1e4 * w.scale   # 실제 집주인 가구
+    homes = np.array([(w.region == k).sum() for k in range(2)]) * 1e4 * w.scale
+    w.supply_extra = w.policy.supply * np.array(DONE) / owners / 12   # housing.step의 수요-공급 차이에 더한다 (집주인 수 대비, 매달)
+    w.built_step = w.policy.supply * np.array(DONE) / homes / 12      # 지은 집이 전체 집에서 차지하는 몫 (매달)
+    w.T0 = taxes(w, "2026", np.ones(2), 1, False)                     # 2026년 법, 처음 집값
+    year(w)
+
+
+def bands(base, table):
+    out, low = np.zeros_like(base), 0.0
+    for top, r in table:
+        out += r * np.clip(base - low, 0, top - low)
+        low = top
+    return out
+
+
+def taxes(w, law, price, yr, knob=True):
+    """집마다 한 해 보유세 (재산세, 종부세), 만원. price는 공시가격을 정할 때의 집값 수준, yr은 1(2027년) 또는 2(2028년)."""
+    own = np.where(w.tenure == OWN, w.value * price[w.region], 0.0)
+    t = np.flatnonzero(w.lord >= 0)
+    unit = w.unit_value[t] * price[w.region[t]]
+    rent_total = np.bincount(w.lord[t], weights=unit, minlength=w.n)
+    homes = (own > 0) + w.units
+    # 재산세: 과표 = 공시가격 × 공정시장가액비율. 1주택은 특례 비율(43~45%), 공시 9억 이하면 특례 세율
+    g = gong(w, own, price)
+    one = homes == 1
+    ratio = np.where(one, np.select([g <= 30000, g <= 60000], [0.43, 0.44], 0.45), 0.60)
+    b = g * ratio
+    std = bands(b, ((6000, .001), (15000, .0015), (30000, .0025), (np.inf, .004)))
+    low = bands(b, ((6000, .0005), (15000, .001), (30000, .002), (np.inf, .0035)))
+    prop = np.where(one & (g <= 90000), low, std) * 1.2 + 0.0014 * b
+    bu = REAL * unit * 0.60                       # 세 놓은 집은 싼 집이라 꼬리를 줄이지 않는다
+    prop = prop + np.bincount(w.lord[t], weights=bands(bu, ((6000, .001), (15000, .0015), (30000, .0025), (np.inf, .004))) * 1.2 + 0.0014 * bu, minlength=w.n)
+    prop = prop * (homes > 0)
+    # 종부세: 사람 단위로 집값 합계
+    G = gong(w, own + rent_total, price)
+    multi = homes >= 2
+    if law == "none":
+        jong = np.zeros(w.n)
+    elif law == "2026":
+        base = np.where(multi, G - 90000, G - 120000).clip(0) * 0.60
+        jong = np.where(homes >= 3, bands(base, T26M), bands(base, T26))
+    else:                                         # 2026-12-02 개정
+        share = np.divide(own, own + rent_total, out=np.zeros(w.n), where=own + rent_total > 0)
+        lived = (own > 0) & ~multi
+        one_base = np.where(G <= 140000, 0, G - np.where(lived, 140000, 120000))
+        heavy = (homes >= 3) | (multi & (w.region == SEOUL))
+        fair = np.where(heavy & (yr >= 2), 0.80, 0.70)
+        base = np.where(multi, G - 40000 - 50000 * share, one_base).clip(0) * fair
+        jong = bands(base, T28) if yr >= 2 else np.where(homes >= 3, bands(base, T26M), bands(base, T27))
+    if law != "none":
+        jong = np.maximum(0, jong - 0.0024 * base) * np.where(multi, 1, 1 - C1) * (homes > 0)
+    if knob:
+        return prop * w.policy.prop_x, jong * w.policy.jongbu_x
+    return prop, jong
+
+
+def gong(w, v, price):
+    """종부세용 공시가격: 중간값은 REAL, 꼬리는 TAIL제곱으로 줄인다 (모형 집값 꼬리가 실제보다 두꺼워서, C)."""
+    m = np.array(w.mid)[w.region] * price[w.region]
+    return REAL * m * (np.maximum(v, 0) / m) ** np.array(TAIL)[w.region]
+
+
+def year(w):
+    """해가 바뀔 때(첫 달 전, 12번째 달 뒤): 그해 보유세와 그 차이를 정한다. 공시가격은 그때 집값."""
+    yr = 1 if w.month < 12 else 2
+    price = w.price.copy()
+    pol = taxes(w, w.policy.jongbu, price, yr)
+    law26 = taxes(w, "2026", price, yr, False)
+    w.tax_year = pol[0] + pol[1]
+    w.tax_gap = w.tax_year - (law26[0] + law26[1])               # 법을 바꿔 생긴 몫
+    w.tax_split = pol, law26
+    worth = np.where(w.tenure == OWN, w.value * price[w.region], 0.0) + np.bincount(w.lord[w.lord >= 0], weights=(w.unit_value * price[w.region])[w.lord >= 0], minlength=w.n)
+    w.dtau_i = np.divide(w.tax_gap, worth, out=np.zeros(w.n), where=worth > 0)
+    for k in range(2):                            # 한 채만 가진 집주인의 평균 (집 한 채를 사려는 세입자가 보는 값)
+        one = (w.tenure == OWN) & (w.region == k) & (w.units == 0)
+        w.dtau[k] = w.tax_gap[one].sum() / max(worth[one].sum(), 1e-9)
+        many = (w.region == k) & (w.units > 0)
+        w.dtau_add[k] = w.tax_gap[many].sum() / max(worth[many].sum(), 1e-9)
+    w.hold_cut = (w.tax_year - (w.T0[0] + w.T0[1])) / 12
+
+
+def pay(w):
+    """이번 달 낼 보유세 (2026년 법·처음 집값과의 차이). 재산세 7·9월, 종부세 12월."""
+    m = w.month % 12
+    (p, j), (p26, j26) = w.tax_split
+    if m in (7, 9):
+        return 0.5 * (p - w.T0[0]), 0.5 * (p - p26)
+    if m == 0:
+        return j - w.T0[1], j - j26
+    return None, None
+
+
+def step(w):
+    """housing.step 다음, 가계보다 먼저. 전세 재계약과 보유세."""
+    w.tax_flow = 0.0
+    w.hold_extra = w.hold_gap = 0.0
+    if not on(w):
+        return
+    # 전세금 수준
+    cv = np.array(CV) + (w.loan_rate - w.loan0)
+    w.built += w.built_step
+    rent = w.price ** 0.5 * (w.loan_rate / 5.51) ** 0.2 * (1 - RSUP * w.built)
+    w.J += JSPEED * (rent * (np.array(CV) / cv) ** JB - w.J)
+    # 재계약 (전세, 매달 1/24)
+    i = np.flatnonzero((w.tenure == JEONSE) & (dice(w.seed, w.month, 150, w.ids) < 1 / 24))
+    new = w.jbase[i] * w.J[w.region[i]]
+    diff = new - w.deposit[i]
+    # 역전세: 새 전세금이 2년 전 계약보다 낮은 재계약의 몫. 모형 금액은 전망대로 오르는 경로에 견준 값이라, 실제 돈으로는
+    # 2년 전 계약이 그동안의 물가(TREND)만큼 덜 오른 것으로 보고 비교한다
+    w.reverse = float((new * (1 + TREND) ** 2 < w.deposit[i]).mean() * 100) if len(i) else 0.0
+    up = diff > 0
+    # 오르면: 세입자가 현금으로, 모자라면 전세대출
+    a = i[up]
+    borrow = np.maximum(0, diff[up] - w.cash[a])
+    w.cash[a] += borrow - diff[up]
+    w.debt[a] += borrow
+    w.bank_flow += borrow.sum()
+    # 내리면: 집주인이 돌려준다
+    d = i[~up]
+    w.cash[d] -= diff[~up]
+    w.deposit[i] = new
+    w.deposit_flow -= diff.sum()
+    inside = w.lord[i] >= 0
+    lords, back = w.lord[i][inside], diff[inside]
+    np.add.at(w.lease, lords, back)
+    np.add.at(w.cash, lords, back)                 # 받은 전세금은 현금으로, 돌려줄 때는 현금에서
+    w.stuck = float((w.cash[lords] < 0).sum() * w.scale)     # 돌려줄 현금이 모자라 빚을 낸 집주인의 세입자 (만 가구)
+    owe(w, lords)
+    # 보유세
+    if w.month == 13:
+        year(w)
+    extra, gap = pay(w)
+    if extra is not None:
+        short = np.maximum(0, extra - np.maximum(w.cash, 0))     # 현금이 모자라면 나머지는 빚
+        w.debt += short
+        w.bank_flow += short.sum()
+        w.cash += short - extra
+        w.tax_flow = float(extra.sum())
+        w.hold_extra, w.hold_gap = float(extra.sum()), float(gap.sum())
+
+
+def owe(w, who):
+    """현금이 모자란 집은 모자란 만큼 빚을 낸다 (보증금을 돌려줄 때)."""
+    who = np.unique(np.atleast_1d(who))
+    short = np.maximum(0, -w.cash[who])
+    w.debt[who] += short
+    w.cash[who] += short
+    w.bank_flow += short.sum()
+
+
+def sell_unit(w, j, t, v, loan):
+    """세입자 j가 다주택자 L이 t에게 세 놓은 집을 v에 산다. t는 j가 살던 셋집으로 옮기고 보증금·계약은 그대로 가져간다."""
+    L, lj, dt, dj = w.lord[t], w.lord[j], w.deposit[t], w.deposit[j]
+    w.cash[j] += dj + loan - v
+    w.debt[j] += loan
+    w.bank_flow += loan
+    w.cash[L] += v - dt                          # 판 돈에서 t의 보증금을 돌려준다
+    w.lease[L] -= dt
+    w.units[L] -= 1
+    w.value[j] = w.unit_value[t]
+    if j == t:                                   # 사는 집을 그대로 산다
+        w.deposit_flow += dt
+    else:
+        if lj >= 0:                              # j의 집주인은 j의 보증금을 돌려주고 t의 보증금을 받는다
+            w.cash[lj] += dt - dj
+            w.lease[lj] += dt - dj
+        w.deposit_flow += dj
+        w.lord[t], w.unit_value[t] = lj, w.unit_value[j]
+        w.jbase[t] = dt / w.J[w.region[t]]
+    w.lord[j], w.unit_value[j] = -1, 0.0
+    w.deposit[j] = 0.0
+    w.tenure[j], w.rent_usual[j], w.first[j] = OWN, 0.0, False
+    owe(w, [L] + ([lj] if lj >= 0 and j != t else []))
+    w.moved += [j]
+    w.trades += 1
+    w.unit_sales += 1
+
+
+def gap(w, k, seller, worth, stock):
+    """갭투자: 이번 달 팔리지 않은 집을 돈 있는 집주인이 사서 판 사람에게 전세를 준다. 사려는 마음은 세입자와 같은 규칙에
+    Rule.gap을 곱한다. 사려는 사람이 살 수 있는 집의 몫을 돌려준다 (집값을 정하는 수요에 더한다)."""
+    r = w.rule
+    if not on(w) or (k == SEOUL and w.policy.gap_ban):
+        return 0.0
+    jr = JR[k]
+    mood = np.exp(r.hope * w.hope - r.fear * np.maximum(w.worry, 0) - r.rate * (w.loan_rate - 5.51 + 100 * w.dtau_add[k]))
+    inv = np.flatnonzero((w.tenure == OWN) & (w.region == k) & ~w.jobless & (w.late == 0) & (dice(w.seed, w.month, 33, w.ids) < r.gap * mood * w.price[k] ** -r.pull))
+    if len(inv) == 0:
+        return 0.0
+    power = 0.9 * w.cash[inv]
+    able = float(np.searchsorted(stock, power / (1 - jr), side="right").sum() / len(stock))
+    free = np.ones(len(inv), bool)
+    for s, v in zip(seller, worth):
+        dep = min(jr * v, v - min(w.debt[s], v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
+        ok = np.flatnonzero(free & (power >= v - dep) & (inv != s))
+        if len(ok) == 0:
+            continue
+        x = ok[np.argmin(power[ok])]
+        free[x] = False
+        I = inv[x]
+        repay = min(w.debt[s], v)
+        w.cash[s] += v - repay - dep
+        w.debt[s] -= repay
+        w.bank_flow -= repay
+        w.cash[I] += dep - v
+        w.lease[I] += dep
+        w.units[I] += 1
+        w.unit_value[s], w.value[s] = w.value[s], 0.0
+        w.tenure[s], w.deposit[s], w.lord[s] = JEONSE, dep, I
+        w.jbase[s] = dep / w.J[k]
+        w.deposit_flow -= dep
+        w.late[s] = 0
+        w.moved += [s]
+        w.trades += 1
+        w.gap_trades += 1
+    return able
