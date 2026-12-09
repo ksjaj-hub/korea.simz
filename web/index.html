@@ -4,153 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>정책 실험실 · 한국</title>
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#18201e">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+  /* 정책 실험실 화면. 색: 청(정책 세계)과 황(기준 세계)은 오방색에서 가져왔다. 바탕은 실험 노트의 모눈. */
   :root {
-    --ink: #0f172a; --sub: #64748b; --line: #e2e8f0; --bg: #f4f6fb; --card: rgba(255,255,255,.86); --solid: #fff;
-    --pol: #4f46e5; --pol2: #7c3aed; --polA: rgba(79,70,229,.14); --base: #94a3b8; --baseA: rgba(148,163,184,.22);
-    --good: #059669; --bad: #dc2626; --warnBg: #fff7ed; --warnLine: #fed7aa; --soft: #eef2ff; --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
-    --r: 18px;
+    --paper: #eef1ee; --dots: rgba(24,32,30,.07); --surface: #fbfcfa; --ink: #18201e; --sub: #5b6762; --line: #d3dbd6;
+    --pol: #2b4bb0; --polA: rgba(43,75,176,.16); --base: #9c7420; --baseA: rgba(156,116,32,.14); --bad: #b8382e;
+    --con: #18201e; --conInk: #e9eeeb; --conSub: #9aa8a2; --conLine: #2e3a36; --conSoft: #222c29; --conPol: #93a8f4; --mark: #e0b23c;
+    --serif: "Hahmlet", "Noto Serif KR", "Nanum Myeongjo", serif;
+    --sans: "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --ink: #e5e7eb; --sub: #94a3b8; --line: #1f2a44; --bg: #070b16; --card: rgba(17,24,39,.78); --solid: #111827;
-      --pol: #818cf8; --pol2: #a78bfa; --polA: rgba(129,140,248,.2); --base: #64748b; --baseA: rgba(100,116,139,.25);
-      --good: #34d399; --bad: #f87171; --warnBg: #2a1b0b; --warnLine: #6b3e12; --soft: #1e1b4b; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); }
+    :root { --paper: #0f1513; --dots: rgba(233,238,235,.05); --surface: #161e1b; --ink: #e6ebe8; --sub: #98a6a0; --line: #26312d;
+      --pol: #7d97f0; --polA: rgba(125,151,240,.2); --base: #b48c34; --baseA: rgba(180,140,52,.18); --bad: #f07a6e;
+      --con: #0a0f0d; --conLine: #24302c; --conSoft: #151d1a; }
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  body { margin: 0; font: 15px/1.6 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: var(--ink);
-    background: radial-gradient(1200px 500px at 10% -10%, rgba(99,102,241,.16), transparent 60%), radial-gradient(900px 500px at 100% 0%, rgba(168,85,247,.12), transparent 60%), var(--bg);
-    background-attachment: fixed; -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere; }
-  h1, h2, h3 { letter-spacing: -.02em; } h1 { font-size: 18px; margin: 0; } h2 { font-size: 18px; margin: 0 0 8px; } h3 { font-size: 15px; margin: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; font: 15px/1.65 var(--sans); color: var(--ink); background-color: var(--paper);
+    background-image: radial-gradient(var(--dots) 1px, transparent 1.2px); background-size: 22px 22px; -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 700; letter-spacing: -.01em; margin: 0; }
+  h2 { font-size: 21px; line-height: 1.35; margin-bottom: 8px; } h3 { font-size: 16px; line-height: 1.4; }
   p { margin: 6px 0; } small, .sub { color: var(--sub); font-size: 13px; }
   a { color: var(--pol); }
-  .num { font-variant-numeric: tabular-nums; }
-  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .num { font-variant-numeric: tabular-nums; font-family: var(--sans); }
+  .pos, .neg { color: inherit; }
+  :focus-visible { outline: 2px solid var(--pol); outline-offset: 2px; }
 
-  /* 위 막대 */
-  .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
-    background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; gap: 10px; align-items: center; min-width: 0; } .brand p { margin: 0; font-size: 12px; color: var(--sub); }
-  .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 800; background: linear-gradient(135deg, var(--pol), var(--pol2)); box-shadow: 0 4px 14px rgba(79,70,229,.35); flex: none; }
-  .jump { display: flex; gap: 4px; } .jump a { text-decoration: none; color: var(--sub); font-size: 13px; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
-  .jump a:hover { background: var(--soft); color: var(--pol); }
+  /* 머리 */
+  .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px;
+    background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .brand h1 { font-size: 20px; font-weight: 800; } .brand p { margin: 0; font-size: 12.5px; color: var(--sub); }
+  .logo { width: 38px; height: 38px; flex: none; }
+  .lg-p, .lg-b { fill: none; stroke-width: 3.2; stroke-linecap: round; } .lg-p { stroke: var(--pol); } .lg-b { stroke: var(--base); } .lg-o { fill: var(--ink); }
+  .jump { display: flex; gap: 2px; } .jump a { text-decoration: none; color: var(--sub); font-size: 13.5px; padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
+  .jump a:hover { color: var(--ink); background: var(--surface); }
 
   /* 배치 */
-  .app { max-width: 1320px; margin: 0 auto; padding: 16px 12px 48px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; box-shadow: var(--shadow); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .app { max-width: 1360px; margin: 0 auto; padding: 20px 14px 56px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
   .wide { grid-column: 1 / -1; }
   @media (min-width: 1024px) {
-    .app { grid-template-columns: 400px minmax(0, 1fr); padding: 20px 20px 64px; align-items: start; }
-    .panel { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow: auto; overscroll-behavior: contain; padding-bottom: 0; }
-    .panel .buttons { position: sticky; bottom: 0; margin: 12px -16px 0; padding: 12px 16px 16px; background: linear-gradient(transparent, var(--solid) 30%); }
+    .app { grid-template-columns: 408px minmax(0, 1fr); padding: 26px 24px 72px; gap: 28px; align-items: start; }
+    .panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--conLine) transparent; }
+    .panel .buttons { position: sticky; bottom: 0; margin: 14px -20px 0; padding: 14px 20px 18px; background: linear-gradient(transparent, var(--con) 26%); }
   }
 
-  /* 손잡이 판 */
-  .panel-head { display: flex; justify-content: space-between; align-items: center; }
-  .count { font-size: 12px; font-weight: 600; color: var(--pol); background: var(--soft); padding: 3px 10px; border-radius: 999px; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 12px; } .presets .sub { width: 100%; font-size: 12px; }
-  .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--solid); color: var(--ink); cursor: pointer; transition: .15s; }
-  .chip:hover { border-color: var(--pol); color: var(--pol); }
-  .chip[aria-pressed="true"] { background: linear-gradient(135deg, var(--pol), var(--pol2)); color: #fff; border-color: transparent; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px; background: var(--soft); border-radius: 14px; margin-bottom: 4px; }
+  /* 조종석: 손잡이 판 */
+  .panel.card { background: var(--con); color: var(--conInk); border: 0; border-radius: 22px; padding: 20px; }
+  .panel .sub, .panel small { color: var(--conSub); }
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .panel-head h2 { font-size: 22px; margin: 0; }
+  .count { font-size: 12.5px; color: var(--mark); font-weight: 600; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 16px; } .presets .sub { width: 100%; font-size: 12.5px; }
+  .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--conLine); background: var(--conSoft); color: var(--conInk); cursor: pointer; }
+  .chip:hover { border-color: var(--conPol); }
+  .chip[aria-pressed="true"] { background: var(--conInk); color: var(--con); border-color: var(--conInk); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--conLine); margin: 0 -4px 6px; }
   .tabs::-webkit-scrollbar { display: none; }
-  .tab { position: relative; flex: none; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--sub); cursor: pointer; display: flex; gap: 5px; align-items: center; }
-  .tab[aria-selected="true"] { background: var(--solid); color: var(--ink); box-shadow: 0 1px 4px rgba(15,23,42,.12); }
-  .tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pol); display: inline-block; }
+  .tab { position: relative; flex: none; font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 10px 11px; border: 0; background: transparent; color: var(--conSub); cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  .tab > span { filter: grayscale(1); opacity: .75; }
+  .tab[aria-selected="true"] { color: var(--conInk); box-shadow: inset 0 -2px 0 var(--conInk); } .tab[aria-selected="true"] > span { filter: none; opacity: 1; }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mark); display: inline-block; }
   .tab .dot[hidden] { display: none; }
-  .pane { display: grid; gap: 4px; } .pane[hidden] { display: none; }
-  .ctl { padding: 12px; border-radius: 14px; border: 1px solid transparent; transition: .15s; }
-  .ctl.changed { background: var(--soft); border-color: color-mix(in srgb, var(--pol) 30%, transparent); }
-  label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
-  label .val { margin-left: auto; color: var(--pol); font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; white-space: nowrap; }
-  .check { justify-content: flex-start; gap: 10px; align-items: flex-start; font-weight: 500; }
-  .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--pol); flex: none; }
-  .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
+  .pane { display: grid; } .pane[hidden] { display: none; }
+  .ctl { position: relative; padding: 14px 4px 14px 14px; border-bottom: 1px solid var(--conLine); }
+  .ctl:last-child { border-bottom: 0; }
+  .ctl::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: transparent; }
+  .ctl.changed::before { background: var(--mark); }
+  label { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14.5px; }
+  label .val { margin-left: auto; color: var(--conInk); font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; white-space: nowrap; }
+  .ctl.changed label .val { color: var(--mark); font-weight: 700; }
+  .check { justify-content: flex-start; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 14px; }
+  .check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--conPol); flex: none; }
+  .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 2px; font-size: 12.5px; line-height: 1.55; }
   .hint.open { display: block; }
-  select { width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--solid); color: var(--ink); }
+  select { width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .panel select { background: var(--conSoft); color: var(--conInk); border-color: var(--conLine); }
   .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 4px 0 0; background: transparent; --p: 50%; cursor: pointer; }
-  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--pol) var(--p), var(--line) var(--p)); }
-  input[type=range]::-moz-range-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--pol) var(--p), var(--line) var(--p)); }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; border: 2px solid var(--pol); box-shadow: 0 2px 8px rgba(79,70,229,.35); }
-  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid var(--pol); }
-  input[type=range]:focus-visible { outline: none; } input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px var(--polA); }
+  /* 손잡이: 세로 눈금 = 기준값, 칠한 부분 = 기준에서 움직인 만큼 */
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 4px 0 0; background: transparent; --p: 50%; --b: 50%; --t: var(--conLine); --f: var(--mark); --n: var(--conSub); cursor: pointer; }
+  #long input[type=range] { --t: var(--line); --f: var(--pol); --n: var(--sub); }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+    background: linear-gradient(90deg, transparent calc(var(--b) - 1px), var(--n) calc(var(--b) - 1px), var(--n) calc(var(--b) + 1px), transparent calc(var(--b) + 1px)),
+      linear-gradient(90deg, var(--t) min(var(--b), var(--p)), var(--f) min(var(--b), var(--p)), var(--f) max(var(--b), var(--p)), var(--t) max(var(--b), var(--p))); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 99px;
+    background: linear-gradient(90deg, var(--t) min(var(--b), var(--p)), var(--f) min(var(--b), var(--p)), var(--f) max(var(--b), var(--p)), var(--t) max(var(--b), var(--p))); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--conInk); border: 4px solid var(--con); box-shadow: 0 0 0 1px var(--n); }
+  #long input[type=range]::-webkit-slider-thumb { background: var(--ink); border-color: var(--surface); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--conInk); border: 3px solid var(--con); }
+  input[type=range]:focus-visible { outline: none; } input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--conPol); }
 
   /* 버튼 */
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
   button { font: inherit; cursor: pointer; }
-  .go { flex: 1 1 160px; padding: 13px 18px; border: 0; border-radius: 14px; color: #fff; font-weight: 700; font-size: 16px; background: linear-gradient(135deg, var(--pol), var(--pol2));
-    box-shadow: 0 6px 20px rgba(79,70,229,.35); display: flex; flex-direction: column; align-items: center; line-height: 1.25; transition: transform .1s; }
-  .go:active { transform: scale(.98); }
-  .go-s { display: none; font-size: 11px; font-weight: 500; opacity: .9; }
-  body.stale .go-s { display: block; } body.stale .go { animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 6px 28px rgba(124,58,237,.6); } }
-  .ghost { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--solid); color: var(--ink); font-size: 14px; }
-  button:disabled { opacity: .55; cursor: wait; animation: none !important; }
+  .go { flex: 1 1 160px; padding: 13px 18px; border: 0; border-radius: 12px; color: var(--con); background: var(--conInk); font-weight: 700; font-size: 16px; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+  .go:hover { background: #fff; }
+  .go-s { display: none; font-size: 11.5px; font-weight: 600; color: #6b4c0c; }
+  body.stale .go { background: var(--mark); } body.stale .go-s { display: block; }
+  .ghost { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--conLine); background: transparent; color: var(--conInk); font-size: 14px; }
+  #long .ghost { border-color: var(--line); color: var(--ink); background: var(--surface); padding: 9px 14px; }
+  button:disabled { opacity: .55; cursor: wait; }
   .progress { flex: 1 1 100%; display: flex; gap: 10px; align-items: center; }
-  .bar { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pol), var(--pol2)); transition: width .2s; }
+  .bar { flex: 1; height: 3px; background: var(--conLine); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--conInk); transition: width .2s; }
   #status { white-space: nowrap; font-size: 12px; }
-
-  /* 휴대폰: 실험하기 버튼이 늘 아래에 */
   @media (max-width: 1023px) {
-    body { padding-bottom: 120px; }
+    body { padding-bottom: 124px; }
     .jump { display: none; }
-    .panel .buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-      background: color-mix(in srgb, var(--solid) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+    .panel .buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--con); border-top: 1px solid var(--conLine); }
     .panel .buttons .ghost { padding: 12px 10px; font-size: 13px; }
-    .progress { flex-basis: 100%; }
   }
 
-  /* 결과 */
-  .results { display: grid; gap: 16px; min-width: 0; }
-  .hero { background: linear-gradient(160deg, color-mix(in srgb, var(--pol) 10%, var(--card)), var(--card)); }
-  .eyebrow { font-size: 12px; font-weight: 600; color: var(--pol); margin: 0 0 8px; letter-spacing: .01em; }
+  /* 결과: 문장 + 갈림길 */
+  .results { display: grid; gap: 22px; min-width: 0; }
+  .hero { padding: 6px 2px 0; }
+  .headline { font-family: var(--serif); font-weight: 800; font-size: clamp(26px, 3.4vw, 42px); line-height: 1.32; letter-spacing: -.02em; margin: 0 0 14px; max-width: 24em; }
+  .headline .nb { white-space: nowrap; }
+  .headline em { font-style: normal; font-family: var(--sans); font-weight: 700; letter-spacing: -.03em; }
+  @media (max-width: 420px) { .headline .nb { white-space: normal; } }
   .changes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: var(--soft); color: var(--pol); border: 1px solid color-mix(in srgb, var(--pol) 25%, transparent); }
-  .pill.ghost { background: transparent; color: var(--sub); border-color: var(--line); }
-  #what { font-size: 12.5px; margin-top: 8px; }
-  .zero { background: color-mix(in srgb, var(--good) 12%, transparent); color: var(--good); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; display: none; }
-  .kpi-t { font-size: 12.5px; font-weight: 700; margin: 14px 0 -6px; }
-  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 10px; }
-  @media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: var(--solid); border: 1px solid var(--line); text-decoration: none; color: var(--ink); min-width: 0; transition: .15s; }
-  .kpi:hover { border-color: var(--pol); transform: translateY(-1px); }
-  .kpi-n { font-size: 12.5px; color: var(--sub); font-weight: 600; }
-  .kpi b { font-size: 24px; letter-spacing: -.03em; line-height: 1.2; } .kpi b small { font-size: 13px; margin-left: 2px; color: inherit; }
-  .kpi.pos b { color: var(--good); } .kpi.neg b { color: var(--bad); }
-  .kpi-s { font-size: 11px; color: var(--sub); }
-  .spark { width: 100%; height: 32px; }
-  .warn { background: var(--warnBg); border: 1px solid var(--warnLine); border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; font-size: 13px; }
+  .pill { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--mark); }
+  .pill.ghost { border-left-color: var(--line); color: var(--sub); font-weight: 500; }
+  #what { font-size: 12.5px; margin-top: 8px; max-width: 70em; }
+  .zero { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0 0; display: none; background: var(--surface); }
+  .forkbox { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 10px; margin-top: 16px; }
+  .fhead { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 6px; } .fhead .sub { font-size: 12.5px; }
+  .fork { display: grid; }
+  .frow { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 6.2em; gap: 14px; align-items: center; padding: 7px 0; text-decoration: none; color: var(--ink); border-top: 1px solid var(--line); }
+  .frow:first-child { border-top: 0; }
+  .frow:hover .fname { color: var(--pol); }
+  .fname { font-size: 14px; font-weight: 600; }
+  .ftrack { position: relative; height: 30px; }
+  .ftrack::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+  .ftrack::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: var(--base); border-radius: 2px; }
+  .fband { position: absolute; top: 9px; height: 12px; left: var(--lo); width: max(2px, calc(var(--hi) - var(--lo))); background: var(--polA); border-radius: 4px; }
+  .fdot { position: absolute; top: 50%; left: var(--md); width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--pol); box-shadow: 0 0 0 2px var(--surface); z-index: 1; }
+  .fdot.over { border-radius: 2px; transform: rotate(45deg); }
+  .fend { position: absolute; bottom: -6px; font-size: 10px; color: var(--sub); opacity: 0; } .fend.l { left: 0; } .fend.r { right: 0; }
+  .frow:hover .fend, .frow:focus-visible .fend, .frow:first-child .fend { opacity: 1; }
+  .fval { text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap; } .fval small { font-size: 12px; margin-left: 1px; color: var(--sub); font-weight: 500; }
+  .ran .fdot { animation: slide .9s cubic-bezier(.2,.8,.2,1) both; }
+  .ran .fband { animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes slide { from { left: 50%; } } @keyframes grow { from { left: 50%; width: 0; } }
+  .warn { border-left: 3px solid var(--bad); padding: 4px 0 4px 12px; margin: 16px 0 0; font-size: 13px; color: var(--sub); max-width: 70em; } .warn b { color: var(--ink); }
+  @media (max-width: 560px) {
+    .frow { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 0 6px; }
+    .ftrack { grid-column: 1 / -1; grid-row: 2; height: 26px; } .fband { top: 7px; }
+    .forkbox { padding: 14px 12px 6px; }
+  }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+  /* 결과 카드 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
   .grid .card { margin: 0; }
+  .rcard { padding: 16px 16px 12px; }
   .head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .note { font-size: 12px; color: var(--sub); margin: 2px 0 6px; }
-  .big { display: flex; align-items: flex-end; gap: 10px; margin: 4px 0 6px; }
-  .big b { font-size: 30px; letter-spacing: -.03em; line-height: 1.1; } .big b small { font-size: 14px; margin-left: 2px; color: inherit; }
-  .big .sub { font-size: 11.5px; line-height: 1.35; }
-  .grade { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); white-space: nowrap; cursor: help; }
-  .grade.A { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
-  .grade.B { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
-  .grade.C { background: color-mix(in srgb, #d97706 16%, transparent); color: #d97706; }
+  .note { font-size: 12px; color: var(--sub); margin: 2px 0 8px; }
+  .big { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 6px; }
+  .big b { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; } .big b small { font-size: 14px; margin-left: 2px; color: var(--sub); font-weight: 500; }
+  .big .sub { font-size: 11.5px; line-height: 1.4; }
+  .grade { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; color: var(--bad); white-space: nowrap; cursor: help; }
+  .grade.A { color: #23784f; } .grade.B { color: var(--pol); } .grade.C { color: #9a6a00; }
+  @media (prefers-color-scheme: dark) { .grade.A { color: #5cc795; } .grade.C { color: #e0b23c; } }
+  .plot { position: relative; }
+  .plot svg { touch-action: pan-y; cursor: crosshair; border-radius: 6px; }
   svg { width: 100%; height: auto; display: block; }
   .a-base { fill: var(--baseA); } .a-pol { fill: var(--polA); }
-  .l-base { fill: none; stroke: var(--base); stroke-width: 2; } .l-pol { fill: none; stroke: var(--pol); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .grid-l { stroke: var(--line); } .ax { fill: var(--sub); } .zl { stroke: var(--bad); }
+  .l-base { fill: none; stroke: var(--base); stroke-width: 2; } .l-pol { fill: none; stroke: var(--pol); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .grid-l { stroke: var(--line); } .ax { fill: var(--sub); font-family: var(--sans); } .zl { stroke: var(--bad); }
+  .xh { stroke: var(--ink); stroke-width: 1; opacity: .5; }
+  .tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 8px; padding: 6px 9px; font-size: 11.5px; line-height: 1.45; pointer-events: none; display: grid; white-space: nowrap; z-index: 2; }
+  .tip[hidden] { display: none; }
+  .tip b { font-variant-numeric: tabular-nums; } .tip .t { opacity: .7; }
+  .tip .p::before, .tip .b::before { content: ""; display: inline-block; width: 10px; height: 2px; margin-right: 5px; vertical-align: middle; }
+  .tip .p::before { background: #93a8f4; } .tip .b::before { background: #d9ad4f; }
   .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--sub); flex-wrap: wrap; margin-top: 4px; }
-  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: middle; }
   .legend .lb::before { background: var(--base); } .legend .lp::before { background: var(--pol); }
   .legend em { font-style: normal; }
   .diff { font-size: 13.5px; margin: 8px 0 4px; } .diff b { font-size: 15px; }
-  .more { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
-  .more summary { cursor: pointer; font-size: 12.5px; color: var(--pol); font-weight: 600; list-style: none; }
+  .more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .more summary { cursor: pointer; font-size: 12.5px; color: var(--sub); font-weight: 600; list-style: none; }
+  .more summary:hover { color: var(--ink); }
   .more summary::-webkit-details-marker { display: none; }
-  .more summary::after { content: " ▾"; } .more[open] summary::after { content: " ▴"; }
-  .limit { font-size: 12.5px; color: var(--sub); border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; }
+  .more summary::before { content: "+ "; } .more[open] summary::before { content: "− "; }
+  .limit { font-size: 12.5px; color: var(--sub); border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
   .more .limit { border: 0; margin-top: 4px; padding-top: 0; }
   td .sub, td small { display: block; font-size: 12px; color: var(--sub); }
 
@@ -160,19 +202,19 @@
   th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   th { font-weight: 600; color: var(--sub); font-size: 12.5px; }
-  #long .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 16px; margin: 10px 0; }
-  #long .controls > div { padding: 10px 4px; }
-  #long .buttons .ghost { padding: 9px 14px; }
-  #long .grid { margin-top: 12px; }
-  #long .grid .card { box-shadow: none; background: var(--solid); }
+  #long .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 4px 18px; margin: 12px 0; }
+  #long .controls > div { padding: 10px 0; }
+  #long label .val { color: var(--pol); font-weight: 700; }
+  #long .grid { margin-top: 14px; }
+  #long .grid .card { background: transparent; }
   ul { padding-left: 18px; margin: 6px 0; } li { margin: 3px 0; }
-  @media (max-width: 420px) { .app { padding: 10px 8px 40px; } .card { padding: 14px 10px; border-radius: 16px; } th, td { padding: 6px 3px; font-size: 12px; } td .sub, td small { font-size: 11px; } .top { padding: 8px 12px; } }
+  @media (max-width: 420px) { .app { padding: 12px 8px 40px; } .card { padding: 14px 10px; } .panel.card { padding: 16px 12px; border-radius: 18px; } th, td { padding: 6px 3px; font-size: 12px; } td .sub, td small { font-size: 11px; } .top { padding: 10px 12px; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">실</span><div><h1>정책 실험실</h1><p>정책 하나 바꾼 한국 vs 그대로인 한국</p></div></div>
+  <div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 34 C 14 34, 16 20, 20 20 S 26 8, 34 6" class="lg-p"/><path d="M6 34 C 14 34, 16 22, 20 22 S 27 26, 34 27" class="lg-b"/><circle cx="6" cy="34" r="3" class="lg-o"/></svg><div><h1>정책 실험실</h1><p>두 개의 한국을 나란히 굴려 봅니다</p></div></div>
   <nav class="jump" aria-label="바로 가기"><a href="#results">결과</a><a href="#who">누가 이득</a><a href="#long">50년 뒤</a><a href="#evidence">근거</a></nav>
 </header>
 <main class="app">
@@ -297,12 +339,12 @@
   </aside>
 
   <section class="results" id="results" aria-label="실험 결과">
-    <div class="hero card">
-      <p class="eyebrow">가상의 2만 2,500집으로 24개월 · 같은 운(시드)끼리 짝지어 비교</p>
+    <div class="hero">
+      <h2 class="headline" id="headline" aria-live="polite">두 개의 한국을 준비하고 있어요.</h2>
       <div class="changes" id="changed"></div>
       <p class="sub" id="what"></p>
       <div class="zero" id="zero">모든 정책이 기준값이라 기준 세계와의 차이가 시드마다 정확히 0입니다.</div>
-      <p class="kpi-t">24개월 뒤, 기준 세계와의 차이</p><div class="kpis" id="kpis"></div>
+      <div class="forkbox"><div class="fhead"><h3>24개월 뒤 두 세계가 벌어진 정도</h3><span class="sub">가운데 세로줄이 기준 세계예요. 점은 중앙값, 띠는 80% 범위, 양 끝은 '큰 차이'로 보는 크기예요.</span></div><div class="fork" id="fork"></div></div>
       <p class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</p>
     </div>
     <div class="grid" id="charts"></div>
@@ -408,7 +450,7 @@
       el.classList.toggle("changed", on);
     });
     document.querySelectorAll(".tab").forEach(t => { t.querySelector(".dot").hidden = !document.querySelector(`.pane[data-pane="${t.dataset.tab}"] .ctl.changed`); });
-    document.querySelectorAll("input[type=range]").forEach(r => r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min) * 100) + "%"));
+    document.querySelectorAll("input[type=range]").forEach(r => { const at = v => ((v - r.min) / (r.max - r.min) * 100) + "%"; r.style.setProperty("--p", at(r.value)); r.style.setProperty("--b", at(r.defaultValue)); });
     document.querySelectorAll("#scenChips .chip").forEach(ch => ch.setAttribute("aria-pressed", ch.dataset.v === c.scenario));
     const n = document.querySelectorAll(".pane .ctl.changed").length;
     $("count").textContent = n ? `${n}개 바꿈` : "모두 기준값";
@@ -422,6 +464,7 @@
   document.querySelectorAll(".hint").forEach(h => h.addEventListener("click", () => h.classList.toggle("open")));
   document.querySelector(".panel").addEventListener("input", mark);
   document.querySelector(".panel").addEventListener("change", mark);
+  document.getElementById("long").addEventListener("input", mark);
   const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" } };
   document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
     setBase(); for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) $(k).value = v;
@@ -467,15 +510,32 @@
     const area = a => line(a, 2) + a.slice().reverse().map((v, i) => `L${X(months - 1 - i).toFixed(1)},${Y(v[0]).toFixed(1)}`).join("") + "Z";
     const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid-l"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" class="ax">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
     const xt = [1, 6, 12, 18, 24].filter(t => t <= months).map(t => `<text x="${X(t - 1)}" y="${H - 6}" font-size="10" text-anchor="middle" class="ax">${t}</text>`).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.name} 24개월, 기준 세계와 정책 세계의 중앙값과 80% 범위">${ticks}${xt}
+    return `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${m.name} 24개월, 기준 세계와 정책 세계의 중앙값과 80% 범위">${ticks}${xt}
       <path d="${area(s.base)}" class="a-base"/><path d="${area(s.policy)}" class="a-pol"/>
-      <path d="${line(s.base, 1)}" class="l-base"/><path d="${line(s.policy, 1)}" class="l-pol" stroke-dasharray="${s.diff.every(d => d.every(v => v === 0)) ? "5 4" : ""}"/>
+      <path d="${line(s.base, 1)}" class="l-base"/><path d="${line(s.policy, 1)}" class="l-pol" stroke-dasharray="${s.diff.every(d => d.every(v => v === 0)) ? "5 4" : ""}"/><line class="xh" y1="${T}" y2="${H - B}" x1="0" x2="0" style="visibility:hidden"/>
 </svg>`;
   }
-  const KPI = ["seoul", "jobless", "demand", "fiscal"];
-  function spark(a) {
-    const W = 120, H = 32, lo = Math.min(0, ...a), hi = Math.max(0, ...a), sp = hi - lo || 1, X = i => W * i / (a.length - 1), Y = v => 2 + (H - 4) * (1 - (v - lo) / sp);
-    return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" class="grid-l"/><path d="${a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" class="l-pol"/></svg>`;
+  // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
+  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
+  const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
+  const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
+  // 그래프 짚어 보기: 손가락·마우스·화살표 키로 달을 고르면 두 세계 값과 차이를 보여 준다
+  function hover(el, s, m) {
+    const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xh"), n = s.base.length, W = 320, L = 38, R = 8;
+    const u = m.unit === "%" ? "" : m.unit === "조" ? "조" : "";
+    const show = i => {
+      i = Math.max(0, Math.min(n - 1, i)); el.dataset.i = i;
+      const x = L + (W - L - R) * i / (n - 1); xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.style.visibility = "visible";
+      tip.replaceChildren(...[[`${i + 1}개월`, "", "t"], [s.policy[i][1].toFixed(2) + u, "정책 세계", "p"], [s.base[i][1].toFixed(2) + u, "기준 세계", "b"], [fmt(s.diff[i][1], 2), "차이", "d"]].map(([v, k, c]) => {
+        const row = document.createElement("span"); row.className = c; const b = document.createElement("b"); b.textContent = v; row.append(b); if (k) row.append(" " + k); return row; }));
+      tip.hidden = false; tip.style.left = Math.min(Math.max(x / W * 100, 18), 82) + "%";
+    };
+    const hide = () => { xh.style.visibility = "hidden"; tip.hidden = true; };
+    svg.addEventListener("pointermove", e => { const b = svg.getBoundingClientRect(); show(Math.round(((e.clientX - b.left) / b.width * W - L) / (W - L - R) * (n - 1))); });
+    svg.addEventListener("pointerleave", hide); svg.addEventListener("blur", hide);
+    svg.addEventListener("focus", () => show(n - 1));
+    svg.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(+(el.dataset.i ?? n - 1) + (e.key === "ArrowLeft" ? -1 : 1)); } });
   }
   const rng = (b, d = 2, u = "") => `<b class="num ${cls(b[1])}">${fmt(b[1], d)}${u}</b> <span class="sub num">[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]</span>`;
 
@@ -491,23 +551,34 @@
     $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     fresh();
     const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
-    $("kpis").innerHTML = KPI.map(k => {
-      const m = METRICS.find(x => x.k === k), s = r.series[k], d24 = s.diff[s.diff.length - 1];
-      return `<a class="kpi ${cls(d24[1])}" href="#r-${k}"><span class="kpi-n">${m.name}</span><b class="num">${fmt(d24[1], 2)}<small>${unit(m)}</small></b>
-        ${spark(s.diff.map(d => d[1]))}<span class="kpi-s num">80% 범위 ${fmt(d24[0], 2)} ~ ${fmt(d24[2], 2)}</span></a>`;
+    const last = k => r.series[k].diff[r.series[k].diff.length - 1];
+    const rows = METRICS.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / SCALE[m.k] }));
+    const top = rows.reduce((a, b) => b.w > a.w ? b : a);
+    const what = changed.length ? `「${esc(changed[0])}」${changed.length > 1 ? ` 외 ${changed.length - 1}가지` : ""}` : "";
+    $("headline").innerHTML = allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
+      : top.w < 0.05 ? `${what} 정책으로는 <span class="nb">24개월 동안</span> <span class="nb">큰 차이가 나지 않아요.</span>`
+      : `${what} 정책으로 <span class="nb">24개월 뒤</span> <span class="nb">${sayName(top.m)}</span> <span class="nb">기준 세계보다</span> <span class="nb"><em class="num">${sayAmt(top.m, top.d[1])}</em> ${top.m.k === "fiscal" ? (top.d[1] > 0 ? "나아져요." : "나빠져요.") : top.d[1] > 0 ? "높아요." : "낮아요."}</span>`;
+    $("fork").innerHTML = rows.map(({ m, d }) => {
+      const sc = SCALE[m.k], at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
+      return `<a class="frow" href="#r-${m.k}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
+        <span class="fname">${m.name.replace(/ \(.*\)/, "")}</span>
+        <span class="ftrack" aria-hidden="true"><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
+        <b class="fval num">${fmt(d[1], 2)}<small>${unit(m)}</small></b></a>`;
     }).join("");
+    document.body.classList.remove("ran"); void document.body.offsetWidth; document.body.classList.add("ran");
     $("charts").innerHTML = METRICS.map(m => {
       const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1], u = unit(m);
       return `<section class="card rcard" data-result="${m.k}" id="r-${m.k}">
         <div class="head"><h3>${m.name}</h3><span class="grade ${m.grade}" title="${m.why}">근거 ${m.grade}</span></div>
         <p class="note">${m.note}</p>
         <div class="big"><b class="num ${cls(d24[1])}">${fmt(d24[1], 2)}<small>${u}</small></b><span class="sub">24개월 뒤 차이<br><span class="num">[${fmt(d24[0], 2)} ~ ${fmt(d24[2], 2)}]</span></span></div>
-        ${chart(s, m)}
+        <div class="plot" data-k="${m.k}">${chart(s, m)}<div class="tip" hidden></div></div>
         <div class="legend"><span class="lb">기준 세계</span><span class="lp">정책 세계</span><em>띠 = 80% 범위 · 가로 = 개월</em></div>
         <p class="diff">12개월 뒤 차이 ${rng(d12, 2, u)}</p>
         <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> ${m.why}<br><b>한계:</b> ${m.limit}</p></details>
       </section>`;
     }).join("");
+    document.querySelectorAll("#charts .plot").forEach(el => hover(el, r.series[el.dataset.k], METRICS.find(x => x.k === el.dataset.k)));
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
     const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
     $("groups").innerHTML = `<tr><th>소득 5분위</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
