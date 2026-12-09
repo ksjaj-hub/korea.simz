@@ -41,12 +41,16 @@ def step(w):
     r, f = w.rule, np.arange(len(w.big))
     level = w.demand / w.normal                                  # 회사가 익숙해진 매출과 비교한다
     if w.policy.spend != "off":                                  # 가계 소비 49%, 정부 소비 19%, 그 밖 32% (government.py)
-        level = HOME * level + GOV * w.gov_level + (1 - HOME - GOV)
-    if w.policy.labor != "off":
+        level = HOME * level + GOV * w.gov_level / w.p + (1 - HOME - GOV) * w.invest   # 정부가 쓰는 돈도 물가로 나눈 만큼 산다. 투자는 실질금리에 반응 (K4)
+    w.level = level
+    if w.policy.labor != "off" and w.policy.money == "off":
         level = level / w.prices                                 # 인건비를 값에 얹은 만큼 실제로 덜 팔린다 (labor.py)
     sales = np.where(w.big, 0.5 + 0.5 * level, level)            # 대기업은 절반을 해외에 판다고 가정
     luck = 1 + (dice(w.seed, w.month, 20, f) - 0.5) * np.where(w.big, 0.05, 0.3)
-    if w.policy.labor == "off":
+    if w.policy.money != "off":                                  # K4: 값은 1년에 걸쳐 올리고, 경기·환율로 움직인 물가(p_gap)만큼 더 받는다. 인건비는 임금 수준(wn)만큼
+        cost, ramp = getattr(w, "cost", 1.0), min(w.month, 12) / 12
+        w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.PASS * (cost - 1) * ramp) * w.p_gap - cost * w.wn)
+    elif w.policy.labor == "off":
         w.firm_cash += w.payroll * (1.06 * sales * luck - 1)     # 평소 이익 6%
     else:                                                        # 인건비가 c배가 되면 오른 몫의 PASS만큼 값을 올려 되찾는다 (labor.py)
         w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.PASS * (w.cost - 1)) - w.cost)
@@ -81,4 +85,4 @@ def step(w):
     w.firm[lose], w.off[lose] = -1, 1
     w.jobless = w.works & (w.firm < 0)
     w.bust = int(bust.sum())
-    w.earn = w.pay / 12 * np.where(w.jobless, 0, 1 - 0.3 * np.where(w.firm >= 0, short[at] * ~w.big[at], 0))
+    w.earn = w.pay / 12 * w.wn * np.where(w.jobless, 0, 1 - 0.3 * np.where(w.firm >= 0, short[at] * ~w.big[at], 0))

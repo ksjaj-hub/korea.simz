@@ -118,7 +118,8 @@ def firms(w):
     w.cost = np.bincount(f[staff], cost[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)
     w.cost[w.cost == 0] = 1.0
     w.target = w.seats * w.cost ** -ELAST
-    w.prices = 1 + PASS * (np.average(w.cost, weights=w.payroll) - 1)     # 값을 올린 만큼 같은 돈으로 덜 산다 (물가 대신, K4에서 교체)
+    w.push = PASS * (np.average(w.cost, weights=w.payroll) - 1)          # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
+    w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
 

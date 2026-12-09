@@ -1,0 +1,56 @@
+"""물가·금리·금융(K4) 점검: 평소 모습, 금리 1%p의 효과, 경기 소문 때 물가와 실업.
+
+실행: python3 money_check.py
+"""
+import numpy as np
+from base import Policy, load
+from korea import build, crowd, run, step
+import money
+
+homes = load()
+SEEDS = range(1, 21)
+
+
+def mean_log(policy, word=None, months=24, seeds=SEEDS):
+    logs = []
+    for s in seeds:
+        said = None if word is None else (*word[:2], crowd(len(homes["income"]), word[2], s))
+        logs.append(run(homes, months, s, policy, word=said).log)
+    return {k: np.mean([[m[k] for m in l] for l in logs], 0) for k in logs[0][0]}
+
+
+def show():
+    w = run(homes, 12, 1, Policy())
+    owe = w.debt.sum() / (w.net.sum() * 12) * 100
+    print(f"가계 금융부채 / 처분가능소득 {owe:.0f}% (조사 7,009만/6,152만 = 114%, 한국은행 가계신용 기준 128~134%)")
+    print(f"빚 있는 집 {(w.debt > 0).mean() * 100:.1f}% (조사 금융부채 보유 50.8%)")
+    yearly = (w.debt * (money.loan_rate(w) / 100 + 12 / 360))
+    dsr = yearly[w.debt > 0] / np.maximum(w.pay[w.debt > 0], 1)
+    late = (w.late > 0) & (w.debt > 0)
+    print(f"원리금을 못 낸 집 / 빚 있는 집 {late.sum() / (w.debt > 0).sum() * 100:.2f}%, 빚 금액으로는 {w.overdue:.2f}% (채무조정이 없어 못 낸 빚이 계속 쌓인다)")
+    print(f"원리금/소득(DSR) 중앙값 {np.median(dsr) * 100:.0f}%, 40% 넘는 집 {(dsr > 0.4).mean() * 100:.1f}%, 46% 넘는 집 {(dsr > 0.46).mean() * 100:.1f}% (한국은행 가구DB 46% 초과 11.1%)")
+
+
+def effect():
+    base = mean_log(Policy(auto_rate=False))
+    print(f"\n아무 일 없을 때 (시드 20개 평균): 물가 1년 뒤 {base['cpi'][11]:.2f}% 2년 뒤 {base['cpi'][23]:.2f}% (전망 {money.CPI0}%), "
+          f"실업률 {base['jobless'][-12:].mean():.2f}%, 연체율 {base['overdue'][-12:].mean():.2f}% (은행 가계 0.45%, 금융권 0.98%)")
+    for d in (1, -1):
+        p = mean_log(Policy(shock=d, auto_rate=False))
+        out = (p["output"][:12] - base["output"][:12]).mean()
+        print(f"기준금리 {d:+d}%p (중앙은행 고정): 1년 생산 {out:+.2f}% (한국은행 ∓0.27), 1년 뒤 물가 {p['cpi'][11] - base['cpi'][11]:+.2f}%p (∓0.1~0.4), "
+              f"2년 뒤 {p['cpi'][23] - base['cpi'][23]:+.2f}%p, 소비 {(p['demand'][:12] - base['demand'][:12]).mean():+.2f}%, "
+              f"서울 집값 {p['seoul'][-1] - base['seoul'][-1]:+.2f}%, 연체율 {(p['overdue'] - base['overdue']).mean():+.3f}%p")
+    w = mean_log(Policy(), ("worry", 0.9, 300))
+    b = mean_log(Policy())
+    print("\n경기 소문(300만 가구), 중앙은행 자동: 달  실업률  물가  금리 (평소와 차이)")
+    for m in (3, 6, 9, 12, 18, 24):
+        print(f"  {m:>2}  {w['jobless'][m - 1] - b['jobless'][m - 1]:+.2f}%p  {w['cpi'][m - 1] - b['cpi'][m - 1]:+.2f}%p  {w['rate'][m - 1] - b['rate'][m - 1]:+.2f}%p")
+    j = w["jobless"] - b["jobless"]
+    c = w["cpi"] - b["cpi"]
+    print(f"  실업률 차이와 물가 차이의 상관 {np.corrcoef(j, c)[0, 1]:+.2f} (필립스 곡선이면 음수)")
+
+
+if __name__ == "__main__":
+    show()
+    effect()

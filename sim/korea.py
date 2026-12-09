@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import company, government, housing, labor, rate, rumor, school, tax, welfare
+import company, government, housing, labor, money, rate, rumor, school, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -20,7 +20,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); government.setup(w); school.setup(w)
+    housing.setup(w); rate.setup(w); money.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); government.setup(w); school.setup(w)
     labor.wages(w); welfare.setup(w)
     w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
     labor.firms(w); tax.setup(w)
@@ -34,6 +34,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
     w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
+    w.debt0, w.pay0 = w.debt.sum(), w.pay.sum()                 # 가계신용 격차의 기준 (money.py)
     government.start(w)
     return w
 
@@ -58,7 +59,7 @@ def retax(w):
 
 
 def payment(w):
-    return w.debt * (w.loan_rate / 1200 + 1 / 360)               # 이자 + 원금 30년 분할
+    return w.debt * (money.loan_rate(w) / 1200 + 1 / 360)        # 이자 + 원금 30년 분할. 물가·금융(K4)을 켜면 고정금리 몫은 처음 금리로
 
 
 def household(w):
@@ -66,8 +67,10 @@ def household(w):
     pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
     richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
     mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
-    want = w.usual * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - w.pay_usual)
+    more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
+    want = w.usual * w.wn * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
+    w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
     have = w.cash + w.net - pay - rent
     unpaid = np.maximum(0, -have)                                # 못 낸 돈은 빚이 된다
     w.late = np.where(unpaid > 0, w.late + 1, 0)
@@ -76,7 +79,7 @@ def household(w):
     w.spent += spend
     w.cash = np.maximum(have, 0) - spend
     w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
-    w.last_demand, w.demand = w.demand, spend.sum() / w.total
+    w.last_demand, w.demand = w.demand, spend.sum() / w.p / w.total   # 실제로 산 양 = 쓴 돈 / 물가 (K4를 끄면 물가 1)
     w.normal += 0.03 * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
     w.flow = (w.net - pay - rent - spend + unpaid).sum()
 
@@ -85,11 +88,11 @@ def step(w):
     w.month += 1
     for v in w.outside:
         v.step(w)
-    rumor.step(w); company.step(w); government.step(w); school.step(w); housing.step(w); household(w); rate.step(w)
+    rumor.step(w); company.step(w); government.step(w); school.step(w); housing.step(w); household(w); money.step(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
-                      worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      output=w.level * 100, cpi=w.cpi, overdue=w.overdue, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
