@@ -20,7 +20,7 @@ def setup(w):
     w.rent_usual = np.where(w.tenure == RENT, w.income / 12 * np.array(RIR)[w.region], 0)
     w.late = np.zeros(w.n, int)                                  # 돈을 못 낸 지 몇 달째
     w.first = (w.tenure != OWN) & (dice(7, 0, 125, w.ids) < FIRST)   # 집을 산 적이 없는 세입자 (생애최초 LTV를 받는다)
-    w.trades = 0
+    w.trades, w.moved = 0, []
     w.extra = 0.0                                                # 새로 지어 남는 집이 평소보다 얼마나 많나 (집주인 수 대비, 매달)
     w.unit = 1.0                                                 # 시작할 때를 1로 본 소득 수준. 모든 금액은 소득에 견준 값이다
 
@@ -35,6 +35,7 @@ def loan_limit(w, income, debt, worth, k, first):
 
 def step(w):
     r, w.trades, w.forced = w.rule, 0, 0
+    w.moved = []                                                 # 이번 달 집을 사고판 집 (v11)
     w.bank_flow = w.deposit_flow = 0.0
     for k in range(2):
         own = (w.tenure == OWN) & (w.region == k)
@@ -82,4 +83,5 @@ def swap(w, b, s, v, loan):
     w.tenure[b], w.tenure[s] = OWN, w.tenure[b]
     w.rent_usual[s], w.rent_usual[b] = w.rent_usual[b], 0.0
     w.late[s] = 0
+    w.moved += [b, s]
     w.trades += 1

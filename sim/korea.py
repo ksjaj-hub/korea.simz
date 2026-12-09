@@ -69,9 +69,12 @@ def payment(w):
 def household(w):
     """번 돈에서 빚과 월세를 먼저 내고, 남은 돈으로 학원비와 생활비를 쓴다."""
     pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
+    more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
+    if w.policy.replan != "off" and w.moved:                     # 집을 사고판 집은 새 원리금을 평소로 삼는다 (v11). v10까지는 산 사람만
+        i = np.array(w.moved)                                    # 늘어난 원리금의 절반만큼 덜 쓰고 판 사람은 줄어든 만큼 더 쓰지 않아,
+        w.pay_usual[i] = (pay - more)[i]                         # 아무 일 없어도 소비가 2년에 1.7% 줄었다
     richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
     mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
-    more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
     want = w.usual * w.wn * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
     if w.policy.prudence != "off":                               # 소비의 경기 반응 (v10)
         u = w.jobless.sum() / w.works.sum() * 100
