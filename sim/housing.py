@@ -33,6 +33,20 @@ def loan_limit(w, income, debt, worth, k, first):
     return np.maximum(0, np.minimum(np.minimum(worth * np.where(first, max(w.policy.ltv[k], w.policy.first[k]), w.policy.ltv[k]), cap), by_income))
 
 
+def reach(w, power, income, debt, k, first):
+    """가진 돈(power)과 빌릴 수 있는 돈으로 살 수 있는 가장 비싼 집 값. loan_limit과 같은 LTV, 금액 상한, DSR을 쓴다 (v12)."""
+    i = (w.loan_rate + w.policy.stress[k]) / 1200
+    by_income = np.maximum(0, income / 12 * w.policy.dsr[k] * (1 - (1 + i) ** -360) / i - debt)
+    ltv = np.where(first, max(w.policy.ltv[k], w.policy.first[k]), w.policy.ltv[k])
+    top = np.minimum(power / (1 - ltv), power + by_income)
+    if not (k == SEOUL and w.policy.cap):
+        return top
+    t1 = np.minimum(np.minimum(top, power + 60000), 150000)          # 15억 이하: 6억까지
+    t2 = np.minimum(np.minimum(top, power + 40000), 250000)          # 25억 이하: 4억까지
+    t3 = np.minimum(top, power + 20000)                              # 그 위: 2억까지
+    return np.maximum(t1, np.maximum(np.where(t2 > 150000, t2, 0), np.where(t3 > 250000, t3, 0)))
+
+
 def step(w):
     r, w.trades, w.forced = w.rule, 0, 0
     w.moved = []                                                 # 이번 달 집을 사고판 집 (v11)
@@ -50,8 +64,12 @@ def step(w):
         seller, worth = seller[np.argsort(-worth, kind="stable")], np.sort(worth)[::-1]
         power = 0.9 * w.cash[buyer] + w.deposit[buyer]
         free = np.ones(len(buyer), bool)
-        typical = np.quantile(w.value[own], r.typical) * w.price[k]    # 보통 첫 집 값을 낼 수 있어야 '살 사람'으로 센다
-        able = int((power + loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), typical), k, w.first[buyer]) >= typical).sum())
+        if w.policy.afford != "off":                                 # v12: 사려는 사람마다 지금 있는 집 중 몇 %를 살 수 있는지 더한다
+            stock = np.sort(w.value[own]) * w.price[k]
+            able = float(np.searchsorted(stock, reach(w, power, w.income[buyer], w.debt[buyer], k, w.first[buyer]), side="right").sum() / len(stock))
+        else:                                                        # v11까지: '보통 첫 집'(아래에서 30%) 값을 낼 수 있는 사람 수
+            typical = np.quantile(w.value[own], r.typical) * w.price[k]
+            able = int((power + loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), typical), k, w.first[buyer]) >= typical).sum())
         for s, v in zip(seller, worth):
             loan = loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), v), k, w.first[buyer])
             ok = np.flatnonzero(free & (power + loan >= v))
