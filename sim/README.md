@@ -7,6 +7,7 @@
     python3 korea.py     # 사건 8개 비교 (소문 크기는 실제 만 가구 단위)
     python3 check.py     # 돈, 집, 보증금 검사
     python3 tune.py      # 규칙 숫자 자동으로 찾기 (몇 분)
+    python3 price_fit.py # 집값 속도를 2004~2015년 실제 집값으로 확인 (약 10분)
     python3 backtest.py  # 실제 2004~2025년 집값으로 시험 (약 4분)
     python3 sensitivity.py  # 가정한 규칙 17개 민감도 분석, 모리스 방법 (코어 4개로 약 5분)
     python3 speed.py     # 속도 비교 (mesa는 여기서만 사용)
