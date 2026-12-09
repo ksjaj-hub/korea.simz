@@ -12,7 +12,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(welfare="off", spend="off"), None), (("worry", 0.9, 300), Policy(basic=50, child=30, eitc=2, floor=0.4, budget="spend"), None),
          (("worry", 1.0, 1000), Policy(aid=50, aid_who="low70", coupon=20, benefit=False), None), (None, Policy(aid=30, aid_who="old", tax_shift=-0.03, budget="spend"), None),
          (None, Policy(labor="off"), None), (None, Policy(money="off"), None), (None, Policy(industry="off"), None), (("worry", 0.9, 300), Policy(vat=0.13, budget="spend"), None), (("worry", 1.0, 1000), Policy(shock=-2, min_wage=1.25, dsr=(0.6, 0.6)), None), (("worry", 0.9, 300), Policy(min_wage=1.3, pension=0.13, budget="spend"), None),
-         (None, Policy(estate="off"), None), (("hope", 0.9, 300), Policy(supply=0.5, jongbu="2027", gap_ban=False), None), (("hope", -1.0, 1000), Policy(shock=3, auto_rate=False, jongbu_x=3, prop_x=2), None),
+         (None, Policy(estate="off"), None), (("worry", 1.0, 1000), Policy(calib="off"), None), (("hope", 0.9, 300), Policy(supply=0.5, jongbu="2027", gap_ban=False), None), (("hope", -1.0, 1000), Policy(shock=3, auto_rate=False, jongbu_x=3, prop_x=2), None),
          (None, Policy(jongbu="none", prop_x=0.5, supply=-0.5, gap_ban=False), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):

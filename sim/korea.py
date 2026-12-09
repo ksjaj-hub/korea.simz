@@ -33,6 +33,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.rank = np.empty(w.n, int)
     w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
     w.pay_usual = payment(w)
+    money.rescue(w, start=True)                                  # 이미 채무조정 중인 집 (v15)
     w.usual = habit(w)
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
@@ -68,6 +69,7 @@ def payment(w):
 
 def household(w):
     """번 돈에서 빚과 월세를 먼저 내고, 남은 돈으로 학원비와 생활비를 쓴다."""
+    money.rescue(w)                                              # 3달 넘게 못 낸 집은 채무조정·개인회생 (v15)
     pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
     more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
     if w.policy.replan != "off" and w.moved:                     # 집을 사고판 집은 새 원리금을 평소로 삼는다 (v11). v10까지는 산 사람만
@@ -111,7 +113,7 @@ def step(w):
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, hold=w.hold_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, hold=w.hold_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):

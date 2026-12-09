@@ -16,6 +16,10 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
    - 대출의 FIXED는 고정금리라 처음 금리로 낸다. 나머지는 기준금리를 바로 따라간다.
    - 예금 이자: 기준금리가 처음보다 오르면 현금에 그 차이만큼 이자가 더 붙는다. 반년에 걸쳐 따라간다 (D).
    - 연체율: 이번 달 원리금을 못 낸 집의 빚 / 전체 빚. 은행이 대출을 줄이는 반응은 아직 없다.
+   - 채무조정·개인회생(v15, Policy.calib): 집이 없는 집이 3달 넘게 못 내면(신용회복위원회 개인워크아웃은 연체 90일부터) 갚을 수 있는 만큼만
+     빚으로 남기고 나머지는 은행이 지운다(w.written). 갚을 수 있는 만큼 = (평소 세후 월소득 - 월세 - 생계비) × PLAN달. 개인회생처럼
+     생계비는 기준중위소득의 LIVING, 3년(36달) 동안 남는 돈을 갚는다. 집이 있는 집은 지금처럼 3달이면 집을 판다(housing.py).
+     v14까지는 갚을 길이 없는 빚(시작부터 원리금이 소득보다 큰 집)이 계속 연체로 남고 못 낸 돈이 빚에 쌓여 연체율이 2.2%였다.
 
 출처
 - 소비자물가 2026년 11월 2.7%, 근원 2.9% (국가데이터처, 보도 2026-12-02) A. 한국은행 전망 2026년 2.7%, 2027년 2.4% (2026-11-26) A
@@ -26,10 +30,13 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 은행 가계대출 고정금리 비중(잔액) 42.7% (한국은행, 보도 2026-10-11) A
 - 신규 저축성수신금리 3.62%, 주담대 4.98% (2026-10, 한국은행 가중평균금리) A
 - 가계대출 연체율 은행 0.45% (2026-05 말, 금융위), 금융권 전체 0.98% (2026-2분기, 한국은행 금융안정 상황) A
+- 개인회생 신청 2025년 14만 9,147건(역대 최다, 법원행정처 자료, 서울신문 2026-08-10) A. 신용회복위원회 채무조정 신청 2024년 19만 5,032명,
+  2025년 상반기 10만 3,317명(신복위 자료, 파이낸셜뉴스 2025-07-14) A. 개인회생은 3년 동안 소득에서 생계비를 뺀 돈을 갚는다 A
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
 import corp, industry
+from base import OWN
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
 KAPPA = 0.5                      # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나. 연구 범위 0.06~0.54 안. 금리 1%p의 1년 물가 효과 약 0.15%p에 맞춤 (C, v9)
@@ -43,6 +50,9 @@ SMOOTH = 0.92                    # 분기 금리 평활 (B)
 DEBT_GDP = 85.0                  # 가계신용 / GDP (%) 2026년 1분기 85.3% (한국은행) A
 FIXED = 0.427                    # 고정금리 대출 몫 (A)
 DEPOSIT = 1 / 6                  # 예금 금리가 기준금리 변화를 한 달에 따라가는 몫 (D)
+RESCUE_AFTER = 3                 # 몇 달 못 내면 채무조정·개인회생에 들어가나 (개인워크아웃 연체 90일 A, v15)
+PLAN = 36                        # 개인회생 변제 기간 3년 (A, v15)
+LIVING = 0.6                     # 생계비 = 기준중위소득의 60% (개인회생 생계비 기준 A, v15)
 
 
 def on(w):
@@ -63,6 +73,9 @@ def setup(w):
     w.cpi = CPI0
     w.level = 1.0
     w.overdue = 0.0
+    w.written = 0.0                          # 채무조정·개인회생으로 지운 빚의 합 (은행 손실, v15)
+    w.rescued = 0                            # 이번 달 채무조정에 들어간 집 수
+    w.rescued_all = 0
     w.push = 0.0
     w.u_norm = None                          # 평소 실업률 (천천히 익숙해진다)
     w.inv = 0.0                              # 투자가 따라간 실질금리 차이 (%p)
@@ -118,6 +131,40 @@ def step(w):
         slack = PHI * (w.u_norm - u)
     w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
     w.overdue = float(w.debt[w.late > 0].sum() / max(w.debt.sum(), 1e-9) * 100)
+
+
+def rescue(w, start=False):
+    """채무조정·개인회생 (v15). household()가 원리금을 계산하기 전에 부른다. 현금은 안 움직이고 빚만 줄어든다(은행이 진다).
+    start=True면 build()가 시작할 때 한 번 부른다: 집이 없는데 평소 원리금이 세후 소득에서 월세를 뺀 것보다 큰 집(약 9만 가구, 빚의 2.8%)은
+    갚을 길이 없으니 이미 채무조정 중인 집으로 보고 처음부터 빚을 줄인다. 실제로 개인회생(1년 약 15만 건, 3년 변제)과 채무조정은 늘 수십만 명이 진행 중이다.
+    안 그러면 첫 몇 달에 한꺼번에 연체됐다 지워져(약 36조) 기준 세계가 흔들린다."""
+    w.rescued = 0
+    if w.policy.calib == "off":
+        return
+    import welfare
+    if start:
+        net = w.pay / 12 * (1 - w.tax_rate) + (w.grant + w.other if w.policy.welfare != "off" else 0)
+        who = np.flatnonzero((w.tenure != OWN) & (w.debt > 0) & (w.pay_usual > net - w.rent_usual))
+    else:
+        who = np.flatnonzero((w.late >= RESCUE_AFTER) & (w.tenure != OWN) & (w.debt > 0))
+    if not len(who):
+        return
+    net = w.pay[who] / 12 * w.wn * (1 - w.tax_rate[who])
+    if w.policy.welfare != "off":
+        net = net + w.grant[who] + w.other[who]
+    rent = w.rent_usual[who] * w.rent_level[w.region[who]]
+    spare = np.maximum(0, net - rent - LIVING * welfare.MEDIAN[w.size[who]])
+    keep = np.minimum(w.debt[who], PLAN * spare)
+    w.written += float((w.debt[who] - keep).sum())
+    w.debt[who] = keep
+    w.late[who] = 0
+    w.pay_usual[who] = w.debt[who] * (loan_rate(w) / 1200 + 1 / 360)   # 새 원리금을 평소로 삼는다
+    if start:
+        w.written = 0.0
+        w.rescued_start = len(who)
+        return
+    w.rescued = len(who)
+    w.rescued_all += len(who)
 
 
 def want(w):

@@ -18,7 +18,10 @@ def show(w):
     print("실제              " + "  ".join(f"{x:5.1f}" for x in REAL_BINS))
     hw = w.hourly[w.hourly > 0]
     print(f"최저임금 미만율(2025년 10,030원 기준) {labor.below(w) * 100:.1f}% (실제 12.4%, 맞춤)")
-    print(f"2026년 영향률(10,030~10,320원 사이) {((hw >= labor.MW_2025) & (hw < labor.MW_2026)).mean() * 100:.1f}% (보도 4.5%, 기준 차이 있을 수 있음)")
+    print(f"2026년 영향률(최저임금을 지키는 사람 중 10,030~10,320원) {labor.impact(w) * 100:.1f}% (보도 4.5%, v15부터 SPIKE로 맞춤 C. v14 2.2%)")
+    h26 = np.concatenate([np.where(w.hourly[j] >= labor.MW_2025, np.maximum(w.hourly[j], labor.MW_2026), w.hourly[j])[w.hourly[j] > 0] for j in range(2)])
+    print(f"2027년 영향률(2026년 시급으로, 맞추지 않은 확인용): 지키는 사람 중 10,320~10,700원 {((h26 >= labor.MW_2026) & (h26 < 1.07)).sum() / (h26 >= labor.MW_2026).sum() * 100:.1f}% (고용형태별 3.8%), "
+          f"모든 사람 중 10,700원 미만 {(h26 < 1.07).mean() * 100:.1f}% (경제활동인구조사 부가조사 13.3%). 모형엔 일반 임금 상승이 없어 높게 나온다")
     for mw, name in ((1.07, "2027년 10,700원"), (1.201, "+16.4% (2018년 같은 인상)")):
         print(f"{name}: 오르는 사람 {((hw >= labor.MW_2025) & (hw < mw)).mean() * 100:.1f}%, 1년 근로소득 합계 +{labor.raise_to(w, mw).sum() / (w.wage1 + w.wage2).sum() * 100:.2f}%")
 
@@ -61,6 +64,9 @@ if __name__ == "__main__":
     now = labor.PART
     print("C값 PART 다시 찾기:", labor.fit(w), "지금 값", now)
     labor.PART = now
+    now = labor.SPIKE
+    print("C값 SPIKE 다시 찾기:", labor.fit_spike(w), "지금 값", now)
+    labor.SPIKE = now
     show(build(load(), 1, None, None, None))
     for mw, name in ((1.07, "2027년 10,700원 (+3.7%)"), (1.201, "+16.4% (2018년 같은 인상)")):
         y1, y2 = effect(mw)

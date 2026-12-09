@@ -54,10 +54,10 @@ def step(w):
         help_ = np.where(poor, np.maximum(help_, w.floor), help_)
         extra = 0.0
     else:
-        top = welfare.top_up(w, w.earn + help_, w.grant, p.floor)   # 생계급여: 이번 달 소득인정액이 모자란 만큼
+        top = welfare.top_up(w, w.earn, w.grant, p.floor, help_)   # 생계급여: 이번 달 소득인정액이 모자란 만큼
         extra = 0.0                                              # 2026년 제도와 비교한 복지 지출 변화
         if (p.basic, p.child, p.eitc, p.floor) != (34.97, 10.0, 1.0, 0.32):
-            extra = (w.grant - w.grant0).sum() + top.sum() - welfare.top_up(w, w.earn + help_, w.grant0, 0.32).sum()
+            extra = (w.grant - w.grant0).sum() + top.sum() - welfare.top_up(w, w.earn, w.grant0, 0.32, help_, w.counted0).sum()
         help_ = help_ + w.grant + w.other + top
         w.top = top
     w.coupon = np.zeros(w.n)

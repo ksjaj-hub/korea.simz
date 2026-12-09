@@ -16,6 +16,9 @@ Policy.welfare가 "off"면 v5처럼 공적이전이 소득 안에 섞여 일하�
 - 근로장려금 2025년 귀속(2026년 지급) 최대 단독 165, 홑벌이 285, 맞벌이 330만, 총소득 2,200/3,200/4,400만 미만, 재산 2.4억 미만 A(조세특례제한법 제100조의5)
   자녀장려금 총소득 7,000만 미만, 자녀 1인당 최대 100만 A
 - 생계급여 기준중위소득 32%, 주거급여 48% (2026) A. 주거급여 기준임대료 서울 1인 36.9만 등 (2026 국토부 고시 옮긴 글) B
+- 생계급여 소득인정액(v15): 근로·사업소득 30% 공제, 주거용 재산 월 1.04%(한도 서울 1.72억, 광역 1.46억 등), 일반 4.17%, 금융 6.26%(생활준비금 500만),
+  기본재산액 서울 9,900만·경기 8,000만·광역 7,700만·그 밖 5,300만 (2026년 국민기초생활보장사업안내, 찾기 쉬운 생활법령·지자체 안내) A/B.
+  아동수당·부모급여·근로장려금·주거급여는 소득에서 뺀다 A
 - 재산의 소득환산: 기초연금 연 4%, 기본재산 대도시 1.35억·그 밖 0.85억, 금융재산 2천만 공제 A(단순화). 생계·주거급여 주거용 재산 월 1.04% A, 기본재산 서울 9,900만·그 밖 6,900만 B
 """
 import numpy as np
@@ -27,7 +30,13 @@ MEDIAN = np.array([256.4238, 419.9292, 535.9036, 649.4738])     # 2026년 기준
 OWN_INCOME = 0.8502                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
 TAKE = 0.6516                                                 # 근로·자녀장려금을 받는 몫(신청·심사). 연간 약 5.4조(2024년 귀속 정기 3.01조 + 반기 약 2.4조 어림)에 맞춤
 OWN_V6, TAKE_V6 = 1.064, 0.6079                                # 노동(K3)을 끄면 쓰는 v6 값
-ASSET_SEEN = 1.0                                               # 생계·주거급여 재산 환산을 법대로 다 본다. 재산을 0으로 봐도 생계급여 가구가 실제보다 적다(112만 < 133.8만)
+ASSET_SEEN = 1.0                                               # v14 방식(calib off, 주거급여)에서 재산 환산을 다 본다. v14는 재산을 0으로 봐도 생계급여 가구가 실제보다 적었다(112만 < 133.8만): 아동수당·장려금을 소득으로 세고 근로소득 공제가 없어서
+# v15(Policy.calib): 생계·주거급여 소득인정액을 법대로. 2026년 국민기초생활보장사업안내(찾기 쉬운 생활법령 정리)·지자체 안내 A/B
+WORK_CUT = 0.3                                                 # 근로·사업소득 30% 공제 A (청년·노인·학생 추가 공제는 뺌)
+HOME_CAP = (17200, 13500)                                      # 주거용 재산 한도: 서울 1.72억, 그 외는 경기 1.51억·광역 1.46억(세종 예시 A)·그 밖 1.1억을 가구 수로 섞은 어림 (B)
+ASSET_BASE = (9900, 6900)                                      # 기본재산액: 서울 9,900만, 그 외는 경기 8,000만·광역 7,700만·그 밖 5,300만을 섞은 어림 (B)
+RATE_HOME, RATE_GENERAL, RATE_FIN = 0.0104, 0.0417, 0.0626     # 재산의 소득환산율 (월) A
+FIN_KEEP = 500                                                 # 금융재산 생활준비금 공제 A
 OFFICIAL = 0.69                                                # 공시가격 / 시세
 OLD_PEOPLE = 1000                                              # 가구주 60세 이상 집에 사는 65세 이상 (만 명). 2025년 말 1,081.8만 중 약 8%는 젊은 가구주 집에 산다고 봄 (D)
 SPOUSE = 0.75                                                  # 2인 이상 노인 가구에서 배우자도 65세 이상일 확률 (D)
@@ -88,11 +97,12 @@ def setup(w):
     real = w.asset - w.fin
     w.net_asset = real * OFFICIAL + w.fin - w.debt                # 재산 평가는 공시가격으로 (시세의 약 69%, 2025년 공동주택 현실화율) B
     w.prop_y = w.market - w.wage_y - w.biz_y                       # 재산·사적이전 소득 (연)
+    w.asset_month = asset_income(w)
     from dataclasses import replace
     base = replace(w.policy, basic=34.97, child=10.0, eitc=1.0, floor=0.32)
     w.grant0 = grants(w, base)                                 # 2026년 제도 그대로일 때 (나머지를 정하는 기준)
-    w.part0 = w.part
-    w.top0 = top_up(w, w.market / 12, w.grant0, base.floor)    # 검증용: 시장소득만 있을 때 생계급여를 받을 집과 금액
+    w.part0, w.counted0 = w.part, w.counted
+    w.top0 = top_up(w, w.market / 12, w.grant0, base.floor, counted=w.counted0)    # 검증용: 시장소득만 있을 때 생계급여를 받을 집과 금액
     w.other = np.maximum(0, w.pub_survey - w.grant0)           # 그 밖 공적이전 (월, 고정). 조사의 공적이전에는 이미 받는 생계급여가 들어 있다
     reset(w)
 
@@ -107,16 +117,46 @@ def reset(w):
     w.grant = grants(w, w.policy)
 
 
-def recognized(w, monthly_income):
-    """생계·주거급여 소득인정액 (월): 소득 + 재산의 소득환산(주거용 1.04%/월)."""
+def legal(w):
+    return w.policy.calib != "off"
+
+
+def asset_income(w):
+    """재산의 소득환산액 (월, v15). 사는 집(세입자는 보증금)은 지역 한도까지 주거용(1.04%), 넘는 몫과 다른 부동산은 일반(4.17%),
+    현금은 생활준비금을 빼고 금융(6.26%). 빚은 일반 → 금융 → 주거용 순서로, 기본재산액은 주거용 → 일반 → 금융 순서로 뺀다.
+    부동산은 공시가격(시세 × OFFICIAL)으로 본다. 자동차는 없다고 본다 (D)."""
+    k = np.where(w.region == SEOUL, 0, 1)
+    real = np.maximum(0, w.asset - w.fin) * OFFICIAL
+    home = np.where(w.tenure == OWN, real, w.deposit)
+    cap = np.array(HOME_CAP)[k]
+    H, G, F = np.minimum(home, cap), np.maximum(0, home - cap) + np.where(w.tenure == OWN, 0, real), np.maximum(0, w.cash - FIN_KEEP)
+    D = w.debt.copy()
+    for X in (G, F, H):
+        c = np.minimum(X, D); X -= c; D -= c
+    B = np.array(ASSET_BASE, float)[k]
+    for X in (H, G, F):
+        c = np.minimum(X, B); X -= c; B -= c
+    return H * RATE_HOME + G * RATE_GENERAL + F * RATE_FIN
+
+
+def recognized(w, monthly_income, v14=False):
+    """생계·주거급여 소득인정액 (월): 소득 + 재산의 소득환산. v14까지는 순재산 전부를 주거용(1.04%/월)으로 봤다."""
+    if legal(w) and not v14:
+        return monthly_income + w.asset_month
     base = np.where(w.region == SEOUL, 9900, 6900)
     return monthly_income + np.maximum(0, w.net_asset - base) * 0.0104 * ASSET_SEEN
 
 
-def top_up(w, earn_month, grant, floor_rate):
-    """생계급여: 소득인정액이 기준중위소득 floor_rate보다 낮으면 차이를 채운다. 그 밖 공적이전(w.other)도 소득으로 센다."""
+def top_up(w, earn_month, grant, floor_rate, paid=0, counted=None):
+    """생계급여: 소득인정액이 기준중위소득 floor_rate보다 낮으면 차이를 채운다. 그 밖 공적이전(w.other)도 소득으로 센다.
+    earn_month는 시장소득, paid는 실업급여. v15(법대로): 근로·사업소득은 30% 공제하고, 규칙 지원금 중 국민연금·기초연금만 소득으로 센다
+    (아동수당·부모급여·근로·자녀장려금·주거급여는 소득에서 뺀다). counted는 소득으로 세는 지원금(없으면 지금 정책의 w.counted)."""
     line = MEDIAN[w.size] * floor_rate
-    have = recognized(w, earn_month + grant + getattr(w, "other", 0))
+    if legal(w):
+        counted = w.counted if counted is None else counted
+        have = recognized(w, earn_month * (1 - WORK_CUT * w.work_frac) + paid + counted + getattr(w, "other", 0))
+    else:
+        have = recognized(w, earn_month + paid + grant + getattr(w, "other", 0))
     return np.maximum(0, line - have)
 
 
@@ -159,7 +199,10 @@ def grants(w, policy):
     basic = basic_pension(w, policy.basic)
     credit = eitc(w, policy.eitc)
     renter = w.tenure != OWN
-    have = recognized(w, w.market / 12 + w.nps + basic + child + parent + credit)
+    w.counted = w.nps + basic                                    # 생계·주거급여 소득인정액에 들어가는 지원금 (v15)
+    w.work_frac = np.divide(w.wage_y + w.biz_y, w.market, out=np.zeros(w.n), where=w.market > 0)
+    # 주거급여는 v14 방식 그대로 둔다: 법대로 세면 213만 가구로 늘어나는데 실제 수급 가구 수를 아직 못 찾아 맞는지 모른다 (v15)
+    have = recognized(w, w.market / 12 + w.nps + basic + child + parent + credit, v14=True)
     line = MEDIAN[w.size] * 0.48
     house = np.where(renter & (have <= line), np.maximum(0, RENT_BASE[np.where(w.region == SEOUL, 0, 1), w.size]
                                                           - 0.3 * np.maximum(0, have - MEDIAN[w.size] * 0.32)), 0)
