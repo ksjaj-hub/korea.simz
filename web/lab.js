@@ -36,12 +36,14 @@ const Lab = (() => {
   let pool, bases, jobNo = 0;
   function start(opts = {}) {
     if (pool) return pool;
-    const n = Math.max(1, Math.min(opts.workers || navigator.hardwareConcurrency || 2, 8)), url = opts.pyodide || PYODIDE, sim = opts.sim || new URL("../sim/", location.href).href;
-    bases = fetch(opts.bases || "base_worlds.json").then(r => r.json());
+    // 일꾼 하나가 메모리를 100MB 넘게 쓴다. 휴대폰이나 메모리가 적은 기기에서는 줄여서 탭이 죽지 않게 한다
+    const mem = navigator.deviceMemory || 8, phone = matchMedia("(pointer: coarse)").matches;
+    const n = Math.max(1, Math.min(opts.workers || navigator.hardwareConcurrency || 2, 8, phone ? 4 : 8, Math.floor(mem / 1))), url = opts.pyodide || PYODIDE, sim = opts.sim || new URL("../sim/", location.href).href;
+    bases = fetch(opts.bases || "base_worlds.json").then(r => { if (!r.ok) throw new Error(`기준 세계 파일을 못 받았어요 (${r.status})`); return r.json(); });
     pool = Promise.all(Array.from({ length: n }, () => new Promise((ok, bad) => {
       const w = new Worker(opts.worker || "pyworker.js");
       w.onmessage = e => e.data.ready ? ok(w) : bad(new Error(e.data.error));
-      w.onerror = e => bad(e);
+      w.onerror = e => { e.preventDefault?.(); bad(new Error(e.message || "파이썬 일꾼을 못 띄웠어요")); };
       w.postMessage({ init: true, pyodide: url, sim });
     })));
     return pool;
@@ -49,9 +51,11 @@ const Lab = (() => {
   // c: 정책, seeds: 시드 수. onSeed(끝난 수)로 진행을 알린다
   async function experiment(c, seeds = 30, onSeed = () => {}) {
     c = { ...BASE, ...c };
-    const workers = await start(), all = await bases, base = all[`${c.scenario}|${c.auto}`].slice(0, seeds);
+    const ready = start(); ready.catch(() => {});                       // 기준값만 볼 때는 일꾼 실패를 여기서 알리지 않는다
+    const all = await bases, base = all[`${c.scenario}|${c.auto}`].slice(0, seeds);
     if (base.length < seeds) throw new Error(`기준 세계가 시드 ${base.length}개뿐이다`);
-    if (isBase(c)) { onSeed(seeds); return summarize(base, base); }     // 정책이 기준값이면 같은 세계라 차이가 정확히 0
+    if (isBase(c)) { onSeed(seeds); return summarize(base, base); }     // 정책이 기준값이면 같은 세계라 차이가 정확히 0 (파이썬을 기다릴 필요도 없다)
+    const workers = await ready;
     const job = ++jobNo, pol = new Array(seeds);
     let done = 0;
     await Promise.all(workers.map((w, i) => new Promise(ok => {

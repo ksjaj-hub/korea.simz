@@ -3,128 +3,289 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>정책 실험실 1단계: 한국</title>
+<title>정책 실험실 · 한국</title>
+<meta name="theme-color" content="#18201e">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-  :root { --ink: #1d2433; --sub: #5b6475; --line: #e3e6ec; --bg: #f6f7f9; --card: #fff; --base: #8a93a3; --pol: #1f6feb; --good: #127a4a; --bad: #b3261e; }
+  /* 정책 실험실 화면. 색: 청(정책 세계)과 황(기준 세계)은 오방색에서 가져왔다. 바탕은 실험 노트의 모눈. */
+  :root {
+    --paper: #eef1ee; --dots: rgba(24,32,30,.07); --surface: #fbfcfa; --ink: #18201e; --sub: #5b6762; --line: #d3dbd6;
+    --pol: #2b4bb0; --polA: rgba(43,75,176,.16); --base: #9c7420; --baseA: rgba(156,116,32,.14); --bad: #b8382e;
+    --con: #18201e; --conInk: #e9eeeb; --conSub: #9aa8a2; --conLine: #2e3a36; --conSoft: #222c29; --conPol: #93a8f4; --mark: #e0b23c;
+    --serif: "Hahmlet", "Noto Serif KR", "Nanum Myeongjo", serif;
+    --sans: "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #0f1513; --dots: rgba(233,238,235,.05); --surface: #161e1b; --ink: #e6ebe8; --sub: #98a6a0; --line: #26312d;
+      --pol: #7d97f0; --polA: rgba(125,151,240,.2); --base: #b48c34; --baseA: rgba(180,140,52,.18); --bad: #f07a6e;
+      --con: #0a0f0d; --conLine: #24302c; --conSoft: #151d1a; }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.55 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: var(--ink); background: var(--bg); }
-  main { max-width: 1080px; margin: 0 auto; padding: 16px 12px 48px; }
-  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 8px; } h3 { font-size: 15px; margin: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; font: 15px/1.65 var(--sans); color: var(--ink); background-color: var(--paper);
+    background-image: radial-gradient(var(--dots) 1px, transparent 1.2px); background-size: 22px 22px; -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 700; letter-spacing: -.01em; margin: 0; }
+  h2 { font-size: 21px; line-height: 1.35; margin-bottom: 8px; } h3 { font-size: 16px; line-height: 1.4; }
   p { margin: 6px 0; } small, .sub { color: var(--sub); font-size: 13px; }
-  .warn { background: #fff4e5; border: 1px solid #f3c98b; border-radius: 10px; padding: 10px 12px; margin: 10px 0 14px; font-size: 14px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; min-width: 0; }
-  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
-  label { display: block; font-weight: 600; font-size: 14px; }
-  label .val { float: right; color: var(--pol); font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; margin: 6px 0 0; }
-  select { width: 100%; padding: 6px; font: inherit; margin-top: 4px; }
-  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
-  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--pol); background: var(--pol); color: #fff; cursor: pointer; }
-  button.ghost { background: #fff; color: var(--pol); }
-  button:disabled { opacity: .5; cursor: wait; }
-  .bar { flex: 1 1 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--pol); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  a { color: var(--pol); }
+  .num { font-variant-numeric: tabular-nums; font-family: var(--sans); }
+  .pos, .neg { color: inherit; }
+  :focus-visible { outline: 2px solid var(--pol); outline-offset: 2px; }
+
+  /* 머리 */
+  .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px;
+    background: var(--paper); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  @supports (background: color-mix(in srgb, red, blue)) { .top { background: color-mix(in srgb, var(--paper) 82%, transparent); } }
+  .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .brand h1 { font-size: 20px; font-weight: 800; } .brand p { margin: 0; font-size: 12.5px; color: var(--sub); }
+  .logo { width: 38px; height: 38px; flex: none; }
+  .lg-p, .lg-b { fill: none; stroke-width: 3.2; stroke-linecap: round; } .lg-p { stroke: var(--pol); } .lg-b { stroke: var(--base); } .lg-o { fill: var(--ink); }
+  .jump { display: flex; gap: 2px; } .jump a { text-decoration: none; color: var(--sub); font-size: 13.5px; padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
+  .jump a:hover { color: var(--ink); background: var(--surface); }
+
+  /* 배치 */
+  .app { max-width: 1360px; margin: 0 auto; padding: 20px 14px 56px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+  .lab { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  @media (min-width: 1024px) {
+    .app { padding: 26px 24px 72px; gap: 28px; }
+    .lab { grid-template-columns: 408px minmax(0, 1fr); gap: 28px; align-items: start; }
+    .panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--conLine) transparent; }
+    .panel .buttons { position: sticky; bottom: 0; margin: 14px -20px 0; padding: 14px 20px 18px; background: linear-gradient(transparent, var(--con) 26%); }
+  }
+
+  /* 조종석: 손잡이 판 */
+  .panel.card { background: var(--con); color: var(--conInk); border: 0; border-radius: 22px; padding: 20px; }
+  .panel .sub, .panel small { color: var(--conSub); }
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .panel-head h2 { font-size: 22px; margin: 0; }
+  .count { font-size: 12.5px; color: var(--mark); font-weight: 600; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 16px; } .presets .sub { width: 100%; font-size: 12.5px; }
+  .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--conLine); background: var(--conSoft); color: var(--conInk); cursor: pointer; }
+  .chip:hover { border-color: var(--conPol); }
+  .chip[aria-pressed="true"] { background: var(--conInk); color: var(--con); border-color: var(--conInk); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--conSoft); border-radius: 12px; margin-bottom: 6px; }
+  .tab { position: relative; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 4px; border: 0; border-radius: 9px; background: transparent; color: var(--conSub); cursor: pointer; display: flex; gap: 5px; align-items: center; justify-content: center; white-space: nowrap; }
+  .tab:hover { color: var(--conInk); }
+  .tab > span { filter: grayscale(1); opacity: .7; }
+  .tab[aria-selected="true"] { color: var(--con); background: var(--conInk); } .tab[aria-selected="true"] > span { filter: none; opacity: 1; }
+  .tab .dot { position: absolute; top: 5px; right: 6px; }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mark); display: inline-block; }
+  .tab .dot[hidden] { display: none; }
+  .pane { display: grid; } .pane[hidden] { display: none; }
+  .ctl { position: relative; padding: 14px 4px 14px 14px; border-bottom: 1px solid var(--conLine); }
+  .ctl:last-child { border-bottom: 0; }
+  .ctl::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: transparent; }
+  .ctl.changed::before { background: var(--mark); }
+  label { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14.5px; }
+  label .val { margin-left: auto; color: var(--conInk); font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; white-space: nowrap; }
+  .ctl.changed label .val { color: var(--mark); font-weight: 700; }
+  .check { justify-content: flex-start; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 14px; }
+  .check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--conPol); flex: none; }
+  .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 2px; font-size: 12.5px; line-height: 1.55; }
+  .hint.open { display: block; cursor: auto; }
+  select { width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .panel select { background: var(--conSoft); color: var(--conInk); border-color: var(--conLine); }
+  .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+  /* 손잡이: 세로 눈금 = 기준값, 칠한 부분 = 기준에서 움직인 만큼 */
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 4px 0 0; background: transparent; --p: 50%; --b: 50%; --t: var(--conLine); --f: var(--mark); --n: var(--conSub); cursor: pointer; }
+  #long input[type=range] { --t: var(--line); --f: var(--pol); --n: var(--sub); }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+    background: linear-gradient(90deg, transparent calc(var(--b) - 1px), var(--n) calc(var(--b) - 1px), var(--n) calc(var(--b) + 1px), transparent calc(var(--b) + 1px)),
+      linear-gradient(90deg, var(--t) min(var(--b), var(--p)), var(--f) min(var(--b), var(--p)), var(--f) max(var(--b), var(--p)), var(--t) max(var(--b), var(--p))); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 99px;
+    background: linear-gradient(90deg, var(--t) min(var(--b), var(--p)), var(--f) min(var(--b), var(--p)), var(--f) max(var(--b), var(--p)), var(--t) max(var(--b), var(--p))); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--conInk); border: 4px solid var(--con); box-shadow: 0 0 0 1px var(--n); }
+  #long input[type=range]::-webkit-slider-thumb { background: var(--ink); border-color: var(--surface); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--conInk); border: 3px solid var(--con); }
+  input[type=range]:focus-visible { outline: none; } input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--conPol); }
+
+  /* 버튼 */
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  button { font: inherit; cursor: pointer; }
+  .go { flex: 1 1 160px; padding: 13px 18px; border: 0; border-radius: 12px; color: var(--con); background: var(--conInk); font-weight: 700; font-size: 16px; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+  .go:hover { background: #fff; }
+  .go-s { display: none; font-size: 11.5px; font-weight: 600; color: #6b4c0c; }
+  body.stale .go { background: var(--mark); } body.stale .go-s { display: block; }
+  .ghost { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--conLine); background: transparent; color: var(--conInk); font-size: 14px; }
+  #long .ghost { border-color: var(--line); color: var(--ink); background: var(--surface); padding: 9px 14px; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .progress { flex: 1 1 100%; display: flex; gap: 10px; align-items: center; }
+  .bar { flex: 1; height: 3px; background: var(--conLine); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--conInk); transition: width .2s; }
+  #status { white-space: nowrap; font-size: 12px; }
+  @media (max-width: 1023px) {
+    body { padding-bottom: 124px; }
+    .jump { display: none; }
+    .panel .buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--con); border-top: 1px solid var(--conLine); }
+    .panel .buttons .ghost { padding: 12px 10px; font-size: 13px; }
+  }
+
+  /* 결과: 문장 + 갈림길 */
+  .results { display: grid; gap: 22px; min-width: 0; align-content: start; }
+  .hero { padding: 6px 2px 0; }
+  .headline { font-family: var(--serif); font-weight: 800; font-size: clamp(26px, 3.4vw, 42px); line-height: 1.32; letter-spacing: -.02em; margin: 0 0 14px; max-width: 24em; }
+  .headline .nb { white-space: nowrap; }
+  .headline em { font-style: normal; font-family: var(--sans); font-weight: 700; letter-spacing: -.03em; }
+  @media (max-width: 420px) { .headline .nb { white-space: normal; } }
+  .changes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--mark); }
+  .pill.ghost { border-left-color: var(--line); color: var(--sub); font-weight: 500; }
+  #what { font-size: 12.5px; margin-top: 8px; max-width: 70em; }
+  .zero { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0 0; display: none; background: var(--surface); }
+  .forkbox { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 10px; margin-top: 16px; }
+  .fhead { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 6px; } .fhead .sub { font-size: 12.5px; }
+  .fork { display: grid; }
+  .frow { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 6.2em; gap: 14px; align-items: center; padding: 7px 0; text-decoration: none; color: var(--ink); border-top: 1px solid var(--line); }
+  .frow:first-child { border-top: 0; }
+  .frow.quiet { opacity: .5; } .frow.quiet:hover, .frow.quiet:focus-visible { opacity: 1; }
+  #results[aria-busy] .forkbox, #results[aria-busy] #charts { opacity: .55; transition: opacity .2s; }
+  .frow:hover .fname { color: var(--pol); }
+  .fname { font-size: 14px; font-weight: 600; }
+  .ftrack { position: relative; height: 30px; }
+  .ftrack::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+  .ftrack::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: var(--base); border-radius: 2px; }
+  .fband { position: absolute; top: 9px; height: 12px; left: var(--lo); width: max(2px, calc(var(--hi) - var(--lo))); background: var(--polA); border-radius: 4px; }
+  .fdot { position: absolute; top: 50%; left: var(--md); width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--pol); box-shadow: 0 0 0 2px var(--surface); z-index: 1; }
+  .fdot.over { border-radius: 2px; transform: rotate(45deg); }
+  .fend { position: absolute; bottom: -6px; font-size: 10px; color: var(--sub); opacity: 0; } .fend.l { left: 0; } .fend.r { right: 0; }
+  .frow:hover .fend, .frow:focus-visible .fend, .frow:first-child .fend { opacity: 1; }
+  .fval { text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap; } .fval small { font-size: 12px; margin-left: 1px; color: var(--sub); font-weight: 500; }
+  .ran .fdot { animation: slide .9s cubic-bezier(.2,.8,.2,1) both; }
+  .ran .fband { animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes slide { from { left: 50%; } } @keyframes grow { from { left: 50%; width: 0; } }
+  .warn { border-left: 3px solid var(--bad); padding: 4px 0 4px 12px; margin: 16px 0 0; font-size: 13px; color: var(--sub); max-width: 70em; } .warn b { color: var(--ink); }
+  @media (max-width: 560px) {
+    .frow { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 0 6px; }
+    .ftrack { grid-column: 1 / -1; grid-row: 2; height: 26px; } .fband { top: 7px; }
+    .forkbox { padding: 14px 12px 6px; }
+  }
+
+  /* 결과 카드 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
   .grid .card { margin: 0; }
-  .head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .grade { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #fdecea; color: var(--bad); white-space: nowrap; }
-  .grade.A { background: #e6f4ea; color: var(--good); } .grade.B { background: #e8f0fe; color: #1a56c4; } .grade.C { background: #fef7e0; color: #8a5a00; }
+  .rcard { padding: 16px 16px 12px; }
+  .head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .note { font-size: 12px; color: var(--sub); margin: 2px 0 8px; }
+  .big { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 6px; }
+  .big b { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; } .big b small { font-size: 14px; margin-left: 2px; color: var(--sub); font-weight: 500; }
+  .big .sub { font-size: 11.5px; line-height: 1.4; }
+  .grade { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; color: var(--bad); white-space: nowrap; cursor: help; }
+  .grade.A { color: #23784f; } .grade.B { color: var(--pol); } .grade.C { color: #9a6a00; }
+  @media (prefers-color-scheme: dark) { .grade.A { color: #5cc795; } .grade.C { color: #e0b23c; } }
+  .plot { position: relative; }
+  .plot svg { touch-action: pan-y; cursor: crosshair; border-radius: 6px; }
   svg { width: 100%; height: auto; display: block; }
-  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
-  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+  .a-base { fill: var(--baseA); } .a-pol { fill: var(--polA); }
+  .l-base { fill: none; stroke: var(--base); stroke-width: 2; } .l-pol { fill: none; stroke: var(--pol); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .grid-l { stroke: var(--line); } .ax { fill: var(--sub); font-family: var(--sans); } .zl { stroke: var(--bad); }
+  .xh { stroke: var(--ink); stroke-width: 1; opacity: .5; }
+  .tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 8px; padding: 6px 9px; font-size: 11.5px; line-height: 1.45; pointer-events: none; display: grid; white-space: nowrap; z-index: 2; }
+  .tip[hidden] { display: none; }
+  .tip b { font-variant-numeric: tabular-nums; } .tip .t { opacity: .7; }
+  .tip .p::before, .tip .b::before { content: ""; display: inline-block; width: 10px; height: 2px; margin-right: 5px; vertical-align: middle; }
+  .tip .p::before { background: #93a8f4; } .tip .b::before { background: #d9ad4f; }
+  .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--sub); flex-wrap: wrap; margin-top: 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: middle; }
+  .legend .lb::before { background: var(--base); } .legend .lp::before { background: var(--pol); }
   .legend em { font-style: normal; }
+  .diff { font-size: 13.5px; margin: 8px 0 4px; } .diff b { font-size: 15px; }
+  .more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .more summary { cursor: pointer; font-size: 12.5px; color: var(--sub); font-weight: 600; list-style: none; }
+  .more summary:hover { color: var(--ink); }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::before { content: "+ "; } .more[open] summary::before { content: "− "; }
+  .limit { font-size: 12.5px; color: var(--sub); border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  .more .limit { border: 0; margin-top: 4px; padding-top: 0; }
   td .sub, td small { display: block; font-size: 12px; color: var(--sub); }
-  .num { font-variant-numeric: tabular-nums; }
-  .diff { font-size: 14px; margin: 6px 0; }
-  .diff b { font-size: 17px; }
-  .limit { font-size: 12.5px; color: var(--sub); border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
+
+  /* 표, 장기 모드 */
   .tablewrap { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
-  th, td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   th { font-weight: 600; color: var(--sub); font-size: 12.5px; }
-  .pos { color: var(--good); } .neg { color: var(--bad); }
-  .zero { background: #e6f4ea; color: var(--good); border-radius: 8px; padding: 8px 10px; font-size: 14px; margin-bottom: 12px; display: none; }
+  #long .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 4px 18px; margin: 12px 0; }
+  #long .controls > div { padding: 10px 0; }
+  #long label .val { color: var(--pol); font-weight: 700; }
+  #long .grid { margin-top: 14px; }
+  #long .grid .card { background: transparent; }
   ul { padding-left: 18px; margin: 6px 0; } li { margin: 3px 0; }
-  @media (max-width: 420px) { main { padding: 10px 8px 40px; } .card { padding: 12px 10px; } th, td { padding: 5px 4px; font-size: 12.5px; } }
+  @media (max-width: 420px) { .app { padding: 12px 8px 40px; } .card { padding: 14px 10px; } .panel.card { padding: 16px 12px; border-radius: 18px; } th, td { padding: 6px 3px; font-size: 12px; } td .sub, td small { font-size: 11px; } .top { padding: 10px 12px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>정책 실험실 <small>1단계 · 한국</small></h1>
-  <p class="sub">정책 하나만 바꾼 한국과 바꾸지 않은 한국(기준 세계)을 같은 운(시드)으로 짝지어 24개월 돌리고, 그 차이를 봅니다. 가상의 2만 2,500집(한 집 = 실제 약 1천 가구)으로 계산합니다.</p>
-  <div class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</div>
-
-  <section class="card" aria-label="정책 고르기">
-    <h2>정책 바꾸기</h2>
-    <div class="controls">
-      <div>
+<header class="top">
+  <div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 34 C 14 34, 16 20, 20 20 S 26 8, 34 6" class="lg-p"/><path d="M6 34 C 14 34, 16 22, 20 22 S 27 26, 34 27" class="lg-b"/><circle cx="6" cy="34" r="3" class="lg-o"/></svg><div><h1>정책 실험실</h1><p>두 개의 한국을 나란히 굴려 봅니다</p></div></div>
+  <nav class="jump" aria-label="바로 가기"><a href="#results">결과</a><a href="#who">누가 이득</a><a href="#long">50년 뒤</a><a href="#evidence">근거</a></nav>
+</header>
+<main class="app">
+ <div class="lab">
+  <aside class="panel card" aria-label="정책 고르기">
+    <div class="panel-head"><h2>정책 바꾸기</h2><span class="count" id="count"></span></div>
+    <div class="presets" aria-label="빠른 실험">
+      <span class="sub">빠른 실험</span>
+      <button type="button" class="chip" data-preset="cut">금리 1%p 내리기</button>
+      <button type="button" class="chip" data-preset="ltv">서울 LTV 70%</button>
+      <button type="button" class="chip" data-preset="aid">모두에게 25만원</button>
+      <button type="button" class="chip" data-preset="wage">최저임금 11,320원</button>
+      <button type="button" class="chip" data-preset="tax">종부세 개정법</button>
+      <button type="button" class="chip" data-preset="chip">반도체 불황 + 법인세 −1%p</button>
+    </div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" class="tab" id="tab-money" aria-controls="pane-money" tabindex="0" data-tab="money" aria-selected="true"><span aria-hidden="true">💳</span>금리·대출<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-tax" aria-controls="pane-tax" tabindex="-1" data-tab="tax" aria-selected="false"><span aria-hidden="true">🧾</span>세금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-work" aria-controls="pane-work" tabindex="-1" data-tab="work" aria-selected="false"><span aria-hidden="true">🛠️</span>일자리·연금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-welfare" aria-controls="pane-welfare" tabindex="-1" data-tab="welfare" aria-selected="false"><span aria-hidden="true">🤝</span>복지·지원금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-home" aria-controls="pane-home" tabindex="-1" data-tab="home" aria-selected="false"><span aria-hidden="true">🏠</span>부동산<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-world" aria-controls="pane-world" tabindex="-1" data-tab="world" aria-selected="false"><span aria-hidden="true">🌏</span>상황·설정<i class="dot" hidden></i></button></div>
+    <div class="pane" role="tabpanel" id="pane-money" aria-labelledby="tab-money" data-pane="money"><div class="ctl" data-k="rate">
         <label for="rate">기준금리 <span class="val" id="rateV"></span></label>
         <input type="range" id="rate" min="0.5" max="6" step="0.25" value="3.25">
-        <small>기준 세계 3.25% (2026-11-26). 첫 달부터 바꾸고 중앙은행도 새 금리를 기준으로 삼습니다.</small>
-      </div>
-      <div>
+        <small class="hint">기준 세계 3.25% (2026-11-26). 첫 달부터 바꾸고 중앙은행도 새 금리를 기준으로 삼습니다.</small>
+      </div><div class="ctl" data-k="ltv">
         <label for="ltv">서울 LTV <span class="val" id="ltvV"></span></label>
         <input type="range" id="ltv" min="0.2" max="0.8" step="0.05" value="0.4">
-        <small>LTV(집값 대비 대출 한도). 기준 세계 40%, 서울 밖은 70%로 그대로.</small>
-      </div>
-      <div>
+        <small class="hint">LTV(집값 대비 대출 한도). 기준 세계 40%, 서울 밖은 70%로 그대로.</small>
+      </div><div class="ctl" data-k="dsr">
         <label for="dsr">DSR 한도 <span class="val" id="dsrV"></span></label>
         <input type="range" id="dsr" min="0.3" max="0.7" step="0.05" value="0.4">
-        <small>1년 원리금이 소득의 몇 %까지 되게 빌려주나. 2026년 은행 40%(전국). 한도를 계산할 때 금리에 스트레스 금리(서울 3%p, 그 밖 1.5%p)를 더합니다.</small>
-      </div>
-      <div>
-        <label for="coupon">불황 쿠폰 (1인당) <span class="val" id="couponV"></span></label>
-        <input type="range" id="coupon" min="0" max="50" step="5" value="0">
-        <small>소비가 평소보다 2% 넘게 줄면 석 달마다 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행).</small>
-      </div>
-      <div>
+        <small class="hint">1년 원리금이 소득의 몇 %까지 되게 빌려주나. 2026년 은행 40%(전국). 한도를 계산할 때 금리에 스트레스 금리(서울 3%p, 그 밖 1.5%p)를 더합니다.</small>
+      </div></div><div class="pane" role="tabpanel" id="pane-tax" aria-labelledby="tab-tax" data-pane="tax" hidden><div class="ctl" data-k="tax_shift">
         <label for="tax_shift">소득세율 (모든 구간) <span class="val" id="tax_shiftV"></span></label>
         <input type="range" id="tax_shift" min="-0.03" max="0.03" step="0.005" value="0">
-        <small>2026년 세율 6~45%의 모든 구간에 똑같이 더하거나 뺍니다. 지방소득세(10%)도 따라 움직입니다.</small>
-      </div>
-      <div>
-        <label for="pension">국민연금 보험료율 <span class="val" id="pensionV"></span></label>
-        <input type="range" id="pension" min="0.09" max="0.13" step="0.005" value="0.095">
-        <small>2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
-      </div>
-      <div>
-        <label for="min_wage">최저임금 (시간당) <span class="val" id="min_wageV"></span></label>
-        <input type="range" id="min_wage" min="1.032" max="1.332" step="0.01" value="1.032">
-        <small>2026년 10,320원, 2027년은 10,700원으로 정해졌습니다. 2018년엔 한 해에 16.4% 올랐습니다. 이미 받던 임금은 내리지 않으므로 기준보다 낮게는 못 바꿉니다.</small>
-      </div>
-      <div>
+        <small class="hint">2026년 세율 6~45%의 모든 구간에 똑같이 더하거나 뺍니다. 지방소득세(10%)도 따라 움직입니다.</small>
+      </div><div class="ctl" data-k="vat">
         <label for="vat">부가가치세율 <span class="val" id="vatV"></span></label>
         <input type="range" id="vat" min="0.05" max="0.15" step="0.01" value="0.1">
-        <small>2026년 10%. 가계 소비의 약 65%(식료품 일부, 집세, 의료, 교육 등은 면세)에 붙고, 바뀐 만큼 값이 바로 오릅니다(90% 전가, 가정).</small>
-      </div>
-      <div>
+        <small class="hint">2026년 10%. 가계 소비의 약 65%(식료품 일부, 집세, 의료, 교육 등은 면세)에 붙고, 바뀐 만큼 값이 바로 오릅니다(90% 전가, 가정).</small>
+      </div><div class="ctl" data-k="corp">
         <label for="corp">법인세율 <span class="val" id="corpV"></span></label>
         <input type="range" id="corp" min="-3" max="5" step="1" value="0">
-        <small>모든 구간을 같이 올리거나 내립니다(2026년 10·20·22·25%). 이번 해 이익부터 매겨 다음 해 3월 확정신고와 8월 중간예납에 걷히고, 기업 투자가 1%p당 약 1.2% 줄어듭니다(KDI 2016 바탕, 가정 섞임).</small>
-      </div>
-      <div>
+        <small class="hint">모든 구간을 같이 올리거나 내립니다(2026년 10·20·22·25%). 이번 해 이익부터 매겨 다음 해 3월 확정신고와 8월 중간예납에 걷히고, 기업 투자가 1%p당 약 1.2% 줄어듭니다(KDI 2016 바탕, 가정 섞임).</small>
+      </div><div class="ctl" data-k="stx">
         <label for="stx">증권거래세율 <span class="val" id="stxV"></span></label>
         <input type="range" id="stx" min="-0.2" max="0.2" step="0.05" value="0">
-        <small>2026년 코스피 0.05% + 농어촌특별세 0.15%, 코스닥 0.20%로 모두 0.20%로 봅니다. 세율이 오르면 거래가 줄고(거래비용 1%에 거래 −1%, 다른 나라 연구 B) 앞으로 낼 세금만큼 주가가 조금 내립니다(가정).</small>
-      </div>
-      <div>
+        <small class="hint">2026년 코스피 0.05% + 농어촌특별세 0.15%, 코스닥 0.20%로 모두 0.20%로 봅니다. 세율이 오르면 거래가 줄고(거래비용 1%에 거래 −1%, 다른 나라 연구 B) 앞으로 낼 세금만큼 주가가 조금 내립니다(가정).</small>
+      </div><div class="ctl" data-k="fuel">
         <label for="fuel">유류세 인하율 <span class="val" id="fuelV"></span></label>
         <input type="range" id="fuel" min="-25" max="15" step="5" value="0">
-        <small>2026년 12월 휘발유 15%, 경유 25% 인하(리터당 122원, 145원)가 2년 이어진다고 보고 두 유종에 같이 더합니다(0~30%). 인하 10%p에 세수 1년 약 1.5조(에너지경제연구원 1.2~1.8조), 석유류 값은 소비자물가의 약 5.5%(KDI 2026 바탕). 기름을 덜 쓰는 반응은 뺐습니다.</small>
-      </div>
-      <div>
+        <small class="hint">2026년 12월 휘발유 15%, 경유 25% 인하(리터당 122원, 145원)가 2년 이어진다고 보고 두 유종에 같이 더합니다(0~30%). 인하 10%p에 세수 1년 약 1.5조(에너지경제연구원 1.2~1.8조), 석유류 값은 소비자물가의 약 5.5%(KDI 2026 바탕). 기름을 덜 쓰는 반응은 뺐습니다.</small>
+      </div></div><div class="pane" role="tabpanel" id="pane-work" aria-labelledby="tab-work" data-pane="work" hidden><div class="ctl" data-k="min_wage">
+        <label for="min_wage">최저임금 (시간당) <span class="val" id="min_wageV"></span></label>
+        <input type="range" id="min_wage" min="1.032" max="1.332" step="0.01" value="1.032">
+        <small class="hint">2026년 10,320원, 2027년은 10,700원으로 정해졌습니다. 2018년엔 한 해에 16.4% 올랐습니다. 이미 받던 임금은 내리지 않으므로 기준보다 낮게는 못 바꿉니다.</small>
+      </div><div class="ctl" data-k="pension">
+        <label for="pension">국민연금 보험료율 <span class="val" id="pensionV"></span></label>
+        <input type="range" id="pension" min="0.09" max="0.13" step="0.005" value="0.095">
+        <small class="hint">2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
+      </div></div><div class="pane" role="tabpanel" id="pane-welfare" aria-labelledby="tab-welfare" data-pane="welfare" hidden><div class="ctl" data-k="basic">
         <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
         <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
-        <small>2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
-      </div>
-      <div>
+        <small class="hint">2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
+      </div><div class="ctl" data-k="child">
         <label for="child">아동수당 (한 달) <span class="val" id="childV"></span></label>
         <input type="range" id="child" min="0" max="30" step="1" value="10">
-        <small>2026년 9세 미만 10만원(서울·수도권). 서울 밖은 5천~2만원 더 받습니다.</small>
-      </div>
-      <div>
+        <small class="hint">2026년 9세 미만 10만원(서울·수도권). 서울 밖은 5천~2만원 더 받습니다.</small>
+      </div><div class="ctl" data-k="aid">
         <label for="aid">한 번 주는 지원금 (1인당) <span class="val" id="aidV"></span></label>
         <input type="range" id="aid" min="0" max="50" step="5" value="0">
         <select id="aid_who" style="margin-top:6px">
@@ -133,46 +294,36 @@
           <option value="kids">아이(18세 미만)만</option>
           <option value="old">65세 이상만</option>
         </select>
-        <small>첫 달에 한 번 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행 2026).</small>
-      </div>
-      <div>
+        <small class="hint">첫 달에 한 번 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행 2026).</small>
+      </div><div class="ctl" data-k="coupon">
+        <label for="coupon">불황 쿠폰 (1인당) <span class="val" id="couponV"></span></label>
+        <input type="range" id="coupon" min="0" max="50" step="5" value="0">
+        <small class="hint">소비가 평소보다 2% 넘게 줄면 석 달마다 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행).</small>
+      </div></div><div class="pane" role="tabpanel" id="pane-home" aria-labelledby="tab-home" data-pane="home" hidden><div class="ctl" data-k="supply">
         <label for="supply">2027년 아파트 입주 물량 <span class="val" id="supplyV"></span></label>
         <input type="range" id="supply" min="-0.5" max="1" step="0.1" value="0">
-        <small>예정 물량(전국 21.6만, 서울 1.7만 가구, 한국부동산원·부동산R114)보다 더(덜) 지으면. 남는 집만큼 집값이 내리고, 쌓인 만큼 월세·전세가 내려갑니다(1%에 2%, 가정).</small>
-      </div>
-      <div>
+        <small class="hint">예정 물량(전국 21.6만, 서울 1.7만 가구, 한국부동산원·부동산R114)보다 더(덜) 지으면. 남는 집만큼 집값이 내리고, 쌓인 만큼 월세·전세가 내려갑니다(1%에 2%, 가정).</small>
+      </div><div class="ctl" data-k="jongbu">
         <label for="jongbu">종합부동산세 법</label>
         <select id="jongbu">
           <option value="2026">2026년 법 (기준)</option>
           <option value="2027">2026-12-02 국회 통과 개정법 (14억 이하 1주택 비과세, 세율·비율 인상)</option>
           <option value="none">종부세 없앰</option>
         </select>
-        <small>집마다 공시가격과 집 수로 계산합니다. 12월에 내고, 늘어난 세금의 1/12만큼 매달 덜 씁니다. 집값의 1%p만큼 세금이 늘면 금리 1%p처럼 살 마음이 줄고 팔 마음이 늘어납니다(가정).</small>
-      </div>
-      <div>
+        <small class="hint">집마다 공시가격과 집 수로 계산합니다. 12월에 내고, 늘어난 세금의 1/12만큼 매달 덜 씁니다. 집값의 1%p만큼 세금이 늘면 금리 1%p처럼 살 마음이 줄고 팔 마음이 늘어납니다(가정).</small>
+      </div><div class="ctl" data-k="prop_x">
         <label for="prop_x">재산세 (배수) <span class="val" id="prop_xV"></span></label>
         <input type="range" id="prop_x" min="0.5" max="2" step="0.1" value="1">
-        <small>2026년 지방세법 세율(1주택 특례 포함)에 곱합니다. 7월·9월에 절반씩 냅니다.</small>
-      </div>
-      <div>
+        <small class="hint">2026년 지방세법 세율(1주택 특례 포함)에 곱합니다. 7월·9월에 절반씩 냅니다.</small>
+      </div><div class="ctl" data-k="gap">
         <label for="gap">서울 갭투자 (전세 끼고 사기)</label>
         <select id="gap">
           <option value="ban">막힘 (기준, 10·15 대책 토지거래허가구역)</option>
           <option value="allow">허용</option>
         </select>
-        <small>서울 밖에서는 돈 있는 집주인이 집을 사서 판 사람에게 전세를 줍니다. 서울은 실거주 2년 의무로 막혀 있습니다.</small>
-      </div>
-      <div>
-        <label for="budget">정책으로 생긴 세수·지출 차이</label>
-        <select id="budget">
-          <option value="save">나라 빚으로 둔다 (정부 소비는 그대로)</option>
-          <option value="spend">정부가 그만큼 더 쓰거나 덜 쓴다</option>
-        </select>
-        <small>세금을 올리면 남는 돈을, 지원금을 늘리면 드는 돈을 어떻게 할지 정합니다. 회사 매출의 19%는 정부 소비입니다.</small>
-      </div>
-      <div>
-        <label for="scenario">두 세계에 같이 일어나는 일</label>
-        <select id="scenario">
+        <small class="hint">서울 밖에서는 돈 있는 집주인이 집을 사서 판 사람에게 전세를 줍니다. 서울은 실거주 2년 의무로 막혀 있습니다.</small>
+      </div></div><div class="pane" role="tabpanel" id="pane-world" aria-labelledby="tab-world" data-pane="world" hidden><div class="ctl" data-k="scenario"><label for="scenario">두 세계에 같이 일어나는 일</label>
+        <select id="scenario" class="sr">
           <option value="none">평소 (특별한 일 없음)</option>
           <option value="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</option>
           <option value="export">수출 급감 (세계 수요가 10% 줄어 그대로)</option>
@@ -182,33 +333,45 @@
           <option value="crash">주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
           <option value="oil_up">유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)</option>
           <option value="oil_down">유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
+        </select><div class="chips" id="scenChips"><button type="button" class="chip" data-v="none" title="평소 (특별한 일 없음)">평소</button><button type="button" class="chip" data-v="worry" title="경기가 나빠진다는 소문 (300만 가구가 처음 들음)">경기가 나빠진다는 소문</button><button type="button" class="chip" data-v="export" title="수출 급감 (세계 수요가 10% 줄어 그대로)">수출 급감</button><button type="button" class="chip" data-v="won" title="원화 약세 (환율이 10% 올라 그대로)">원화 약세</button><button type="button" class="chip" data-v="chip" title="반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)">반도체 불황</button><button type="button" class="chip" data-v="boom" title="주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)">주가 급등</button><button type="button" class="chip" data-v="crash" title="주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)">주가 급락</button><button type="button" class="chip" data-v="oil_up" title="유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)">유가 급등</button><button type="button" class="chip" data-v="oil_down" title="유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)">유가 급락</button></div>
+        <small class="hint open" id="scenHint" aria-live="polite"></small></div>
+        <div class="ctl"><label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 물가·경기·가계 빚을 보고 금리를 석 달마다 조정 (실제 자료로 추정한 규칙)</span></label></div><div class="ctl" data-k="budget">
+        <label for="budget">정책으로 생긴 세수·지출 차이</label>
+        <select id="budget">
+          <option value="save">나라 빚으로 둔다 (정부 소비는 그대로)</option>
+          <option value="spend">정부가 그만큼 더 쓰거나 덜 쓴다</option>
         </select>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 물가·경기·가계 빚을 보고 금리를 석 달마다 조정 (실제 자료로 추정한 규칙)</span></label>
-        <label for="seeds" style="margin-top:8px">시드(서로 다른 운) 수</label>
-        <select id="seeds"><option value="30">30개</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select>
+        <small class="hint">세금을 올리면 남는 돈을, 지원금을 늘리면 드는 돈을 어떻게 할지 정합니다. 회사 매출의 19%는 정부 소비입니다.</small>
       </div>
-    </div>
+        <div class="ctl"><label for="seeds">시드(서로 다른 운) 수</label><select id="seeds"><option value="30">30개</option><option value="60">60개</option><option value="100">100개 (발표용, 오래 걸림)</option></select><small class="hint">많을수록 범위가 정확하지만 오래 걸립니다.</small></div></div>
     <div class="buttons">
-      <button id="go">실험하기</button>
+      <button id="go" class="go"><span class="go-t">실험하기</span><span class="go-s">값이 바뀌었어요</span></button>
       <button id="reset" class="ghost">모두 기준값으로</button>
-      <div class="bar" aria-hidden="true"><i id="prog"></i></div>
-      <small id="status" class="num" aria-live="polite"></small>
+      <div class="progress"><div class="bar" aria-hidden="true"><i id="prog"></i></div><small id="status" class="num" aria-live="polite"></small></div>
     </div>
-  </section>
+  </aside>
 
-  <div class="zero" id="zero">모든 정책이 기준값이라 기준 세계와의 차이가 시드마다 정확히 0입니다.</div>
-  <p class="sub" id="what"></p>
+  <section class="results" id="results" aria-label="실험 결과">
+    <div class="hero">
+      <h2 class="headline" id="headline" aria-live="polite">두 개의 한국을 준비하고 있어요.</h2>
+      <div class="changes" id="changed"></div>
+      <p class="sub" id="what"></p>
+      <div class="zero" id="zero">모든 정책이 기준값이라 기준 세계와의 차이가 시드마다 정확히 0입니다.</div>
+      <div class="forkbox"><div class="fhead"><h3>24개월 뒤 두 세계가 벌어진 정도</h3><span class="sub">가운데 세로줄이 기준 세계예요. 점은 중앙값, 띠는 80% 범위, 양 끝은 '큰 차이'로 보는 크기예요.</span></div><div class="fork" id="fork"></div></div>
+      <p class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</p>
+    </div>
+    <div class="grid" id="charts"></div>
 
-  <div class="grid" id="charts"></div>
-
-  <section class="card" style="margin-top:12px">
+<section class="card wide" id="who">
     <div class="head"><h2>누가 이득을 보고 손해를 보나</h2><span class="grade D">근거 등급 D</span></div>
     <p class="sub">24개월 동안 쓴 돈(소비)의 변화와 24개월 뒤 순자산(현금 + 보증금 + 집값 − 빚)의 변화. 처음 상태로 나눈 집단이고, 시드별 차이의 중앙값과 [80% 범위]입니다.</p>
     <div class="tablewrap"><table id="groups"></table></div>
     <p class="limit">한계: 보증금 비율(전세 70%, 월세 25%)과 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 쿠폰 소비성향은 1·5분위만 한국은행 값(A)이고 2~4분위는 둘을 이은 어림입니다. 다주택자, 전세를 낀 투자, 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
+  </section>
+ </div>
 
-  <section class="card" id="long" aria-label="장기 모드">
+<section class="card wide" id="long" aria-label="장기 모드">
     <div class="head"><h2>50년 뒤: 인구와 국민연금 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금 급여가 늘어나는 속도는 국회예산정책처 전망에 맞춘 값(C)입니다.">근거 등급 C</span></div>
     <p class="sub">위의 24개월 실험과 따로, 한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위)와 국회예산정책처 국민연금 전망(2026년 6월: 2050년 적자, 2069년 소진)을 다시 그립니다.</p>
     <div class="controls">
@@ -225,7 +388,7 @@
     <b>한계:</b> 2031년 뒤 실질 임금 상승률(1.3%→0.8%)은 가정(D)입니다. 가입자는 18~59세 인구에 비례하고, 출산율이나 이민이 늘면 그만큼 일하는 사람과 보험료가 는다고 봅니다(고용률 변화 없음). 외국인도 내국인과 같은 비율로 가입한다고 봅니다. 수급 나이를 올려도 그 나이대 고용이 늘어나는 효과는 없습니다. 위의 24개월 실험(집·일자리·물가)과는 아직 이어지지 않습니다.</p>
   </section>
 
-  <section class="card">
+<section class="card wide" id="evidence">
     <h2>근거 등급과 한계</h2>
     <p class="sub">A 공식 통계나 인과 연구 · B 관찰 연구나 다른 자료를 빌린 값 · C 목표값에 맞춘 값 · D 가정. 한 결과의 등급은 그 결과를 좌우하는 값 중 가장 낮은 등급입니다.</p>
     <div class="tablewrap"><table>
@@ -291,13 +454,55 @@
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
   for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
+  const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
+  let shown = null;                                                    // 결과를 그린 손잡이 값
+  const fresh = () => { shown = snap; mark(); };
+  function mark() {
+    const c = read();
+    document.querySelectorAll(".ctl[data-k]").forEach(el => {
+      const k = el.dataset.k, on = k in Lab.BASE && !same(c[k], Lab.BASE[k]) && !(k === "aid_who");
+      el.classList.toggle("changed", on);
+    });
+    document.querySelectorAll(".tab").forEach(t => { t.querySelector(".dot").hidden = !document.querySelector(`.pane[data-pane="${t.dataset.tab}"] .ctl.changed`); });
+    document.querySelectorAll("input[type=range]").forEach(r => { const at = v => ((v - r.min) / (r.max - r.min) * 100) + "%"; r.style.setProperty("--p", at(r.value)); r.style.setProperty("--b", at(r.defaultValue)); });
+    document.querySelectorAll("#scenChips .chip").forEach(ch => ch.setAttribute("aria-pressed", ch.dataset.v === c.scenario));
+    $("scenHint").textContent = $("scenario").selectedOptions[0].textContent + ". 정책 세계와 기준 세계 모두에 똑같이 일어나요.";
+    const n = document.querySelectorAll(".pane .ctl.changed").length;
+    $("count").textContent = n ? `${n}개 바꿈` : "모두 기준값";
+    document.body.classList.toggle("stale", shown !== null && shown !== JSON.stringify(c));
+  }
+  const tabs = [...document.querySelectorAll(".tab")];
+  const pick = t => {
+    tabs.forEach(x => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
+    document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== t.dataset.tab);
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(t));
+    t.addEventListener("keydown", e => {
+      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (j === undefined) return; e.preventDefault(); const to = tabs[(j + tabs.length) % tabs.length]; pick(to); to.focus();
+    });
+  });
+  document.querySelectorAll("#scenChips .chip").forEach(ch => ch.addEventListener("click", () => { $("scenario").value = ch.dataset.v; mark(); }));
+  document.querySelectorAll(".hint").forEach(h => h.addEventListener("click", () => h.classList.toggle("open")));
+  document.querySelector(".panel").addEventListener("input", mark);
+  document.querySelector(".panel").addEventListener("change", mark);
+  document.getElementById("long").addEventListener("input", mark);
+  const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" } };
+  document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+    setBase(); for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) $(k).value = v;
+    labels(); mark(); go(true);
+  }));
 
   // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
   const q = new URLSearchParams(location.search);
   Lab.start({ pyodide: q.get("pyodide") || undefined });
-  let busy = false;
-  async function go() {
-    if (busy) return; busy = true; $("go").disabled = true;
+  // 계산 중에 다시 누르면(빠른 실험 등) 끝난 뒤 한 번 더 돌린다
+  let busy = false, again = false, snap = null;
+  async function go(user) {
+    if (busy) { again = true; return; } busy = true; $("go").disabled = true; $("results").setAttribute("aria-busy", "true");
+    snap = JSON.stringify(read());
     const c = read(), n = +$("seeds").value;
     // 슬라이더 값을 정확히 기준값으로 맞춘다 (소수 오차로 차이가 생기지 않게)
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
@@ -318,9 +523,12 @@
       draw(r, c, n);
       $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     } catch (e) {
-      $("status").textContent = "계산 실패: " + e.message;
+      $("status").textContent = "계산 실패: " + e.message + " · 새로고침해 보세요";
     }
-    busy = false; $("go").disabled = false;
+    busy = false; $("go").disabled = false; $("results").removeAttribute("aria-busy");
+    if (again) { again = false; return go(user); }
+    // 휴대폰에서 직접 눌렀으면 결과로 내려간다
+    if (user === true && innerWidth < 1024 && $("results").getBoundingClientRect().top > innerHeight * 0.5) $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function chart(s, m) {
@@ -329,12 +537,34 @@
     const y0 = lo - pad, y1 = hi + pad, X = i => L + (W - L - R) * i / (months - 1), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
     const line = (a, j) => a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v[j]).toFixed(1)}`).join("");
     const area = a => line(a, 2) + a.slice().reverse().map((v, i) => `L${X(months - 1 - i).toFixed(1)},${Y(v[0]).toFixed(1)}`).join("") + "Z";
-    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#5b6475">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
-    const xt = [1, 6, 12, 18, 24].filter(t => t <= months).map(t => `<text x="${X(t - 1)}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#5b6475">${t}</text>`).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.name} 24개월, 기준 세계와 정책 세계의 중앙값과 80% 범위">${ticks}${xt}
-      <path d="${area(s.base)}" fill="#8a93a3" opacity=".18"/><path d="${area(s.policy)}" fill="#1f6feb" opacity=".16"/>
-      <path d="${line(s.base, 1)}" fill="none" stroke="#8a93a3" stroke-width="2"/><path d="${line(s.policy, 1)}" fill="none" stroke="#1f6feb" stroke-width="2" stroke-dasharray="${s.diff.every(d => d.every(v => v === 0)) ? "5 4" : ""}"/>
+    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid-l"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" class="ax">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
+    const xt = [1, 6, 12, 18, 24].filter(t => t <= months).map(t => `<text x="${X(t - 1)}" y="${H - 6}" font-size="10" text-anchor="middle" class="ax">${t}</text>`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${m.name} 24개월, 기준 세계와 정책 세계의 중앙값과 80% 범위">${ticks}${xt}
+      <path d="${area(s.base)}" class="a-base"/><path d="${area(s.policy)}" class="a-pol"/>
+      <path d="${line(s.base, 1)}" class="l-base"/><path d="${line(s.policy, 1)}" class="l-pol" stroke-dasharray="${s.diff.every(d => d.every(v => v === 0)) ? "5 4" : ""}"/><line class="xh" y1="${T}" y2="${H - B}" x1="0" x2="0" style="visibility:hidden"/>
 </svg>`;
+  }
+  // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
+  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
+  const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
+  const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
+  // 그래프 짚어 보기: 손가락·마우스·화살표 키로 달을 고르면 두 세계 값과 차이를 보여 준다
+  function hover(el, s, m) {
+    const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xh"), n = s.base.length, W = 320, L = 38, R = 8;
+    const u = m.unit === "%" ? "" : m.unit === "조" ? "조" : "";
+    const show = i => {
+      i = Math.max(0, Math.min(n - 1, i)); el.dataset.i = i;
+      const x = L + (W - L - R) * i / (n - 1); xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.style.visibility = "visible";
+      tip.replaceChildren(...[[`${i + 1}개월`, "", "t"], [s.policy[i][1].toFixed(2) + u, "정책 세계", "p"], [s.base[i][1].toFixed(2) + u, "기준 세계", "b"], [fmt(s.diff[i][1], 2), "차이", "d"]].map(([v, k, c]) => {
+        const row = document.createElement("span"); row.className = c; const b = document.createElement("b"); b.textContent = v; row.append(b); if (k) row.append(" " + k); return row; }));
+      tip.hidden = false; tip.style.left = Math.min(Math.max(x / W * 100, 18), 82) + "%";
+    };
+    const hide = () => { xh.style.visibility = "hidden"; tip.hidden = true; };
+    svg.addEventListener("pointermove", e => { const b = svg.getBoundingClientRect(); show(Math.round(((e.clientX - b.left) / b.width * W - L) / (W - L - R) * (n - 1))); });
+    svg.addEventListener("pointerleave", hide); svg.addEventListener("blur", hide);
+    svg.addEventListener("focus", () => show(n - 1));
+    svg.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(+(el.dataset.i ?? n - 1) + (e.key === "ArrowLeft" ? -1 : 1)); } });
   }
   const rng = (b, d = 2, u = "") => `<b class="num ${cls(b[1])}">${fmt(b[1], d)}${u}</b> <span class="sub num">[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]</span>`;
 
@@ -345,28 +575,49 @@
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
-    $("what").textContent = `바꾼 정책: ${changed.join(", ") || "없음"} · 두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 굵은 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
+    const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+    $("changed").innerHTML = changed.length ? changed.map(t => `<span class="pill">${esc(t)}</span>`).join("") : `<span class="pill ghost">바꾼 정책 없음 (기준 세계 그대로)</span>`;
+    $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
+    fresh();
+    const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
+    const last = k => r.series[k].diff[r.series[k].diff.length - 1];
+    const rows = METRICS.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / (SCALE[m.k] || 1) }));
+    const top = rows.reduce((a, b) => b.w > a.w ? b : a);
+    const what = changed.length ? `「${esc(changed[0])}」${changed.length > 1 ? ` 외 ${changed.length - 1}가지` : ""}` : "";
+    $("headline").innerHTML = allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
+      : top.w < 0.05 ? `${what} 정책으로는 <span class="nb">24개월 동안</span> <span class="nb">큰 차이가 나지 않아요.</span>`
+      : `${what} 정책으로 <span class="nb">24개월 뒤</span> <span class="nb">${sayName(top.m)}</span> <span class="nb">기준 세계보다</span> <span class="nb"><em class="num">${sayAmt(top.m, top.d[1])}</em> ${top.m.k === "fiscal" ? (top.d[1] > 0 ? "나아져요." : "나빠져요.") : top.d[1] > 0 ? "높아요." : "낮아요."}</span>`;
+    $("fork").innerHTML = rows.map(({ m, d, w }) => {
+      const sc = SCALE[m.k] || 1, at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
+      return `<a class="frow${w < 0.02 ? " quiet" : ""}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${unit(m)}, 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
+        <span class="fname">${m.name.replace(/ \(.*\)/, "")}</span>
+        <span class="ftrack" aria-hidden="true"><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
+        <b class="fval num">${fmt(d[1], 2)}<small>${unit(m)}</small></b></a>`;
+    }).join("");
+    document.body.classList.remove("ran"); void document.body.offsetWidth; document.body.classList.add("ran");
     $("charts").innerHTML = METRICS.map(m => {
-      const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1];
-      const u = m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
-      return `<section class="card" data-result="${m.k}">
-        <div class="head"><h3>${m.name} <small>(${m.note})</small></h3><span class="grade ${m.grade}" title="${m.why}">근거 등급 ${m.grade}</span></div>
-        <div class="legend"><span style="--c:#8a93a3">기준 세계</span><span style="--c:#1f6feb">정책 세계</span><em>선 = 중앙값, 띠 = 80% 범위, 가로 = 개월</em></div>
-        ${chart(s, m)}
-        <p class="diff">기준 세계와의 차이 · 12개월 ${rng(d12, 2, u)}</p>
-        <p class="diff">24개월 ${rng(d24, 2, u)}</p>
-        <p class="limit"><b>근거:</b> ${m.why}<br><b>한계:</b> ${m.limit}</p>
+      const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1], u = unit(m);
+      return `<section class="card rcard" data-result="${m.k}" id="r-${m.k}">
+        <div class="head"><h3>${m.name}</h3><span class="grade ${m.grade}" title="${m.why}">근거 ${m.grade}</span></div>
+        <p class="note">${m.note}</p>
+        <div class="big"><b class="num ${cls(d24[1])}">${fmt(d24[1], 2)}<small>${u}</small></b><span class="sub">24개월 뒤 차이<br><span class="num">[${fmt(d24[0], 2)} ~ ${fmt(d24[2], 2)}]</span></span></div>
+        <div class="plot" data-k="${m.k}">${chart(s, m)}<div class="tip" hidden></div></div>
+        <div class="legend"><span class="lb">기준 세계</span><span class="lp">정책 세계</span><em>띠 = 80% 범위 · 가로 = 개월</em></div>
+        <p class="diff">12개월 뒤 차이 ${rng(d12, 2, u)}</p>
+        <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> ${m.why}<br><b>한계:</b> ${m.limit}</p></details>
       </section>`;
     }).join("");
+    document.querySelectorAll("#charts .plot").forEach(el => hover(el, r.series[el.dataset.k], METRICS.find(x => x.k === el.dataset.k)));
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
     const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
     $("groups").innerHTML = `<tr><th>소득 5분위</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
       <tr><th>점유 형태</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
   }
 
-  $("go").addEventListener("click", go);
-  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
-    $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; labels(); go(); });
+  $("go").addEventListener("click", () => go(true));
+  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+    $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
+  $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6)
   const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return"];
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); if (Math.abs(c.tfr - 1.05) < 1e-9) c.tfr = null; return c; };
@@ -382,25 +633,25 @@
     const W = 320, H = 170, L = 40, R = 8, T = 8, B = 22, all = [...base, ...pol], lo = Math.min(...all, zeroLine ? 0 : Infinity), hi = Math.max(...all), pad = (hi - lo) * 0.08 || 1;
     const y0 = lo - pad, y1 = hi + pad, X = i => L + (W - L - R) * i / (years.length - 1), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
     const path = a => a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
-    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#5b6475">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
-    const xt = [2025, 2040, 2055, 2072].map(y => `<text x="${X(y - years[0])}" y="${H - 6}" font-size="10" text-anchor="${y === 2072 ? "end" : "middle"}" fill="#5b6475">${y}</text>`).join("");
-    const z = zeroLine && y0 < 0 ? `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#b3261e" stroke-dasharray="3 3"/>` : "";
+    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid-l"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" class="ax">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
+    const xt = [2025, 2040, 2055, 2072].map(y => `<text x="${X(y - years[0])}" y="${H - 6}" font-size="10" text-anchor="${y === 2072 ? "end" : "middle"}" class="ax">${y}</text>`).join("");
+    const z = zeroLine && y0 < 0 ? `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" class="zl" stroke-dasharray="3 3"/>` : "";
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} 2025~2072, 기준과 정책">${ticks}${xt}${z}
-      <path d="${path(base)}" fill="none" stroke="#8a93a3" stroke-width="2"/><path d="${path(pol)}" fill="none" stroke="#1f6feb" stroke-width="2"/></svg>`;
+      <path d="${path(base)}" class="l-base"/><path d="${path(pol)}" class="l-pol"/></svg>`;
   }
-  let longBusy = 0;
+  let longBusy = 0, longReady = false;
   async function goLong() {
     const id = ++longBusy, c = readLong();
-    $("longStatus").textContent = "계산 중";
+    $("longStatus").textContent = longReady ? "계산 중" : "계산 준비 중 (처음 한 번은 파이썬을 내려받아 10초쯤 걸려요)";
     try {
-      const r = await Lab.longrun(c);
+      const r = await Lab.longrun(c); longReady = true;
       if (id !== longBusy) return;
       const b = r.base, p = r.policy, last = b.year.length - 1, at = (x, y) => x[y - 2025];
       const gone = x => x.empty ? `${x.empty}년` : "2072년까지 안 바닥남";
       $("longWhat").innerHTML = `2072년 인구 <b class="num">${p.total[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.total[last].toFixed(0)}만)</span> · 65세 이상 <b class="num">${p.old_share[last].toFixed(1)}%</b> <span class="sub">(${b.old_share[last].toFixed(1)}%)</span> · 국민연금 기금 소진 <b class="num">${gone(p)}</b> <span class="sub">(${gone(b)})</span> · 2060년 보험료로 급여를 다 내려면 필요한 보험료율(부과방식 비용률) <b class="num">${at(p.cost, 2060).toFixed(1)}%</b> <span class="sub">(${at(b.cost, 2060).toFixed(1)}%)</span>`;
       const charts = [["총인구", "만 명", "total"], ["65세 이상 비중", "%", "old_share"], ["국민연금 적립금", "조원, 명목", "fund", true], ["태어나는 아이", "만 명/년", "births"], ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"]];
       $("longCharts").innerHTML = charts.map(([name, unit, k, z]) => `<section class="card" data-long="${k}"><div class="head"><h3>${name} <small>(${unit})</small></h3></div>
-        <div class="legend"><span style="--c:#8a93a3">기준(중위·현행법)</span><span style="--c:#1f6feb">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
+        <div class="legend"><span class="lb">기준(중위·현행법)</span><span class="lp">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
         <p class="diff">2050년 <b class="num">${at(p[k], 2050).toFixed(1)}</b> <span class="sub">(기준 ${at(b[k], 2050).toFixed(1)})</span> · 2072년 <b class="num">${p[k][last].toFixed(1)}</b> <span class="sub">(${b[k][last].toFixed(1)})</span></p></section>`).join("");
       $("longStatus").textContent = "";
     } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }
@@ -409,7 +660,7 @@
   $("longReset").addEventListener("click", () => { $("tfr").value = 1.05; $("migrate").value = 1; $("nps_rate").value = 0.13; $("nps_age").value = 65; $("nps_return").value = 0.046; longLabels(); goLong(); });
   longLabels(); goLong();
 
-  labels(); go();
+  labels(); mark(); go();
 })();
 </script>
 </body>
