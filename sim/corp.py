@@ -61,7 +61,8 @@ def level(w):
     lv, _ = industry.levels(w)
     move = 1 + LEVER * (lv - 1)
     move[1] = (1 - CHIP / SHARE[1]) * move[1] + CHIP / SHARE[1] * move[1] * w.chip
-    return sum(float(a) * float(b) for a, b in zip(SHARE, move))   # 브라우저(Pyodide)와 끝자리까지 같게 차례로 더한다
+    import oil
+    return sum(float(a) * float(b) for a, b in zip(SHARE, move)) - oil.profit(w)   # 브라우저(Pyodide)와 끝자리까지 같게 차례로 더한다. 유가가 오르면 에너지 값만큼 이익이 준다 (v17)
 
 
 def step(w):
