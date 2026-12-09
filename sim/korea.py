@@ -8,6 +8,9 @@ import company, government, housing, industry, labor, money, rate, rumor, school
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
+PREC = 0.5          # 실업률이 평소보다 1%p 높으면 모두 0.5% 덜 쓴다(예비적 저축, D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
+PREC_LAG = 1 / 3    # 실업률 변화를 알아채는 속도 (달마다 3분의 1, D)
+MPC_Y = 0.5         # 일하는 사람이 일감이 줄어 덜 번 돈 중 덜 쓰는 몫 (D, 이자 경로와 같은 0.5) (v10)
 # 쿠폰 중 새 소비가 되는 몫(한계소비성향), 소득 1~5분위. 한국은행 이슈노트 제2026-13호(2026-06-10): 전체 0.20,
 # 하위 20% 0.25, 상위 20% 0.17. 2~4분위는 원문에 없어 두 끝을 곧게 이은 어림이다.
 MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
@@ -35,6 +38,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
     w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
     w.debt0, w.pay0 = w.debt.sum(), w.pay.sum()                 # 가계신용 격차의 기준 (money.py)
+    w.u_ref, w.fear = None, 0.0                                  # 소비의 경기 반응 (v10)
     government.start(w)
     return w
 
@@ -69,6 +73,14 @@ def household(w):
     mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
     more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
     want = w.usual * w.wn * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
+    if w.policy.prudence != "off":                               # 소비의 경기 반응 (v10)
+        u = w.jobless.sum() / w.works.sum() * 100
+        if w.u_ref is None:
+            w.u_ref = u
+        w.fear += PREC_LAG * ((u - w.u_ref) - w.fear)            # 실업률이 평소보다 얼마나 높은지 천천히 알아챈다
+        w.u_ref += 0.03 * (u - w.u_ref)                          # 평소 수준도 천천히 따라간다
+        short = np.where(w.jobless, 0, w.pay / 12 * w.wn - w.earn)   # 일하는 사람이 일감이 줄어 덜 번 돈
+        want = want * (1 - PREC / 100 * w.fear) - MPC_Y * short
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
     have = w.cash + w.net - pay - rent
