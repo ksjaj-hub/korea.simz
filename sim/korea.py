@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import company, government, housing, labor, money, rate, rumor, school, tax, welfare
+import company, government, housing, industry, labor, money, rate, rumor, school, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -20,7 +20,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); money.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); government.setup(w); school.setup(w)
+    housing.setup(w); rate.setup(w); money.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); government.setup(w); school.setup(w)
     labor.wages(w); welfare.setup(w)
     w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
     labor.firms(w); tax.setup(w)
@@ -77,6 +77,7 @@ def household(w):
     spend = np.minimum(want, np.maximum(have, 0))
     w.learn += np.minimum(w.fee, spend)
     w.spent += spend
+    w.vat_extra = industry.vat_gap(w, spend)                     # 부가세율을 바꿔 더(덜) 걷는 돈 (K5, 정부가 다음 달 센다)
     w.cash = np.maximum(have, 0) - spend
     w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
     w.last_demand, w.demand = w.demand, spend.sum() / w.p / w.total   # 실제로 산 양 = 쓴 돈 / 물가 (K4를 끄면 물가 1)
