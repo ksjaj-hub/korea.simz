@@ -56,15 +56,20 @@ def invest(w):
     return 1 - INVEST_CUT / 100 * w.policy.corp_rate * min(w.month, 12) / 12
 
 
+def level(w):
+    """이번 달 기업 이익 수준 (기준 경로 = 1). stocks.py도 쓴다."""
+    lv, _ = industry.levels(w)
+    move = 1 + LEVER * (lv - 1)
+    move[1] = (1 - CHIP / SHARE[1]) * move[1] + CHIP / SHARE[1] * move[1] * w.chip
+    return sum(float(a) * float(b) for a, b in zip(SHARE, move))   # 브라우저(Pyodide)와 끝자리까지 같게 차례로 더한다
+
+
 def step(w):
     """money.step 안에서, 환율·수출을 정한 뒤에 부른다."""
     w.corp_extra = w.corp_gap = 0.0
     if not on(w):
         return
-    lv, _ = industry.levels(w)
-    move = 1 + LEVER * (lv - 1)
-    move[1] = (1 - CHIP / SHARE[1]) * move[1] + CHIP / SHARE[1] * move[1] * w.chip
-    w.profit += PROFIT0 / 12 * sum(float(a) * float(b) for a, b in zip(SHARE, move))   # 브라우저(Pyodide)와 끝자리까지 같게 차례로 더한다
+    w.profit += PROFIT0 / 12 * level(w)
     m = w.month % 12                                        # 12번째 달 = 12월
     gap = part = 0.0
     if m == 0:                                              # 12월: 한 해 이익이 정해진다. 기준 경로(PROFIT0, ETR0) 대비 세금 차이

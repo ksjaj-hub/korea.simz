@@ -33,6 +33,7 @@
 """
 import numpy as np
 from base import OWN, JEONSE, SEOUL, dice
+import stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
 EXTRA = 0.34                # 집주인 1가구당 더 가진 집 (1.34호 - 1, A)
@@ -219,6 +220,7 @@ def step(w):
     up = diff > 0
     # 오르면: 세입자가 현금으로, 모자라면 전세대출
     a = i[up]
+    stocks.cover(w, a, diff[up])                   # 주식이 있으면 먼저 판다 (v16)
     borrow = np.maximum(0, diff[up] - w.cash[a])
     w.cash[a] += borrow - diff[up]
     w.debt[a] += borrow
@@ -239,6 +241,7 @@ def step(w):
         year(w)
     extra, gap = pay(w)
     if extra is not None:
+        stocks.cover(w, None, extra)
         short = np.maximum(0, extra - np.maximum(w.cash, 0))     # 현금이 모자라면 나머지는 빚
         w.debt += short
         w.bank_flow += short.sum()
@@ -250,6 +253,7 @@ def step(w):
 def owe(w, who):
     """현금이 모자란 집은 모자란 만큼 빚을 낸다 (보증금을 돌려줄 때)."""
     who = np.unique(np.atleast_1d(who))
+    stocks.cover(w, who)
     short = np.maximum(0, -w.cash[who])
     w.debt[who] += short
     w.cash[who] += short
@@ -295,7 +299,7 @@ def gap(w, k, seller, worth, stock):
     inv = np.flatnonzero((w.tenure == OWN) & (w.region == k) & ~w.jobless & (w.late == 0) & (dice(w.seed, w.month, 33, w.ids) < r.gap * mood * w.price[k] ** -r.pull))
     if len(inv) == 0:
         return 0.0
-    power = 0.9 * w.cash[inv]
+    power = 0.9 * (w.cash[inv] + stocks.value(w)[inv])
     able = float(np.searchsorted(stock, power / (1 - jr), side="right").sum() / len(stock))
     free = np.ones(len(inv), bool)
     for s, v in zip(seller, worth):
@@ -311,6 +315,7 @@ def gap(w, k, seller, worth, stock):
         w.debt[s] -= repay
         w.bank_flow -= repay
         w.cash[I] += dep - v
+        stocks.cover(w, I)                       # 모자란 돈은 바로 주식을 팔아 채운다 (v16). 안 그러면 같은 달 I가 파는 쪽이 될 때 현금이 음수
         w.lease[I] += dep
         w.units[I] += 1
         w.unit_value[s], w.value[s] = w.value[s], 0.0

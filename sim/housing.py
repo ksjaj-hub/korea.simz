@@ -1,6 +1,6 @@
 """집: 사고팔면 주인과 세입자가 서로 자리를 바꾼다. 그래서 집의 수는 절대 변하지 않는다."""
 import numpy as np
-import estate
+import estate, stocks
 from base import OWN, RENT, SEOUL, dice
 
 # 2025년도 주거실태조사(국토교통부, 2026-11-17 발표). 서울은 서울 값, 그 외는 광역시 등 값을 빌려 씀
@@ -73,7 +73,7 @@ def step(w):
         # 비싼 집부터 살 돈이 되는 사람과 짝짓는다
         order = np.argsort(-worth, kind="stable")
         seller, worth, kind = seller[order], worth[order], kind[order]
-        power = 0.9 * w.cash[buyer] + w.deposit[buyer]
+        power = 0.9 * (w.cash[buyer] + stocks.value(w)[buyer]) + w.deposit[buyer]   # 주식도 팔아서 보탠다 (v16)
         free = np.ones(len(buyer), bool)
         stock = np.sort(w.value[own]) * w.price[k]
         if w.policy.afford != "off":                                 # v12: 사려는 사람마다 지금 있는 집 중 몇 %를 살 수 있는지 더한다
@@ -99,6 +99,7 @@ def step(w):
                 estate.sell_unit(w, buyer[j], s, v, max(0.0, v - power[j]))
             else:
                 swap(w, buyer[j], s, v, max(0.0, v - power[j]))
+            stocks.cover(w, buyer[j])                            # 모자란 돈은 바로 주식을 판다 (v16)
         able += estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
         move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra - w.supply_extra[k]), -0.03, 0.03)
         w.price_move[k] = move
