@@ -46,10 +46,12 @@
 
   /* 배치 */
   .app { max-width: 1360px; margin: 0 auto; padding: 20px 14px 56px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+  .lab { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
   .wide { grid-column: 1 / -1; }
   @media (min-width: 1024px) {
-    .app { grid-template-columns: 408px minmax(0, 1fr); padding: 26px 24px 72px; gap: 28px; align-items: start; }
+    .app { padding: 26px 24px 72px; gap: 28px; }
+    .lab { grid-template-columns: 408px minmax(0, 1fr); gap: 28px; align-items: start; }
     .panel { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; overscroll-behavior: contain; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--conLine) transparent; }
     .panel .buttons { position: sticky; bottom: 0; margin: 14px -20px 0; padding: 14px 20px 18px; background: linear-gradient(transparent, var(--con) 26%); }
   }
@@ -64,12 +66,13 @@
   .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--conLine); background: var(--conSoft); color: var(--conInk); cursor: pointer; }
   .chip:hover { border-color: var(--conPol); }
   .chip[aria-pressed="true"] { background: var(--conInk); color: var(--con); border-color: var(--conInk); font-weight: 600; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--conLine); margin: 0 -4px 6px; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab { position: relative; flex: none; font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 10px 11px; border: 0; background: transparent; color: var(--conSub); cursor: pointer; display: flex; gap: 6px; align-items: center; }
-  .tab > span { filter: grayscale(1); opacity: .75; }
-  .tab[aria-selected="true"] { color: var(--conInk); box-shadow: inset 0 -2px 0 var(--conInk); } .tab[aria-selected="true"] > span { filter: none; opacity: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--conSoft); border-radius: 12px; margin-bottom: 6px; }
+  .tab { position: relative; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 4px; border: 0; border-radius: 9px; background: transparent; color: var(--conSub); cursor: pointer; display: flex; gap: 5px; align-items: center; justify-content: center; white-space: nowrap; }
+  .tab:hover { color: var(--conInk); }
+  .tab > span { filter: grayscale(1); opacity: .7; }
+  .tab[aria-selected="true"] { color: var(--con); background: var(--conInk); } .tab[aria-selected="true"] > span { filter: none; opacity: 1; }
+  .tab .dot { position: absolute; top: 5px; right: 6px; }
   .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mark); display: inline-block; }
   .tab .dot[hidden] { display: none; }
   .pane { display: grid; } .pane[hidden] { display: none; }
@@ -83,7 +86,7 @@
   .check { justify-content: flex-start; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 14px; }
   .check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--conPol); flex: none; }
   .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 2px; font-size: 12.5px; line-height: 1.55; }
-  .hint.open { display: block; }
+  .hint.open { display: block; cursor: auto; }
   select { width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .panel select { background: var(--conSoft); color: var(--conInk); border-color: var(--conLine); }
   .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
@@ -122,7 +125,7 @@
   }
 
   /* 결과: 문장 + 갈림길 */
-  .results { display: grid; gap: 22px; min-width: 0; }
+  .results { display: grid; gap: 22px; min-width: 0; align-content: start; }
   .hero { padding: 6px 2px 0; }
   .headline { font-family: var(--serif); font-weight: 800; font-size: clamp(26px, 3.4vw, 42px); line-height: 1.32; letter-spacing: -.02em; margin: 0 0 14px; max-width: 24em; }
   .headline .nb { white-space: nowrap; }
@@ -221,6 +224,7 @@
   <nav class="jump" aria-label="바로 가기"><a href="#results">결과</a><a href="#who">누가 이득</a><a href="#long">50년 뒤</a><a href="#evidence">근거</a></nav>
 </header>
 <main class="app">
+ <div class="lab">
   <aside class="panel card" aria-label="정책 고르기">
     <div class="panel-head"><h2>정책 바꾸기</h2><span class="count" id="count"></span></div>
     <div class="presets" aria-label="빠른 실험">
@@ -261,6 +265,10 @@
         <label for="stx">증권거래세율 <span class="val" id="stxV"></span></label>
         <input type="range" id="stx" min="-0.2" max="0.2" step="0.05" value="0">
         <small class="hint">2026년 코스피 0.05% + 농어촌특별세 0.15%, 코스닥 0.20%로 모두 0.20%로 봅니다. 세율이 오르면 거래가 줄고(거래비용 1%에 거래 −1%, 다른 나라 연구 B) 앞으로 낼 세금만큼 주가가 조금 내립니다(가정).</small>
+      </div><div class="ctl" data-k="fuel">
+        <label for="fuel">유류세 인하율 <span class="val" id="fuelV"></span></label>
+        <input type="range" id="fuel" min="-25" max="15" step="5" value="0">
+        <small class="hint">2026년 12월 휘발유 15%, 경유 25% 인하(리터당 122원, 145원)가 2년 이어진다고 보고 두 유종에 같이 더합니다(0~30%). 인하 10%p에 세수 1년 약 1.5조(에너지경제연구원 1.2~1.8조), 석유류 값은 소비자물가의 약 5.5%(KDI 2026 바탕). 기름을 덜 쓰는 반응은 뺐습니다.</small>
       </div></div><div class="pane" role="tabpanel" id="pane-work" aria-labelledby="tab-work" data-pane="work" hidden><div class="ctl" data-k="min_wage">
         <label for="min_wage">최저임금 (시간당) <span class="val" id="min_wageV"></span></label>
         <input type="range" id="min_wage" min="1.032" max="1.332" step="0.01" value="1.032">
@@ -323,8 +331,10 @@
           <option value="chip">반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)</option>
           <option value="boom">주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)</option>
           <option value="crash">주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
-        </select><div class="chips" id="scenChips"><button type="button" class="chip" data-v="none">평소 (특별한 일 없음)</button><button type="button" class="chip" data-v="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</button><button type="button" class="chip" data-v="export">수출 급감 (세계 수요가 10% 줄어 그대로)</button><button type="button" class="chip" data-v="won">원화 약세 (환율이 10% 올라 그대로)</button><button type="button" class="chip" data-v="chip">반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)</button><button type="button" class="chip" data-v="boom">주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)</button><button type="button" class="chip" data-v="crash">주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)</button></div>
-        <small class="hint">정책 세계와 기준 세계 모두에 똑같이 일어납니다. 정책 효과는 이 일 위에서 비교합니다.</small></div>
+          <option value="oil_up">유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)</option>
+          <option value="oil_down">유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
+        </select><div class="chips" id="scenChips"><button type="button" class="chip" data-v="none" title="평소 (특별한 일 없음)">평소</button><button type="button" class="chip" data-v="worry" title="경기가 나빠진다는 소문 (300만 가구가 처음 들음)">경기가 나빠진다는 소문</button><button type="button" class="chip" data-v="export" title="수출 급감 (세계 수요가 10% 줄어 그대로)">수출 급감</button><button type="button" class="chip" data-v="won" title="원화 약세 (환율이 10% 올라 그대로)">원화 약세</button><button type="button" class="chip" data-v="chip" title="반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)">반도체 불황</button><button type="button" class="chip" data-v="boom" title="주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)">주가 급등</button><button type="button" class="chip" data-v="crash" title="주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)">주가 급락</button><button type="button" class="chip" data-v="oil_up" title="유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)">유가 급등</button><button type="button" class="chip" data-v="oil_down" title="유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)">유가 급락</button></div>
+        <small class="hint open" id="scenHint" aria-live="polite"></small></div>
         <div class="ctl"><label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 물가·경기·가계 빚을 보고 금리를 석 달마다 조정 (실제 자료로 추정한 규칙)</span></label></div><div class="ctl" data-k="budget">
         <label for="budget">정책으로 생긴 세수·지출 차이</label>
         <select id="budget">
@@ -351,7 +361,6 @@
       <p class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</p>
     </div>
     <div class="grid" id="charts"></div>
-  </section>
 
 <section class="card wide" id="who">
     <div class="head"><h2>누가 이득을 보고 손해를 보나</h2><span class="grade D">근거 등급 D</span></div>
@@ -359,8 +368,10 @@
     <div class="tablewrap"><table id="groups"></table></div>
     <p class="limit">한계: 보증금 비율(전세 70%, 월세 25%)과 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 쿠폰 소비성향은 1·5분위만 한국은행 값(A)이고 2~4분위는 둘을 이은 어림입니다. 다주택자, 전세를 낀 투자, 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
+  </section>
+ </div>
 
-<section class="card" id="long" aria-label="장기 모드">
+<section class="card wide" id="long" aria-label="장기 모드">
     <div class="head"><h2>50년 뒤: 인구와 국민연금 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금 급여가 늘어나는 속도는 국회예산정책처 전망에 맞춘 값(C)입니다.">근거 등급 C</span></div>
     <p class="sub">위의 24개월 실험과 따로, 한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위)와 국회예산정책처 국민연금 전망(2026년 6월: 2050년 적자, 2069년 소진)을 다시 그립니다.</p>
     <div class="controls">
@@ -421,7 +432,7 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -429,6 +440,7 @@
     $("ltvV").textContent = Math.round(c.ltv * 100) + "%" + (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9 ? " (기준)" : "");
     $("vatV").textContent = Math.round(c.vat * 100) + "%" + (Math.abs(c.vat - Lab.BASE.vat) < 1e-9 ? " (기준)" : "");
     $("stxV").textContent = c.stx ? (0.2 + c.stx).toFixed(2) + "% (" + (c.stx > 0 ? "+" : "−") + Math.abs(c.stx).toFixed(2) + "%p)" : "0.20% (기준)";
+    $("fuelV").textContent = c.fuel ? `휘발유 ${Math.min(Math.max(15 + c.fuel, 0), 30)}%·경유 ${Math.min(Math.max(25 + c.fuel, 0), 30)}%` : "휘발유 15%·경유 25% (기준)";
     $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
     $("supplyV").textContent = Math.abs(c.supply) < 1e-9 ? "예정대로 (기준)" : (c.supply > 0 ? "+" : "−") + Math.round(Math.abs(c.supply) * 100) + "%";
     $("prop_xV").textContent = c.prop_x.toFixed(1) + "배" + (Math.abs(c.prop_x - 1) < 1e-9 ? " (기준)" : "");
@@ -441,7 +453,7 @@
     $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
@@ -455,6 +467,7 @@
     document.querySelectorAll(".tab").forEach(t => { t.querySelector(".dot").hidden = !document.querySelector(`.pane[data-pane="${t.dataset.tab}"] .ctl.changed`); });
     document.querySelectorAll("input[type=range]").forEach(r => { const at = v => ((v - r.min) / (r.max - r.min) * 100) + "%"; r.style.setProperty("--p", at(r.value)); r.style.setProperty("--b", at(r.defaultValue)); });
     document.querySelectorAll("#scenChips .chip").forEach(ch => ch.setAttribute("aria-pressed", ch.dataset.v === c.scenario));
+    $("scenHint").textContent = $("scenario").selectedOptions[0].textContent + ". 정책 세계와 기준 세계 모두에 똑같이 일어나요.";
     const n = document.querySelectorAll(".pane .ctl.changed").length;
     $("count").textContent = n ? `${n}개 바꿈` : "모두 기준값";
     document.body.classList.toggle("stale", shown !== null && shown !== JSON.stringify(c));
@@ -463,7 +476,6 @@
   const pick = t => {
     tabs.forEach(x => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
     document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== t.dataset.tab);
-    t.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => pick(t));
@@ -511,7 +523,7 @@
       draw(r, c, n);
       $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     } catch (e) {
-      $("status").textContent = "계산 실패: " + e.message + " · 새로고침하거나 시드 수를 줄여 보세요";
+      $("status").textContent = "계산 실패: " + e.message + " · 새로고침해 보세요";
     }
     busy = false; $("go").disabled = false; $("results").removeAttribute("aria-busy");
     if (again) { again = false; return go(user); }
@@ -533,7 +545,7 @@
 </svg>`;
   }
   // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
-  const SCALE = { oil: 30, seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
+  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
   const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
@@ -559,13 +571,13 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     $("changed").innerHTML = changed.length ? changed.map(t => `<span class="pill">${esc(t)}</span>`).join("") : `<span class="pill ghost">바꾼 정책 없음 (기준 세계 그대로)</span>`;
-    $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
+    $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     fresh();
     const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
     const last = k => r.series[k].diff[r.series[k].diff.length - 1];
@@ -603,7 +615,7 @@
   }
 
   $("go").addEventListener("click", () => go(true));
-  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6)
@@ -627,12 +639,12 @@
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} 2025~2072, 기준과 정책">${ticks}${xt}${z}
       <path d="${path(base)}" class="l-base"/><path d="${path(pol)}" class="l-pol"/></svg>`;
   }
-  let longBusy = 0;
+  let longBusy = 0, longReady = false;
   async function goLong() {
     const id = ++longBusy, c = readLong();
-    $("longStatus").textContent = "계산 중";
+    $("longStatus").textContent = longReady ? "계산 중" : "계산 준비 중 (처음 한 번은 파이썬을 내려받아 10초쯤 걸려요)";
     try {
-      const r = await Lab.longrun(c);
+      const r = await Lab.longrun(c); longReady = true;
       if (id !== longBusy) return;
       const b = r.base, p = r.policy, last = b.year.length - 1, at = (x, y) => x[y - 2025];
       const gone = x => x.empty ? `${x.empty}년` : "2072년까지 안 바닥남";
