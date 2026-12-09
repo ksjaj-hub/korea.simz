@@ -7,6 +7,7 @@
     python3 korea.py     # 사건 8개 비교 (소문 크기는 실제 만 가구 단위)
     python3 check.py     # 돈, 집, 보증금 검사
     python3 tune.py      # 규칙 숫자 자동으로 찾기 (몇 분)
+    python3 price_fit.py # 집값 속도를 2004~2015년 실제 집값으로 확인 (약 10분)
     python3 backtest.py  # 실제 2004~2025년 집값으로 시험 (약 4분)
     python3 sensitivity.py  # 가정한 규칙 17개 민감도 분석, 모리스 방법 (코어 4개로 약 5분)
     python3 speed.py     # 속도 비교 (mesa는 여기서만 사용)
@@ -26,6 +27,14 @@
 | labor_check.py | 임금 구간 분포, 미만율·영향률, 2018년 같은 인상의 고용효과, 오쿤 반응 |
 | money.py | 물가·임금 수준, 테일러 준칙, 고정금리 대출, 예금 이자, 투자의 금리 반응, 연체율 (Policy.money="off"면 v7처럼) |
 | money_check.py | 가계부채·DSR 분포, 금리 1%p의 생산·물가·집값 효과, 경기 소문 때 물가와 실업 |
+| industry.py | 산업 7개, 산업연관표로 잇는 소비·정부·투자·수출 수요, 수출·환율·수입물가, 부가세 (Policy.industry="off"면 v8처럼) |
+| corp.py | 법인세와 기업 이익(v13): 산업별 이익, 반도체 값, 3월 확정·8월 중간예납, 세율의 투자 반응 (Policy.corp="off"면 v12처럼) |
+| industry_check.py | 산업별 일자리, 취업유발계수, 수출 급감·원화 약세·부가세 실험 |
+| corp_check.py | 법인세(v13): 세율 ±1%p, 반도체 불황, 수출 급감 때 법인세·생산·실업 |
+| longrun.py | 장기 모드(해 단위, 2072년까지): 인구 코호트 요인법, 국민연금 기금, 기초연금. `python3 longrun.py tfr=1.5 nps_rate=0.15` |
+| longrun_check.py | 통계청 장래인구추계·예산정책처 연금 전망 재현, 출산율·이민·보험료율·수급 나이 실험 |
+| people/ | 통계청 장래인구추계 2022 중위 가정(성·나이별 인구, 출산율, 사망률, 국제 이동, 변동 요인) |
+| sealed_2027.py, sealed/ | 2027년 1~2분기 봉인 예측(docs/sealed_2027.md)과 그때 쓴 실제 자료. 봉인 뒤에는 다시 돌리지 않고, 2027년 8월쯤 score_2027()로 한 번 채점 |
 | welfare_check.py | 제도별 수급자·지출, 지니·5분위 배율·빈곤율을 공식 통계와 비교 |
 | company.py | 대기업과 중소기업, 취업, 실직, 폐업 |
 | school.py | 학생과 학원비 |

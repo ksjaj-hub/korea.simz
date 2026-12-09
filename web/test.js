@@ -4,6 +4,7 @@
 const assert = require("assert"), fs = require("fs"), path = require("path"), { execFileSync } = require("child_process"), { chromium } = require("playwright"), serve = require("./serve.js");
 const sim = path.join(__dirname, "../sim");
 const near = (a, b, where) => {
+  if (a === null || b === null) return assert.strictEqual(a, b, `${where}: 화면 ${a} / 파이썬 ${b}`);
   if (Array.isArray(a)) return a.forEach((x, i) => near(x, b[i], `${where}[${i}]`));
   if (typeof a === "object") return Object.keys(a).forEach(k => near(a[k], b[k], `${where}.${k}`));
   assert(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${where}: 화면 ${a} / 파이썬 ${b}`);
@@ -24,7 +25,9 @@ const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, cou
   { c: { rate: 4.25, auto: false }, seeds: 30, months: 24 }, { c: { ltv: 0.2, coupon: 10, auto: false, scenario: "worry" }, seeds: 30, months: 24 },
   { c: { tax_shift: 0.02, pension: 0.13 }, seeds: 30, months: 24 }, { c: { basic: 40, child: 20, aid: 25, aid_who: "low70", budget: "spend" }, seeds: 30, months: 24 },
   { c: { budget: "spend", scenario: "worry" }, seeds: 30, months: 24 }, { c: { min_wage: 1.2, pension: 0.13, auto: false }, seeds: 30, months: 24 },
-  { c: { dsr: 0.5, rate: 2.75, scenario: "worry" }, seeds: 30, months: 24 }];
+  { c: { dsr: 0.5, rate: 2.75, scenario: "worry" }, seeds: 30, months: 24 },
+  { c: { vat: 0.12, scenario: "export" }, seeds: 30, months: 24 }, { c: { budget: "spend", scenario: "won", auto: false }, seeds: 30, months: 24 },
+  { c: { corp: 2, scenario: "chip" }, seeds: 30, months: 24 }];
 const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: JSON.stringify(jobs), maxBuffer: 1e8 }));
 (async () => {
   const server = await serve(), b = await chromium.launch(), p = await b.newPage(), errs = [];
@@ -33,12 +36,22 @@ const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: 
   const js = await p.evaluate(async jobs => { const out = []; for (const j of jobs) out.push(await Lab.experiment(j.c, j.seeds)); return out; }, jobs);
   jobs.forEach((j, g) => {
     near(js[g], labPy[g], `실험실 ${g}`);
-    const still = Object.keys(j.c).every(k => !["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "min_wage"].includes(k));   // budget만 바꾸면 차이가 없다
+    const still = Object.keys(j.c).every(k => !["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "min_wage", "vat", "corp"].includes(k));   // budget만 바꾸면 차이가 없다
     for (const r of [js[g], labPy[g]]) {
       const d = [Object.values(r.series).map(s => s.diff), r.groups];
       assert.strictEqual(zero(d), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 차이가 0이 아니다" : "바뀌었는데 차이가 모두 0이다"}`);
     }
   });
+  // 3. 장기 모드(K6): 화면의 인구·연금 경로 = 파이썬 longrun.run
+  const longs = [{}, { tfr: 1.5, migrate: 2, nps_rate: 0.15, nps_age: 67, nps_return: 0.05 }];
+  const longPy = JSON.parse(execFileSync("python3", ["-c", `
+import json, sys, longrun
+cs = json.loads(sys.stdin.read())
+print(json.dumps([{"base": longrun.run({}), "policy": longrun.run({**longrun.DEFAULT, **c})} for c in cs]))`], { cwd: sim, input: JSON.stringify(longs), maxBuffer: 1e8 }));
+  const longJs = await p.evaluate(async cs => { const out = []; for (const c of cs) out.push(await Lab.longrun(c)); return out; }, longs);
+  longs.forEach((c, i) => near(longJs[i], longPy[i], `장기 모드 ${i}`));
+  assert.strictEqual(longJs[0].base.empty, 2069, "장기 모드 기준 경로의 기금 소진 해가 예산정책처(2069년)와 다르다");
+  console.log("통과: 장기 모드(인구·국민연금 2072년까지)가 파이썬과 같아요");
   assert.deepStrictEqual(errs, []);
   console.log(`통과: 실험실 ${jobs.length}가지 × 시드 30개, 브라우저 안 파이썬의 결과가 파이썬과 같고, 정책이 기준값이면 차이가 정확히 0이에요`);
   await b.close(); server.close();

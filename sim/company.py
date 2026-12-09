@@ -2,7 +2,7 @@
 import numpy as np
 from base import OLD, dice
 from government import GOV, HOME
-import labor
+import industry, labor
 
 BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
 PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
@@ -45,7 +45,12 @@ def step(w):
     w.level = level
     if w.policy.labor != "off" and w.policy.money == "off":
         level = level / w.prices                                 # 인건비를 값에 얹은 만큼 실제로 덜 팔린다 (labor.py)
-    sales = np.where(w.big, 0.5 + 0.5 * level, level)            # 대기업은 절반을 해외에 판다고 가정
+    if industry.on(w):                                           # K5: 산업마다 가계·정부·투자·수출에서 오는 일감이 다르다 (industry.py)
+        lv, level = industry.levels(w)
+        w.level = level
+        sales = lv[w.sector]
+    else:
+        sales = np.where(w.big, 0.5 + 0.5 * level, level)        # 대기업은 절반을 해외에 판다고 가정
     luck = 1 + (dice(w.seed, w.month, 20, f) - 0.5) * np.where(w.big, 0.05, 0.3)
     if w.policy.money != "off":                                  # K4: 값은 1년에 걸쳐 올리고, 경기·환율로 움직인 물가(p_gap)만큼 더 받는다. 인건비는 임금 수준(wn)만큼
         cost, ramp = getattr(w, "cost", 1.0), min(w.month, 12) / 12

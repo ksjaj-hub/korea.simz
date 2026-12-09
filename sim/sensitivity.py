@@ -5,7 +5,7 @@ mu* = 기본 효과 절댓값의 평균(얼마나 중요한가), sigma = 표준�
 효과는 '그 값을 범위 끝에서 끝까지 바꿨을 때' 결과가 움직이는 크기로 맞춰 적는다.
 시드는 맞추기(tune.py, 1~8)와 화면(1~30)에 쓰지 않은 101~108을 쓴다.
 
-실행: python3 sensitivity.py [궤적 수, 기본 20]   (코어 4개로 약 5분)
+실행: python3 sensitivity.py [궤적 수, 기본 20]   (코어 4개로 약 35분, 2만 2,500집)
 """
 import sys
 from dataclasses import replace

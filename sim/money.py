@@ -29,11 +29,14 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
+import corp, industry
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
-KAPPA = 0.2                      # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나. 연구 범위 0.06~0.54의 가운데쯤 (C)
+KAPPA = 0.5                      # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나. 연구 범위 0.06~0.54 안. 금리 1%p의 1년 물가 효과 약 0.15%p에 맞춤 (C, v9)
+KAPPA_V8 = 0.2                   # 산업(K5)을 끄면 쓰는 v8 값 (그때는 환율 경로 FX가 따로 있다)
 FX = 0.25                        # 기준금리 1%p가 환율을 거쳐 물가 상승률을 몇 %p 낮추나. 금리 1%p의 1년 물가 효과 0.1~0.4%p에 맞춤 (C, money_check.py)
 INVEST = 1.0                     # 실질금리 1%p가 투자·그 밖 수요(GDP의 32%)를 몇 % 줄이나. 금리 1%p의 1년 성장률 효과 0.27%p에 맞춤 (C, money_check.py)
+PHI = 1.0                        # 실업률이 평소보다 1%p 높으면 명목임금 상승률이 1년에 몇 %p 낮아지나 (D, K5부터)
 ADAPT = 0.3                      # 지난 1년 물가가 전망보다 높았던 만큼 중 기대에 들어가는 몫 (D)
 TAYLOR = (1.38, 0.89, 0.18)      # 물가, 경기 격차, 가계신용 격차에 대한 반응 (B)
 SMOOTH = 0.92                    # 분기 금리 평활 (B)
@@ -61,6 +64,7 @@ def setup(w):
     w.level = 1.0
     w.overdue = 0.0
     w.push = 0.0
+    w.u_norm = None                          # 평소 실업률 (천천히 익숙해진다)
     w.inv = 0.0                              # 투자가 따라간 실질금리 차이 (%p)
     w.invest = 1.0                           # 투자·그 밖 수요 수준
 
@@ -94,17 +98,25 @@ def step(w):
     w.fx += (d - w.fx) / 6
     w.dep += DEPOSIT * (d - w.dep)
     w.inv += (d - w.expect - w.inv) / 6                            # 투자는 실질금리를 반년쯤 늦게 따라간다 (D)
-    w.invest = 1 - INVEST * w.inv / 100
+    w.invest = (1 - INVEST * w.inv / 100) * corp.invest(w)       # 법인세율을 바꾸면 기업 투자도 (v13)
     gap = (w.level - 1) * 100
-    pi = w.expect + KAPPA * gap - FX * w.fx                        # 전망 대비 물가 상승률 (연율 %p)
+    industry.step(w)                                               # 환율과 수출 (K5)
+    corp.step(w)                                                   # 기업 이익과 법인세 (v13)
+    fx = 0.0 if industry.on(w) else FX * w.fx                      # K5를 켜면 환율 경로는 수입물가(w.p_imp)로 들어간다
+    pi = w.expect + (KAPPA if industry.on(w) else KAPPA_V8) * gap - fx                               # 전망 대비 물가 상승률 (연율 %p)
     w.p_gap *= 1 + pi / 1200
     ramp = min(w.month, 12) / 12                                   # 인건비 전가는 1년에 걸쳐
-    w.p = w.p_gap * (1 + w.push * ramp)
+    w.p = w.p_gap * (1 + w.push * ramp) * w.p_imp * industry.vat(w)   # 수입물가와 부가세는 K5
     w.p_path = (w.p_path + [w.p])[-13:]
     year_ago = w.p_path[0] if len(w.p_path) == 13 else 1.0
     w.cpi = CPI0 + (w.p / year_ago - 1) * 100
     w.expect += (ADAPT * (w.cpi - CPI0) - w.expect) / 12
-    w.wn *= 1 + w.expect / 1200                                    # 임금은 기대 물가를 따라간다
+    slack = 0.0
+    if industry.on(w):                                             # K5부터: 실업률이 평소보다 높으면 임금이 덜 오른다 (임금 필립스 곡선)
+        u = w.jobless.sum() / w.works.sum() * 100
+        w.u_norm = u if w.u_norm is None else w.u_norm + 0.03 * (u - w.u_norm)
+        slack = PHI * (w.u_norm - u)
+    w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
     w.overdue = float(w.debt[w.late > 0].sum() / max(w.debt.sum(), 1e-9) * 100)
 
 

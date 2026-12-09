@@ -95,6 +95,16 @@
         <small>2026년 10,320원, 2027년은 10,700원으로 정해졌습니다. 2018년엔 한 해에 16.4% 올랐습니다. 이미 받던 임금은 내리지 않으므로 기준보다 낮게는 못 바꿉니다.</small>
       </div>
       <div>
+        <label for="vat">부가가치세율 <span class="val" id="vatV"></span></label>
+        <input type="range" id="vat" min="0.05" max="0.15" step="0.01" value="0.1">
+        <small>2026년 10%. 가계 소비의 약 65%(식료품 일부, 집세, 의료, 교육 등은 면세)에 붙고, 바뀐 만큼 값이 바로 오릅니다(90% 전가, 가정).</small>
+      </div>
+      <div>
+        <label for="corp">법인세율 <span class="val" id="corpV"></span></label>
+        <input type="range" id="corp" min="-3" max="5" step="1" value="0">
+        <small>모든 구간을 같이 올리거나 내립니다(2026년 10·20·22·25%). 이번 해 이익부터 매겨 다음 해 3월 확정신고와 8월 중간예납에 걷히고, 기업 투자가 1%p당 약 1.2% 줄어듭니다(KDI 2016 바탕, 가정 섞임).</small>
+      </div>
+      <div>
         <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
         <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
         <small>2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
@@ -128,6 +138,9 @@
         <select id="scenario">
           <option value="none">평소 (특별한 일 없음)</option>
           <option value="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</option>
+          <option value="export">수출 급감 (세계 수요가 10% 줄어 그대로)</option>
+          <option value="won">원화 약세 (환율이 10% 올라 그대로)</option>
+          <option value="chip">반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)</option>
         </select>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 물가·경기·가계 빚을 보고 금리를 석 달마다 조정 (실제 자료로 추정한 규칙)</span></label>
         <label for="seeds" style="margin-top:8px">시드(서로 다른 운) 수</label>
@@ -154,6 +167,23 @@
     <p class="limit">한계: 보증금 비율(전세 70%, 월세 25%)과 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 쿠폰 소비성향은 1·5분위만 한국은행 값(A)이고 2~4분위는 둘을 이은 어림입니다. 다주택자, 전세를 낀 투자, 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
 
+  <section class="card" id="long" aria-label="장기 모드">
+    <div class="head"><h2>50년 뒤: 인구와 국민연금 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금 급여가 늘어나는 속도는 국회예산정책처 전망에 맞춘 값(C)입니다.">근거 등급 C</span></div>
+    <p class="sub">위의 24개월 실험과 따로, 한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위)와 국회예산정책처 국민연금 전망(2026년 6월: 2050년 적자, 2069년 소진)을 다시 그립니다.</p>
+    <div class="controls">
+      <div><label for="tfr">2040년 합계출산율 <span class="val" id="tfrV"></span></label><input type="range" id="tfr" min="0.6" max="2.0" step="0.05" value="1.05"><small>2026년부터 2040년까지 서서히 바뀝니다. 2025년은 0.65</small></div>
+      <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로</small></div>
+      <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
+      <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
+      <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
+    </div>
+    <div class="buttons"><button id="longReset" class="ghost">장기 모드 기준값으로</button><small id="longStatus" class="num" aria-live="polite"></small></div>
+    <p class="diff" id="longWhat"></p>
+    <div class="grid" id="longCharts"></div>
+    <p class="limit"><b>근거:</b> 출산율·사망률·국제 이동은 통계청 장래인구추계 2022 중위 가정(A)입니다. 모형이 다시 그린 2072년 인구는 3,634만(통계청 3,622만), 65세 이상 1,743만(1,727만)입니다. 국민연금 보험료율 13%·소득대체율 43%·수급 나이는 2025년 개정법(A), 수익률 4.6%와 물가·임금 2030년까지는 예산정책처 가정(B)입니다. 수급자 한 명당 급여가 임금보다 빨리 느는 정도(성숙도)는 예산정책처의 2030년 급여 81.9조, 2049년 기금 정점, 2069년 소진에 맞춘 값(C)입니다.<br>
+    <b>한계:</b> 2031년 뒤 실질 임금 상승률(1.3%→0.8%)은 가정(D)입니다. 가입자는 18~59세 인구에 비례하고, 출산율이나 이민이 늘면 그만큼 일하는 사람과 보험료가 는다고 봅니다(고용률 변화 없음). 외국인도 내국인과 같은 비율로 가입한다고 봅니다. 수급 나이를 올려도 그 나이대 고용이 늘어나는 효과는 없습니다. 위의 24개월 실험(집·일자리·물가)과는 아직 이어지지 않습니다.</p>
+  </section>
+
   <section class="card">
     <h2>근거 등급과 한계</h2>
     <p class="sub">A 공식 통계나 인과 연구 · B 관찰 연구나 다른 자료를 빌린 값 · C 목표값에 맞춘 값 · D 가정. 한 결과의 등급은 그 결과를 좌우하는 값 중 가장 낮은 등급입니다.</p>
@@ -161,12 +191,12 @@
       <tr><th>정책</th><th>실제 연구와 비교</th></tr>
       <tr><td>기준금리 +1%p</td><td style="white-space:normal;text-align:left">엔진: 2년 뒤 서울 −1.5%, 그 외 −1.5%(자동 조정 끔). 한국은행(2022) 2년 뒤 −0.9~−2.8% 범위 안. 1년 생산 −0.28%, 물가 −0.20%p는 한국은행 추정(성장률 0.27%p, 물가 0.1~0.4%p)에 맞춘 값(C)입니다.</td></tr>
       <tr><td>중앙은행 자동 조정</td><td style="white-space:normal;text-align:left">2000~2021년 한국 자료로 추정한 규칙(허준영·오형석 2024, B): 물가가 전망보다 1%p 높으면 목표 금리 +1.38%p, 경기 격차 1%에 +0.89%p, 실제 금리는 석 달마다 목표 쪽으로 8%씩만 갑니다.</td></tr>
-      <tr><td>서울 LTV</td><td style="white-space:normal;text-align:left">엔진: 40→70%에 서울 집값 +5.7%(v2는 +9.1%). 서울 집값을 실제 수준(소득의 11.7배)으로 올리고, 10·15 대책에서도 70%를 유지하는 생애최초 구입자(매수자의 약 3분의 1)를 넣어 줄었습니다. KDI는 집값 변화가 거의 없다고 보고, 해외 연구는 대출 규제를 풀 때의 효과가 조일 때보다 작다고 봐서 <b>여전히 클 수 있습니다</b>. 민감도 분석상 '보통 첫 집' 가격대와 집값 속도(둘 다 가정)에 따라 중앙값이 대략 +1~+8% 사이에서 움직입니다.</td></tr>
+      <tr><td>서울 LTV</td><td style="white-space:normal;text-align:left">엔진: 40→70%에 2년 뒤 서울 집값 +3.3%, 1년 뒤 +1.9%(v11은 +4.2%, v2는 +9.1%). 예전에는 '보통 첫 집'(아래에서 30% 가격) 하나를 살 수 있는지로 살 사람을 셌는데, 이 가정 하나로 효과가 +2~+9% 사이에서 흔들렸습니다. 지금은 사려는 사람마다 지금 있는 집 중 살 수 있는 몫을 더합니다. 10·15 대책에서도 70%를 유지하는 생애최초 구입자를 넣었습니다. KDI는 집값 변화가 거의 없다고 보고, IMF 연구는 대출 규제를 조이면 1년 뒤 집값 상승률이 약 1%p 낮아진다고 봐서 <b>KDI보다는 큽니다</b>. 효과를 거의 정하는 집값 속도는 2004~2015년 실제 집값 기록에 맞춘 값(C)이고, 기록이 허용하는 범위 안에서 +2.7~+4.0%입니다.</td></tr>
       <tr><td>불황 쿠폰</td><td style="white-space:normal;text-align:left">새 소비 비율을 한국은행 이슈노트 제2026-13호(2026-06-10) 값으로 바꿨습니다: 전체 0.20, 하위 20% 0.25, 상위 20% 0.17 (A). 그 밖의 소비 반응은 가정(D)입니다.</td></tr>
     </table></div>
     <ul class="sub">
-      <li>범위는 운(시드)에 따른 범위만 보여줍니다. 규칙 숫자(매개변수)를 바꿨을 때 얼마나 흔들리는지는 sim/sensitivity.py(모리스 방법)로 따로 봤습니다: LTV와 금리 효과는 '보통 첫 집' 가격대와 집값 속도, 쿠폰 효과는 소문 규칙에 가장 민감합니다.</li>
-      <li>없는 것: 주택 건설, 다주택자, 이사와 인구 변화, 수입물가·환율의 따로 움직임, 수출입, 산업 구분, 은행이 연체에 따라 대출을 줄이는 반응.</li>
+      <li>범위는 운(시드)에 따른 범위만 보여줍니다. 규칙 숫자(매개변수)를 바꿨을 때 얼마나 흔들리는지는 sim/sensitivity.py(모리스 방법)로 따로 봤습니다: LTV 효과는 집값 속도, 금리 효과는 금리 반응과 집값 속도, 쿠폰 효과는 소문 규칙에 가장 민감합니다(v12).</li>
+      <li>없는 것: 주택 건설, 다주택자, 이사, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 유가, 수입 원자재 값이 회사 비용에 주는 효과, 법인세, 은행이 연체에 따라 대출을 줄이는 반응.</li>
       <li>자세한 내용: docs/model_spec.md, docs/validation_plan.md</li>
     </ul>
   </section>
@@ -181,23 +211,25 @@
     { k: "rest", name: "서울 밖 집값", unit: "%", note: "시작 = 100", grade: "D", why: "서울과 같은 가정 규칙을 씁니다. 서울 밖을 하나로 묶었습니다.",
       limit: "시·도 차이가 없고, 소득 대비 집값은 광역시 값을 빌렸습니다(B)." },
     { k: "jobless", name: "실업률", unit: "%p", note: "%", grade: "D", why: "매출이 줄 때 실업률이 오르는 정도는 오쿤 계수에 맞춘 값(C), 회사 수는 가정입니다. 인건비가 오를 때 사람을 덜 쓰는 정도(탄력성 0.3)는 연구 범위의 아래쪽(B), 값에 얹는 몫 50%는 가정(D)입니다.",
-      limit: "산업 구분과 수출입이 없고, 대기업은 매출 절반이 해외라고 가정합니다. 회사 매출은 가계 소비 49%, 정부 소비 19%, 투자·수출 32%(GDP 비중, B)이고, 투자·수출은 실질금리에만 반응합니다(K5 전까지)." },
-    { k: "fiscal", name: "정부 수지 (누적)", unit: "조", note: "조원, 평소보다 늘어난 흑자(+) 또는 빚(−), 이자 포함", grade: "B", why: "세율·보험료율과 기초연금·아동수당·장려금 등 지원금 규칙은 2026년 법과 고시(A)입니다. 신용카드 등 공제, 기초연금 소득 반영, 장려금 신청 비율은 실제 통계에 맞춘 값(C)입니다.",
+      limit: "회사마다 산업(7개)이 있고, 산업마다 가계 소비·정부 소비·투자·수출에서 오는 일감 몫은 2023년 산업연관표 값(A)입니다. 일자리의 40%가 소비, 21%가 정부, 19%가 투자, 20%가 수출에서 옵니다. 수출이 환율에 반응하는 정도(0.5)는 연구 범위의 아래쪽(B), 금리가 환율을 움직이는 정도는 가정(D)입니다." },
+    { k: "fiscal", name: "정부 수지 (누적)", unit: "조", note: "조원, 평소보다 늘어난 흑자(+) 또는 빚(−), 이자 포함", grade: "B", why: "세율·보험료율과 기초연금·아동수당·장려금 등 지원금 규칙은 2026년 법과 고시(A)입니다. 신용카드 등 공제, 기초연금 소득 반영, 장려금 신청 비율은 실제 통계에 맞춘 값(C)입니다. 법인세는 2027년 예산안 216.7조(A)에 맞춘 과세표준으로 세고, 산업별 이익 몫과 이익이 매출에 반응하는 정도는 어림(D)입니다.",
       limit: "부가세·법인세·재산세와 회사 부담 보험료가 아직 없습니다. 생계급여 받는 집이 실제보다 적게 나옵니다(69만 vs 134만 가구)." },
     { k: "demand", name: "소비", unit: "%p", note: "평소 = 100", grade: "D", why: "걱정할 때 최대 20% 줄이는 규칙이 가정입니다. 쿠폰의 새 소비 비율만 한국은행 추정(A)입니다.",
-      limit: "쓴 돈을 물가로 나눈 실제 소비입니다. 소비가 금리에 반응하는 정도(늘어난 이자의 절반만큼 덜 씀)는 가정이고, 소문 규칙도 가정입니다." },
+      limit: "쓴 돈을 물가로 나눈 실제 소비입니다. 소비가 금리에 반응하는 정도(늘어난 이자의 절반만큼 덜 씀)는 가정이고, 소문 규칙도 가정입니다. 실업이 늘면 모두 덜 쓰고(실업률 1%p에 0.5%) 일감이 줄어 덜 번 돈의 절반만큼 덜 쓰는 것도 가정(D)입니다." },
     { k: "cpi", name: "물가 상승률", unit: "%p", note: "1년 전보다 %, 기준 경로는 2027년 한국은행 전망 2.4%", grade: "C", why: "중앙은행 반응 규칙은 한국 자료로 추정한 값(B, 허준영·오형석 2024)입니다. 경기 격차가 물가를 올리는 정도(0.2)와 환율 경로는 금리 1%p의 1년 효과(성장률 0.27%p, 물가 0.1~0.4%p, 한국은행)에 맞춘 값(C)입니다.",
-      limit: "수입물가·유가·환율을 따로 움직이지 않습니다(K5). 기대 인플레이션과 임금이 물가를 따라가는 정도는 가정(D)입니다. 소득세 구간이 물가를 따라 오르지 않는 효과는 없습니다." },
+      limit: "환율이 10% 오르면 9달쯤 걸쳐 물가가 0.24%p 오릅니다(한국은행, B). 유가는 따로 없습니다. 기대 인플레이션과 임금이 물가·실업률을 따라가는 정도는 가정(D)입니다. 소득세 구간이 물가를 따라 오르지 않는 효과는 없습니다." },
   ];
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
     $("rateV").textContent = c.rate.toFixed(2) + "%" + (c.rate === Lab.BASE.rate ? " (기준)" : "");
     $("ltvV").textContent = Math.round(c.ltv * 100) + "%" + (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9 ? " (기준)" : "");
+    $("vatV").textContent = Math.round(c.vat * 100) + "%" + (Math.abs(c.vat - Lab.BASE.vat) < 1e-9 ? " (기준)" : "");
+    $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
     $("dsrV").textContent = Math.round(c.dsr * 100) + "%" + (Math.abs(c.dsr - Lab.BASE.dsr) < 1e-9 ? " (기준)" : "");
     $("couponV").textContent = c.coupon ? c.coupon + "만원" : "없음 (기준)";
     $("tax_shiftV").textContent = c.tax_shift ? (c.tax_shift > 0 ? "+" : "−") + Math.abs(c.tax_shift * 100).toFixed(1) + "%p" : "그대로 (기준)";
@@ -207,7 +239,7 @@
     $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
 
   // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
   const q = new URLSearchParams(location.search);
@@ -219,6 +251,7 @@
     // 슬라이더 값을 정확히 기준값으로 맞춘다 (소수 오차로 차이가 생기지 않게)
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
     if (Math.abs(c.dsr - Lab.BASE.dsr) < 1e-9) c.dsr = Lab.BASE.dsr;
+    if (Math.abs(c.vat - Lab.BASE.vat) < 1e-9) c.vat = Lab.BASE.vat;
     if (Math.abs(c.pension - Lab.BASE.pension) < 1e-9) c.pension = Lab.BASE.pension;
     if (Math.abs(c.tax_shift) < 1e-9) c.tax_shift = 0;
     if (Math.abs(c.basic - Lab.BASE.basic) < 1e-9) c.basic = Lab.BASE.basic;
@@ -254,11 +287,11 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
-    $("what").textContent = `바꾼 정책: ${changed.join(", ") || "없음"} · 두 세계 공통: ${c.scenario === "worry" ? "경기 소문" : "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 굵은 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
+    $("what").textContent = `바꾼 정책: ${changed.join(", ") || "없음"} · 두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 굵은 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     $("charts").innerHTML = METRICS.map(m => {
       const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1];
       const u = m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
@@ -278,8 +311,50 @@
   }
 
   $("go").addEventListener("click", go);
-  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  $("reset").addEventListener("click", () => { $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; labels(); go(); });
+  // 장기 모드(K6)
+  const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return"];
+  const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); if (Math.abs(c.tfr - 1.05) < 1e-9) c.tfr = null; return c; };
+  function longLabels() {
+    const c = readLong();
+    $("tfrV").textContent = c.tfr === null ? "1.05 (통계청 중위)" : c.tfr.toFixed(2);
+    $("migrateV").textContent = `한 해 약 ${(5.5 * c.migrate).toFixed(1)}만 명` + (c.migrate === 1 ? " (기준)" : ` (${c.migrate}배)`);
+    $("nps_rateV").textContent = (c.nps_rate * 100).toFixed(1) + "%" + (Math.abs(c.nps_rate - 0.13) < 1e-9 ? " (현행법)" : "");
+    $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
+    $("nps_returnV").textContent = (c.nps_return * 100).toFixed(1) + "%" + (Math.abs(c.nps_return - 0.046) < 1e-9 ? " (기준)" : "");
+  }
+  function lineChart(years, base, pol, name, unit, zeroLine) {
+    const W = 320, H = 170, L = 40, R = 8, T = 8, B = 22, all = [...base, ...pol], lo = Math.min(...all, zeroLine ? 0 : Infinity), hi = Math.max(...all), pad = (hi - lo) * 0.08 || 1;
+    const y0 = lo - pad, y1 = hi + pad, X = i => L + (W - L - R) * i / (years.length - 1), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+    const path = a => a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#5b6475">${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)}</text>`).join("");
+    const xt = [2025, 2040, 2055, 2072].map(y => `<text x="${X(y - years[0])}" y="${H - 6}" font-size="10" text-anchor="${y === 2072 ? "end" : "middle"}" fill="#5b6475">${y}</text>`).join("");
+    const z = zeroLine && y0 < 0 ? `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#b3261e" stroke-dasharray="3 3"/>` : "";
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} 2025~2072, 기준과 정책">${ticks}${xt}${z}
+      <path d="${path(base)}" fill="none" stroke="#8a93a3" stroke-width="2"/><path d="${path(pol)}" fill="none" stroke="#1f6feb" stroke-width="2"/></svg>`;
+  }
+  let longBusy = 0;
+  async function goLong() {
+    const id = ++longBusy, c = readLong();
+    $("longStatus").textContent = "계산 중";
+    try {
+      const r = await Lab.longrun(c);
+      if (id !== longBusy) return;
+      const b = r.base, p = r.policy, last = b.year.length - 1, at = (x, y) => x[y - 2025];
+      const gone = x => x.empty ? `${x.empty}년` : "2072년까지 안 바닥남";
+      $("longWhat").innerHTML = `2072년 인구 <b class="num">${p.total[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.total[last].toFixed(0)}만)</span> · 65세 이상 <b class="num">${p.old_share[last].toFixed(1)}%</b> <span class="sub">(${b.old_share[last].toFixed(1)}%)</span> · 국민연금 기금 소진 <b class="num">${gone(p)}</b> <span class="sub">(${gone(b)})</span> · 2060년 보험료로 급여를 다 내려면 필요한 보험료율(부과방식 비용률) <b class="num">${at(p.cost, 2060).toFixed(1)}%</b> <span class="sub">(${at(b.cost, 2060).toFixed(1)}%)</span>`;
+      const charts = [["총인구", "만 명", "total"], ["65세 이상 비중", "%", "old_share"], ["국민연금 적립금", "조원, 명목", "fund", true], ["태어나는 아이", "만 명/년", "births"], ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"]];
+      $("longCharts").innerHTML = charts.map(([name, unit, k, z]) => `<section class="card" data-long="${k}"><div class="head"><h3>${name} <small>(${unit})</small></h3></div>
+        <div class="legend"><span style="--c:#8a93a3">기준(중위·현행법)</span><span style="--c:#1f6feb">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
+        <p class="diff">2050년 <b class="num">${at(p[k], 2050).toFixed(1)}</b> <span class="sub">(기준 ${at(b[k], 2050).toFixed(1)})</span> · 2072년 <b class="num">${p[k][last].toFixed(1)}</b> <span class="sub">(${b[k][last].toFixed(1)})</span></p></section>`).join("");
+      $("longStatus").textContent = "";
+    } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }
+  }
+  for (const id of LONG_IDS) { $(id).addEventListener("input", longLabels); $(id).addEventListener("change", goLong); }
+  $("longReset").addEventListener("click", () => { $("tfr").value = 1.05; $("migrate").value = 1; $("nps_rate").value = 0.13; $("nps_age").value = 65; $("nps_return").value = 0.046; longLabels(); goLong(); });
+  longLabels(); goLong();
+
   labels(); go();
 })();
 </script>

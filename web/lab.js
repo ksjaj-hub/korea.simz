@@ -2,8 +2,8 @@
 // 정책 세계는 브라우저 안의 파이썬(pyworker.js)이 sim/lab.py의 world()로 계산하고, 기준 세계는 미리 계산한 base_worlds.json을 쓴다.
 // 요약(summarize)은 sim/lab.py의 summarize와 같은 순서로 같은 값을 낸다.
 const Lab = (() => {
-  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, budget: "save", auto: true, scenario: "none" };
-  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal"];
+  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, budget: "save", auto: true, scenario: "none" };
+  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal"];
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 
   // numpy.quantile(기본 linear)과 같은 값
@@ -63,6 +63,17 @@ const Lab = (() => {
     })));
     return summarize(base, pol);
   }
-  return { BASE, POLICIES, SERIES, summarize, experiment, baseOf, start, quantile };
+  // 장기 모드(K6): 인구와 국민연금 2025~2072. 한 번에 0.1초도 안 걸려 일꾼 하나에 맡긴다
+  const LONG = { tfr: null, migrate: 1, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046 };
+  let longNo = 0;
+  async function longrun(c) {
+    const w = (await start())[0], id = ++longNo;
+    return new Promise(ok => {
+      const on = e => { if (e.data.long !== id) return; w.removeEventListener("message", on); ok(e.data.out); };
+      w.addEventListener("message", on);
+      w.postMessage({ long: id, c: { ...LONG, ...c } });
+    });
+  }
+  return { BASE, POLICIES, SERIES, LONG, summarize, experiment, longrun, baseOf, start, quantile };
 })();
 if (typeof module !== "undefined") module.exports = Lab;
