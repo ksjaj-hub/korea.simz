@@ -26,14 +26,8 @@ def gini(x, weight=None):
 
 
 def made(policy, homes=None):
-    homes = homes or load()
-    w = World(1, policy, Rule())
-    for k, v in homes.items():
-        setattr(w, k, v.copy())
-    w.n = len(w.income)
-    w.ids = np.arange(w.n)
-    tax.setup(w)
-    return w
+    from korea import build                                      # 노동(K3)이 근로소득을 사람마다 나누므로 나라를 다 만든다
+    return build(homes or load(), 1, policy, None, None)
 
 
 if __name__ == "__main__":

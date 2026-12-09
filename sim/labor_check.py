@@ -1,0 +1,69 @@
+"""노동(K3) 검증: 임금 구간 분포, 최저임금 미만율·영향률을 실제와 견주고, 2018년 같은 큰 인상(+16.4%)의 고용효과를 연구 범위와 비교한다.
+실행: python3 labor_check.py          (고용효과 실험은 시드 20개 짝 비교, 4코어 약 1분)"""
+import numpy as np
+from base import load
+from korea import build
+from base import Rule
+import labor
+
+REAL_BINS = [9.6, 9.9, 30.6, 22.4, 11.2, 16.3]        # 2025 상반기 지역별고용조사 (%)
+
+
+def show(w):
+    m = np.concatenate([w.wage1[w.wage1 > 0], w.wage2[w.wage2 > 0]]) / 12 / labor.BONUS
+    h = np.histogram(m, [0, 100, 200, 300, 400, 500, 1e9])[0] / len(m) * 100
+    print(f"임금근로자 {len(m) * w.scale:.0f}만 명 (실제 2,241.5만), 일하는 집 {w.earner.sum() * w.scale:.0f}만")
+    print("월 임금 구간(만원)  <100  100~200  200~300  300~400  400~500  500+")
+    print("모형              " + "  ".join(f"{x:5.1f}" for x in h))
+    print("실제              " + "  ".join(f"{x:5.1f}" for x in REAL_BINS))
+    hw = w.hourly[w.hourly > 0]
+    print(f"최저임금 미만율(2025년 10,030원 기준) {labor.below(w) * 100:.1f}% (실제 12.4%, 맞춤)")
+    print(f"2026년 영향률(10,030~10,320원 사이) {((hw >= labor.MW_2025) & (hw < labor.MW_2026)).mean() * 100:.1f}% (보도 4.5%, 기준 차이 있을 수 있음)")
+    for mw, name in ((1.07, "2027년 10,700원"), (1.201, "+16.4% (2018년 같은 인상)")):
+        print(f"{name}: 오르는 사람 {((hw >= labor.MW_2025) & (hw < mw)).mean() * 100:.1f}%, 1년 근로소득 합계 +{labor.raise_to(w, mw).sum() / (w.wage1 + w.wage2).sum() * 100:.2f}%")
+
+
+def effect(mw, seeds=range(1, 21)):
+    """최저임금 mw의 12개월 뒤 일하는 사람 변화 (%)."""
+    from multiprocessing import Pool
+    from lab import BASE, world
+    homes = load()
+    with Pool() as pool:
+        a = pool.starmap(world, [(homes, s, {**BASE, "auto": False}) for s in seeds])
+        b = pool.starmap(world, [(homes, s, {**BASE, "auto": False, "min_wage": mw}) for s in seeds])
+    jobs = lambda r, m: 100 - r["series"]["jobless"][m]
+    return [[(jobs(y, m) - jobs(x, m)) / jobs(x, m) * 100 for x, y in zip(a, b)] for m in (11, 23)]
+
+
+def okun(k, seeds=range(1, 13), cut=0.02):
+    """가계 소비를 처음부터 cut만큼 줄였을 때 12개월 평균 '매출 1% 감소당 실업률 변화(%p)'. Rule.okun = k."""
+    from dataclasses import replace
+    from base import Policy, Rule
+    from korea import step
+    homes, out = load(), []
+    for s in seeds:
+        runs = []
+        for c in (0, cut):
+            w = build(homes, s, Policy(auto_rate=False), replace(Rule(), okun=k), None)
+            w.usual = w.usual * (1 - c)
+            for _ in range(12):
+                step(w)
+            runs.append(w)
+        a, b = runs
+        du = np.mean([y["jobless"] - x["jobless"] for x, y in zip(a.log, b.log)])
+        dl = np.mean([x["demand"] - y["demand"] for x, y in zip(a.log, b.log)]) * 0.49   # 회사 매출의 49%가 가계 소비
+        out.append(du / dl)
+    return float(np.median(out))
+
+
+if __name__ == "__main__":
+    w = build(load(), 1, None, None, None)
+    now = labor.PART
+    print("C값 PART 다시 찾기:", labor.fit(w), "지금 값", now)
+    labor.PART = now
+    show(build(load(), 1, None, None, None))
+    for mw, name in ((1.07, "2027년 10,700원 (+3.7%)"), (1.201, "+16.4% (2018년 같은 인상)")):
+        y1, y2 = effect(mw)
+        print(f"{name}: 일하는 사람 1년 뒤 {np.median(y1):+.2f}% (80% 범위 {np.percentile(y1, 10):+.2f}~{np.percentile(y1, 90):+.2f}), 2년 뒤 {np.median(y2):+.2f}%")
+    print("연구(2018년 +16.4%): KDI 사전 추정 −0.2~−0.4%, 강창희(2019) −0.96~−1.74%, 홍민기·황선웅(2019) 뚜렷한 감소 없음")
+    print(f"가계 소비 2% 감소 → 매출 1% 감소당 실업률 {okun(Rule().okun):+.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C)")
