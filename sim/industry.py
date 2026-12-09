@@ -46,7 +46,8 @@ EXPORT = 0.5                                                                # �
 UIP = 2.0                                                                   # 기준금리 1%p 높으면 원화 2% 강세 (D)
 TAXABLE = 0.655                                                             # 가계 소비 중 부가세 과세 몫 (B/D)
 VPASS = 0.9                                                                 # 부가세율 변화가 값에 넘어가는 몫 (D)
-SCENARIOS = dict(export=(0.9, 1.0), won=(1.0, 1.1))                         # 상황: (세계 수요, 환율). 수출 급감 = 세계 수요 10% 감소, 원화 약세 = 환율 10% 상승
+SCENARIOS = dict(export=(0.9, 1.0), won=(1.0, 1.1), chip=(0.928, 1.0))      # 상황: (세계 수요, 환율). 수출 급감 = 세계 수요 10% 감소, 원화 약세 = 환율 10% 상승,
+                                                                            # 반도체 불황 = 반도체 수출(수출의 24%) 30% 감소 + 반도체 이익 60% 감소(corp.py, v13)
 
 
 def on(w):
@@ -92,6 +93,9 @@ def levels(w):
 def scenario(w, name):
     """두 세계에 같이 일어나는 일 (lab.py가 부른다)."""
     w.world, w.e_shock = SCENARIOS[name]
+    if name == "chip":
+        import corp
+        w.chip = corp.CHIP_BUST
 
 
 def step(w):

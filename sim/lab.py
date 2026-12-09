@@ -4,7 +4,7 @@
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
 
-실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won)
+실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
@@ -15,9 +15,9 @@ from base import load
 from korea import build, crowd, retax, step
 import industry
 
-BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10,
+BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
             budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
 REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
 SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal")
 SEEDS = range(1, 31)
@@ -30,14 +30,14 @@ def world(homes, seed, c, months=24, rule=None):
         w.policy = replace(w.policy, auto_rate=False)
     if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300만 가구가 처음 듣는다
         w.worry[crowd(w.n, 300, seed)] = 0.9
-    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5)
+    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5), 반도체 불황 (v13)
         industry.scenario(w, c["scenario"])
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
     w.loan_rate += d
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
-                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], budget=c["budget"])
+                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"])
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     tenure, rank = w.tenure.copy(), w.rank.copy()
@@ -80,7 +80,7 @@ def experiment(homes, c, seeds=SEEDS, months=24):
 def base_worlds(homes, seeds=range(1, 101)):
     """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
     from multiprocessing import Pool
-    keys = [(s, a) for s in ("none", "worry", "export", "won") for a in (True, False)]
+    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip") for a in (True, False)]
     with Pool() as pool:
         runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
     n = len(seeds)

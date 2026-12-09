@@ -29,7 +29,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import industry
+import corp, industry
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
 KAPPA = 0.5                      # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나. 연구 범위 0.06~0.54 안. 금리 1%p의 1년 물가 효과 약 0.15%p에 맞춤 (C, v9)
@@ -98,9 +98,10 @@ def step(w):
     w.fx += (d - w.fx) / 6
     w.dep += DEPOSIT * (d - w.dep)
     w.inv += (d - w.expect - w.inv) / 6                            # 투자는 실질금리를 반년쯤 늦게 따라간다 (D)
-    w.invest = 1 - INVEST * w.inv / 100
+    w.invest = (1 - INVEST * w.inv / 100) * corp.invest(w)       # 법인세율을 바꾸면 기업 투자도 (v13)
     gap = (w.level - 1) * 100
     industry.step(w)                                               # 환율과 수출 (K5)
+    corp.step(w)                                                   # 기업 이익과 법인세 (v13)
     fx = 0.0 if industry.on(w) else FX * w.fx                      # K5를 켜면 환율 경로는 수입물가(w.p_imp)로 들어간다
     pi = w.expect + (KAPPA if industry.on(w) else KAPPA_V8) * gap - fx                               # 전망 대비 물가 상승률 (연율 %p)
     w.p_gap *= 1 + pi / 1200

@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import company, government, housing, industry, labor, money, rate, rumor, school, tax, welfare
+import company, corp, government, housing, industry, labor, money, rate, rumor, school, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -23,7 +23,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); money.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); government.setup(w); school.setup(w)
+    housing.setup(w); rate.setup(w); money.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); corp.setup(w); government.setup(w); school.setup(w)
     labor.wages(w); welfare.setup(w)
     w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
     labor.firms(w); tax.setup(w)
@@ -107,7 +107,7 @@ def step(w):
     rumor.step(w); company.step(w); government.step(w); school.step(w); housing.step(w); household(w); money.step(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
-                      crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
+                      crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, cpi=w.cpi, overdue=w.overdue, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
