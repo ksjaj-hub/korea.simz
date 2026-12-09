@@ -35,7 +35,8 @@
 
   /* 머리 */
   .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px;
-    background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    background: var(--paper); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  @supports (background: color-mix(in srgb, red, blue)) { .top { background: color-mix(in srgb, var(--paper) 82%, transparent); } }
   .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
   .brand h1 { font-size: 20px; font-weight: 800; } .brand p { margin: 0; font-size: 12.5px; color: var(--sub); }
   .logo { width: 38px; height: 38px; flex: none; }
@@ -137,6 +138,8 @@
   .fork { display: grid; }
   .frow { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 6.2em; gap: 14px; align-items: center; padding: 7px 0; text-decoration: none; color: var(--ink); border-top: 1px solid var(--line); }
   .frow:first-child { border-top: 0; }
+  .frow.quiet { opacity: .5; } .frow.quiet:hover, .frow.quiet:focus-visible { opacity: 1; }
+  #results[aria-busy] .forkbox, #results[aria-busy] #charts { opacity: .55; transition: opacity .2s; }
   .frow:hover .fname { color: var(--pol); }
   .fname { font-size: 14px; font-weight: 600; }
   .ftrack { position: relative; height: 30px; }
@@ -229,8 +232,8 @@
       <button type="button" class="chip" data-preset="tax">종부세 개정법</button>
       <button type="button" class="chip" data-preset="chip">반도체 불황 + 법인세 −1%p</button>
     </div>
-    <div class="tabs" role="tablist"><button type="button" role="tab" class="tab" data-tab="money" aria-selected="true"><span aria-hidden="true">💳</span>금리·대출<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" data-tab="tax" aria-selected="false"><span aria-hidden="true">🧾</span>세금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" data-tab="work" aria-selected="false"><span aria-hidden="true">🛠️</span>일자리·연금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" data-tab="welfare" aria-selected="false"><span aria-hidden="true">🤝</span>복지·지원금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" data-tab="home" aria-selected="false"><span aria-hidden="true">🏠</span>부동산<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" data-tab="world" aria-selected="false"><span aria-hidden="true">🌏</span>상황·설정<i class="dot" hidden></i></button></div>
-    <div class="pane" role="tabpanel" data-pane="money"><div class="ctl" data-k="rate">
+    <div class="tabs" role="tablist"><button type="button" role="tab" class="tab" id="tab-money" aria-controls="pane-money" tabindex="0" data-tab="money" aria-selected="true"><span aria-hidden="true">💳</span>금리·대출<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-tax" aria-controls="pane-tax" tabindex="-1" data-tab="tax" aria-selected="false"><span aria-hidden="true">🧾</span>세금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-work" aria-controls="pane-work" tabindex="-1" data-tab="work" aria-selected="false"><span aria-hidden="true">🛠️</span>일자리·연금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-welfare" aria-controls="pane-welfare" tabindex="-1" data-tab="welfare" aria-selected="false"><span aria-hidden="true">🤝</span>복지·지원금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-home" aria-controls="pane-home" tabindex="-1" data-tab="home" aria-selected="false"><span aria-hidden="true">🏠</span>부동산<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-world" aria-controls="pane-world" tabindex="-1" data-tab="world" aria-selected="false"><span aria-hidden="true">🌏</span>상황·설정<i class="dot" hidden></i></button></div>
+    <div class="pane" role="tabpanel" id="pane-money" aria-labelledby="tab-money" data-pane="money"><div class="ctl" data-k="rate">
         <label for="rate">기준금리 <span class="val" id="rateV"></span></label>
         <input type="range" id="rate" min="0.5" max="6" step="0.25" value="3.25">
         <small class="hint">기준 세계 3.25% (2026-11-26). 첫 달부터 바꾸고 중앙은행도 새 금리를 기준으로 삼습니다.</small>
@@ -242,7 +245,7 @@
         <label for="dsr">DSR 한도 <span class="val" id="dsrV"></span></label>
         <input type="range" id="dsr" min="0.3" max="0.7" step="0.05" value="0.4">
         <small class="hint">1년 원리금이 소득의 몇 %까지 되게 빌려주나. 2026년 은행 40%(전국). 한도를 계산할 때 금리에 스트레스 금리(서울 3%p, 그 밖 1.5%p)를 더합니다.</small>
-      </div></div><div class="pane" role="tabpanel" data-pane="tax" hidden><div class="ctl" data-k="tax_shift">
+      </div></div><div class="pane" role="tabpanel" id="pane-tax" aria-labelledby="tab-tax" data-pane="tax" hidden><div class="ctl" data-k="tax_shift">
         <label for="tax_shift">소득세율 (모든 구간) <span class="val" id="tax_shiftV"></span></label>
         <input type="range" id="tax_shift" min="-0.03" max="0.03" step="0.005" value="0">
         <small class="hint">2026년 세율 6~45%의 모든 구간에 똑같이 더하거나 뺍니다. 지방소득세(10%)도 따라 움직입니다.</small>
@@ -258,7 +261,7 @@
         <label for="stx">증권거래세율 <span class="val" id="stxV"></span></label>
         <input type="range" id="stx" min="-0.2" max="0.2" step="0.05" value="0">
         <small class="hint">2026년 코스피 0.05% + 농어촌특별세 0.15%, 코스닥 0.20%로 모두 0.20%로 봅니다. 세율이 오르면 거래가 줄고(거래비용 1%에 거래 −1%, 다른 나라 연구 B) 앞으로 낼 세금만큼 주가가 조금 내립니다(가정).</small>
-      </div></div><div class="pane" role="tabpanel" data-pane="work" hidden><div class="ctl" data-k="min_wage">
+      </div></div><div class="pane" role="tabpanel" id="pane-work" aria-labelledby="tab-work" data-pane="work" hidden><div class="ctl" data-k="min_wage">
         <label for="min_wage">최저임금 (시간당) <span class="val" id="min_wageV"></span></label>
         <input type="range" id="min_wage" min="1.032" max="1.332" step="0.01" value="1.032">
         <small class="hint">2026년 10,320원, 2027년은 10,700원으로 정해졌습니다. 2018년엔 한 해에 16.4% 올랐습니다. 이미 받던 임금은 내리지 않으므로 기준보다 낮게는 못 바꿉니다.</small>
@@ -266,7 +269,7 @@
         <label for="pension">국민연금 보험료율 <span class="val" id="pensionV"></span></label>
         <input type="range" id="pension" min="0.09" max="0.13" step="0.005" value="0.095">
         <small class="hint">2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
-      </div></div><div class="pane" role="tabpanel" data-pane="welfare" hidden><div class="ctl" data-k="basic">
+      </div></div><div class="pane" role="tabpanel" id="pane-welfare" aria-labelledby="tab-welfare" data-pane="welfare" hidden><div class="ctl" data-k="basic">
         <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
         <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
         <small class="hint">2026년 34만 9,700원. 65세 이상 중 소득·재산이 적은 약 65%가 받고, 부부가 둘 다 받으면 20%씩 깎입니다.</small>
@@ -288,7 +291,7 @@
         <label for="coupon">불황 쿠폰 (1인당) <span class="val" id="couponV"></span></label>
         <input type="range" id="coupon" min="0" max="50" step="5" value="0">
         <small class="hint">소비가 평소보다 2% 넘게 줄면 석 달마다 줍니다. 받은 돈의 17~25%만 새 소비가 됩니다(한국은행).</small>
-      </div></div><div class="pane" role="tabpanel" data-pane="home" hidden><div class="ctl" data-k="supply">
+      </div></div><div class="pane" role="tabpanel" id="pane-home" aria-labelledby="tab-home" data-pane="home" hidden><div class="ctl" data-k="supply">
         <label for="supply">2027년 아파트 입주 물량 <span class="val" id="supplyV"></span></label>
         <input type="range" id="supply" min="-0.5" max="1" step="0.1" value="0">
         <small class="hint">예정 물량(전국 21.6만, 서울 1.7만 가구, 한국부동산원·부동산R114)보다 더(덜) 지으면. 남는 집만큼 집값이 내리고, 쌓인 만큼 월세·전세가 내려갑니다(1%에 2%, 가정).</small>
@@ -311,7 +314,7 @@
           <option value="allow">허용</option>
         </select>
         <small class="hint">서울 밖에서는 돈 있는 집주인이 집을 사서 판 사람에게 전세를 줍니다. 서울은 실거주 2년 의무로 막혀 있습니다.</small>
-      </div></div><div class="pane" role="tabpanel" data-pane="world" hidden><div class="ctl" data-k="scenario"><label for="scenario">두 세계에 같이 일어나는 일</label>
+      </div></div><div class="pane" role="tabpanel" id="pane-world" aria-labelledby="tab-world" data-pane="world" hidden><div class="ctl" data-k="scenario"><label for="scenario">두 세계에 같이 일어나는 일</label>
         <select id="scenario" class="sr">
           <option value="none">평소 (특별한 일 없음)</option>
           <option value="worry">경기가 나빠진다는 소문 (300만 가구가 처음 들음)</option>
@@ -350,14 +353,14 @@
     <div class="grid" id="charts"></div>
   </section>
 
-  <section class="card wide" id="who">
+<section class="card wide" id="who">
     <div class="head"><h2>누가 이득을 보고 손해를 보나</h2><span class="grade D">근거 등급 D</span></div>
     <p class="sub">24개월 동안 쓴 돈(소비)의 변화와 24개월 뒤 순자산(현금 + 보증금 + 집값 − 빚)의 변화. 처음 상태로 나눈 집단이고, 시드별 차이의 중앙값과 [80% 범위]입니다.</p>
     <div class="tablewrap"><table id="groups"></table></div>
     <p class="limit">한계: 보증금 비율(전세 70%, 월세 25%)과 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 쿠폰 소비성향은 1·5분위만 한국은행 값(A)이고 2~4분위는 둘을 이은 어림입니다. 다주택자, 전세를 낀 투자, 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
 
-  <section class="card" id="long" aria-label="장기 모드">
+<section class="card" id="long" aria-label="장기 모드">
     <div class="head"><h2>50년 뒤: 인구와 국민연금 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금 급여가 늘어나는 속도는 국회예산정책처 전망에 맞춘 값(C)입니다.">근거 등급 C</span></div>
     <p class="sub">위의 24개월 실험과 따로, 한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위)와 국회예산정책처 국민연금 전망(2026년 6월: 2050년 적자, 2069년 소진)을 다시 그립니다.</p>
     <div class="controls">
@@ -374,7 +377,7 @@
     <b>한계:</b> 2031년 뒤 실질 임금 상승률(1.3%→0.8%)은 가정(D)입니다. 가입자는 18~59세 인구에 비례하고, 출산율이나 이민이 늘면 그만큼 일하는 사람과 보험료가 는다고 봅니다(고용률 변화 없음). 외국인도 내국인과 같은 비율로 가입한다고 봅니다. 수급 나이를 올려도 그 나이대 고용이 늘어나는 효과는 없습니다. 위의 24개월 실험(집·일자리·물가)과는 아직 이어지지 않습니다.</p>
   </section>
 
-  <section class="card wide" id="evidence">
+<section class="card wide" id="evidence">
     <h2>근거 등급과 한계</h2>
     <p class="sub">A 공식 통계나 인과 연구 · B 관찰 연구나 다른 자료를 빌린 값 · C 목표값에 맞춘 값 · D 가정. 한 결과의 등급은 그 결과를 좌우하는 값 중 가장 낮은 등급입니다.</p>
     <div class="tablewrap"><table>
@@ -442,7 +445,7 @@
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
-  const fresh = () => { shown = JSON.stringify(read()); mark(); };
+  const fresh = () => { shown = snap; mark(); };
   function mark() {
     const c = read();
     document.querySelectorAll(".ctl[data-k]").forEach(el => {
@@ -456,10 +459,19 @@
     $("count").textContent = n ? `${n}개 바꿈` : "모두 기준값";
     document.body.classList.toggle("stale", shown !== null && shown !== JSON.stringify(c));
   }
-  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === t));
+  const tabs = [...document.querySelectorAll(".tab")];
+  const pick = t => {
+    tabs.forEach(x => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
     document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== t.dataset.tab);
-  }));
+    t.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(t));
+    t.addEventListener("keydown", e => {
+      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (j === undefined) return; e.preventDefault(); const to = tabs[(j + tabs.length) % tabs.length]; pick(to); to.focus();
+    });
+  });
   document.querySelectorAll("#scenChips .chip").forEach(ch => ch.addEventListener("click", () => { $("scenario").value = ch.dataset.v; mark(); }));
   document.querySelectorAll(".hint").forEach(h => h.addEventListener("click", () => h.classList.toggle("open")));
   document.querySelector(".panel").addEventListener("input", mark);
@@ -468,15 +480,17 @@
   const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" } };
   document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
     setBase(); for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) $(k).value = v;
-    labels(); mark(); go();
+    labels(); mark(); go(true);
   }));
 
   // 기준 세계는 미리 계산해 두었고(base_worlds.json), 정책 세계만 브라우저 안의 파이썬이 계산한다
   const q = new URLSearchParams(location.search);
   Lab.start({ pyodide: q.get("pyodide") || undefined });
-  let busy = false;
-  async function go() {
-    if (busy) return; busy = true; $("go").disabled = true;
+  // 계산 중에 다시 누르면(빠른 실험 등) 끝난 뒤 한 번 더 돌린다
+  let busy = false, again = false, snap = null;
+  async function go(user) {
+    if (busy) { again = true; return; } busy = true; $("go").disabled = true; $("results").setAttribute("aria-busy", "true");
+    snap = JSON.stringify(read());
     const c = read(), n = +$("seeds").value;
     // 슬라이더 값을 정확히 기준값으로 맞춘다 (소수 오차로 차이가 생기지 않게)
     if (Math.abs(c.ltv - Lab.BASE.ltv) < 1e-9) c.ltv = Lab.BASE.ltv;
@@ -497,9 +511,12 @@
       draw(r, c, n);
       $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     } catch (e) {
-      $("status").textContent = "계산 실패: " + e.message;
+      $("status").textContent = "계산 실패: " + e.message + " · 새로고침하거나 시드 수를 줄여 보세요";
     }
-    busy = false; $("go").disabled = false;
+    busy = false; $("go").disabled = false; $("results").removeAttribute("aria-busy");
+    if (again) { again = false; return go(user); }
+    // 휴대폰에서 직접 눌렀으면 결과로 내려간다
+    if (user === true && innerWidth < 1024 && $("results").getBoundingClientRect().top > innerHeight * 0.5) $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function chart(s, m) {
@@ -516,7 +533,7 @@
 </svg>`;
   }
   // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
-  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
+  const SCALE = { oil: 30, seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
   const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
@@ -552,15 +569,15 @@
     fresh();
     const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
     const last = k => r.series[k].diff[r.series[k].diff.length - 1];
-    const rows = METRICS.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / SCALE[m.k] }));
+    const rows = METRICS.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / (SCALE[m.k] || 1) }));
     const top = rows.reduce((a, b) => b.w > a.w ? b : a);
     const what = changed.length ? `「${esc(changed[0])}」${changed.length > 1 ? ` 외 ${changed.length - 1}가지` : ""}` : "";
     $("headline").innerHTML = allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
       : top.w < 0.05 ? `${what} 정책으로는 <span class="nb">24개월 동안</span> <span class="nb">큰 차이가 나지 않아요.</span>`
       : `${what} 정책으로 <span class="nb">24개월 뒤</span> <span class="nb">${sayName(top.m)}</span> <span class="nb">기준 세계보다</span> <span class="nb"><em class="num">${sayAmt(top.m, top.d[1])}</em> ${top.m.k === "fiscal" ? (top.d[1] > 0 ? "나아져요." : "나빠져요.") : top.d[1] > 0 ? "높아요." : "낮아요."}</span>`;
-    $("fork").innerHTML = rows.map(({ m, d }) => {
-      const sc = SCALE[m.k], at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
-      return `<a class="frow" href="#r-${m.k}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
+    $("fork").innerHTML = rows.map(({ m, d, w }) => {
+      const sc = SCALE[m.k] || 1, at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
+      return `<a class="frow${w < 0.02 ? " quiet" : ""}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${unit(m)}, 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
         <span class="fname">${m.name.replace(/ \(.*\)/, "")}</span>
         <span class="ftrack" aria-hidden="true"><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
         <b class="fval num">${fmt(d[1], 2)}<small>${unit(m)}</small></b></a>`;
@@ -585,10 +602,10 @@
       <tr><th>점유 형태</th><th>24개월 소비</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
   }
 
-  $("go").addEventListener("click", go);
+  $("go").addEventListener("click", () => go(true));
   const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
-  $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(); });
+  $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6)
   const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return"];
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); if (Math.abs(c.tfr - 1.05) < 1e-9) c.tfr = null; return c; };
