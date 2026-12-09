@@ -27,7 +27,9 @@ def show():
     yearly = (w.debt * (money.loan_rate(w) / 100 + 12 / 360))
     dsr = yearly[w.debt > 0] / np.maximum(w.pay[w.debt > 0], 1)
     late = (w.late > 0) & (w.debt > 0)
-    print(f"원리금을 못 낸 집 / 빚 있는 집 {late.sum() / (w.debt > 0).sum() * 100:.2f}%, 빚 금액으로는 {w.overdue:.2f}% (채무조정이 없어 못 낸 빚이 계속 쌓인다)")
+    print(f"원리금을 못 낸 집 / 빚 있는 집 {late.sum() / (w.debt > 0).sum() * 100:.2f}%, 빚 금액으로는 {w.overdue:.2f}%")
+    print(f"채무조정·개인회생(v15): 시작 때 이미 진행 중 {getattr(w, 'rescued_start', 0) * w.scale:.1f}만 가구, 1년 동안 새로 {getattr(w, 'rescued_all', 0) * w.scale:.1f}만 가구, "
+          f"지운 빚 {getattr(w, 'written', 0) * w.scale * 1e-4:.1f}조 (실제 1년 개인회생 신청 14.9만 건 + 신복위 채무조정 신청 약 20만 명)")
     print(f"원리금/소득(DSR) 중앙값 {np.median(dsr) * 100:.0f}%, 40% 넘는 집 {(dsr > 0.4).mean() * 100:.1f}%, 46% 넘는 집 {(dsr > 0.46).mean() * 100:.1f}% (한국은행 가구DB 46% 초과 11.1%)")
 
 
