@@ -12,7 +12,7 @@
 성숙도 곡선(MATURE, TAU)은 국회예산정책처 2026년 6월 수정 전망(2030년 급여 81.9조, 기금 정점 2049년, 소진 2069년)에 맞춘 C값.
 기초연금은 65세 이상 인구 × 1인당 금액(물가 따라 오름)으로 같이 셈한다.
 
-ABM(korea.py)과는 아직 이어지지 않는다. 24개월 ABM은 2026년 인구 구조를 그대로 쓰고, 이 모듈은 그 너머 50년을 본다.
+건강보험·장기요양·국가채무·지역과 24개월 ABM과의 연결은 future.py(v19)가 이 모듈 위에 얹는다.
 """
 import csv
 import os
@@ -37,7 +37,7 @@ REAL_WAGE = (1.3, 0.8)                       # 2031년 실질 임금 상승률 �
 MATURE, TAU = 1.14, 29.5                     # 수급자 1인당 급여/평균 임금의 성숙: (1 + MATURE×(1−e^(−t/TAU))) (C, 예산정책처 경로에 맞춤)
 BASIC0 = 24.1                                # 2025년 기초연금 지출 (조원, A)
 
-DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN)
+DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19)
 
 
 def _read(name):
@@ -136,19 +136,24 @@ def contrib_rate(y, final):
     return min(step, final) if final >= 0.09 else final
 
 
+def index(prod=0.0):
+    """물가와 명목 임금 지수 (2025 = 1). 2030년까지 예산정책처 가정, 그 뒤 물가 2% + 실질 임금(REAL_WAGE) + prod(%p)."""
+    price, wage = [1.0], [1.0]
+    for y in YEARS[1:]:
+        p = CPI.get(y, 2.0)
+        real = np.interp(y, [2031, 2072], REAL_WAGE) + (prod if y >= 2031 else 0.0)
+        price.append(price[-1] * (1 + p / 100))
+        wage.append(wage[-1] * (1 + WAGE.get(y, p + real) / 100))
+    return np.array(price), np.array(wage)
+
+
 def pension(d, c, pp=None):
     """국민연금 기금을 2025→2072 굴린다. 돌려주는 값은 해마다 조원."""
     pp = pp or people(d, c)
     pop = pp["pop"].sum(axis=1)                               # [해, 나이]
     work = pop[:, 18:60].sum(axis=1)
     cover = SUBSCRIBERS0 * 1e4 / work[0]
-    price, wage = [1.0], [1.0]
-    for y in YEARS[1:]:
-        p = CPI.get(y, 2.0)
-        real = np.interp(y, [2031, 2072], REAL_WAGE)
-        price.append(price[-1] * (1 + p / 100))
-        wage.append(wage[-1] * (1 + WAGE.get(y, p + real) / 100))
-    price, wage = np.array(price), np.array(wage)
+    price, wage = index(c.get("prod", 0.0))
     per_sub = CONTRIB0 / 0.09 / SUBSCRIBERS0                  # 가입자 1인당 기준소득 (조원/만 명)
     old0 = pop[0, pension_age(START, 65):].sum()
     per_old = SPEND0 / old0                                   # 수급 나이 이상 1인당 급여 (2025년)
