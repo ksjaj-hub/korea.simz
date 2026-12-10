@@ -80,6 +80,7 @@ def setup(w):
     w.dtau_i = np.zeros(n)                        # 집마다 보유세 차이 (집값 대비, 연)
     w.hold_cut = np.zeros(n)                      # 그해 더 낼 보유세 / 12 (가계가 덜 쓰는 몫)
     w.gap_trades = w.unit_sales = 0
+    w.jr = np.array(JR)                           # 갭투자 때 쓰는 전세가율. 백테스트의 '전세' 변수가 그해 값으로 바꾼다 (큰 해 점검, 2026-12-10)
     if not on(w):
         return
     for k in range(2):
@@ -294,7 +295,7 @@ def gap(w, k, seller, worth, stock):
     r = w.rule
     if not on(w) or (k == SEOUL and w.policy.gap_ban):
         return 0.0
-    jr = JR[k]
+    jr = w.jr[k]
     mood = np.exp(r.hope * w.hope - r.fear * np.maximum(w.worry, 0) - r.rate * (w.loan_rate - 5.51 + 100 * w.dtau_add[k]))
     inv = np.flatnonzero((w.tenure == OWN) & (w.region == k) & ~w.jobless & (w.late == 0) & (dice(w.seed, w.month, 33, w.ids) < r.gap * mood * w.price[k] ** -r.pull))
     if len(inv) == 0:
