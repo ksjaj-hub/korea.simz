@@ -4,11 +4,12 @@
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
 
-실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, boom, crash, oil_up, oil_down)
+실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, boom, crash, oil_up, oil_down, grain_up, metal_up)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
       python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       python3 lab.py stx=-0.05 scenario=boom   (v16: 증권거래세율 변화 %p, 주가 급등 boom·급락 crash)
       python3 lab.py fuel=-25 scenario=oil_up   (v17: 유류세 인하율 변화 %p, 유가 급등 oil_up·급락 oil_down)
+      python3 lab.py rate=3.5 scenario=grain_up   (v19: 곡물 급등 grain_up·금속 급등 metal_up, 국제 값 +30%)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
@@ -16,7 +17,7 @@ from dataclasses import replace
 import numpy as np
 from base import load
 from korea import build, crowd, retax, step
-import estate, industry, oil, stocks
+import commodity, estate, industry, oil, stocks
 
 BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
             supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
@@ -40,6 +41,8 @@ def world(homes, seed, c, months=24, rule=None):
         w.k_mood = stocks.SCENARIOS[c["scenario"]]
     elif c["scenario"] in oil.SCENARIOS:                  # 유가 급등(+30%)·급락(−30%) (v17)
         w.oil_mood = oil.SCENARIOS[c["scenario"]]
+    elif c["scenario"] in commodity.SCENARIOS:            # 곡물 급등·금속 급등(+30%) (v19)
+        commodity.scenario(w, c["scenario"])
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
     w.loan_rate += d
@@ -91,7 +94,7 @@ def experiment(homes, c, seeds=SEEDS, months=24):
 def base_worlds(homes, seeds=range(1, 101)):
     """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
     from multiprocessing import Pool
-    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "boom", "crash", "oil_up", "oil_down") for a in (True, False)]
+    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
     with Pool() as pool:
         runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
     n = len(seeds)

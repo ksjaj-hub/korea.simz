@@ -35,7 +35,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import corp, industry, oil
+import commodity, corp, industry, oil
 from base import OWN
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
@@ -115,12 +115,13 @@ def step(w):
     gap = (w.level - 1) * 100
     industry.step(w)                                               # 환율과 수출 (K5)
     oil.step(w)                                                    # 국제유가와 유류세 (v17)
+    commodity.step(w)                                              # 곡물·금속 값 (v19)
     corp.step(w)                                                   # 기업 이익과 법인세 (v13)
     fx = 0.0 if industry.on(w) else FX * w.fx                      # K5를 켜면 환율 경로는 수입물가(w.p_imp)로 들어간다
     pi = w.expect + (KAPPA if industry.on(w) else KAPPA_V8) * gap - fx                               # 전망 대비 물가 상승률 (연율 %p)
     w.p_gap *= 1 + pi / 1200
     ramp = min(w.month, 12) / 12                                   # 인건비 전가는 1년에 걸쳐
-    w.p = w.p_gap * (1 + w.push * ramp) * w.p_imp * industry.vat(w) * w.p_oil   # 수입물가와 부가세는 K5, 유가·유류세는 v17
+    w.p = w.p_gap * (1 + w.push * ramp) * w.p_imp * industry.vat(w) * w.p_oil * w.p_cm   # 수입물가와 부가세는 K5, 유가·유류세는 v17, 곡물·금속은 v19
     w.p_path = (w.p_path + [w.p])[-13:]
     year_ago = w.p_path[0] if len(w.p_path) == 13 else 1.0
     w.cpi = CPI0 + (w.p / year_ago - 1) * 100
