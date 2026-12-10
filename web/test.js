@@ -28,7 +28,7 @@ const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, cou
   { c: { dsr: 0.5, rate: 2.75, scenario: "worry" }, seeds: 30, months: 24 },
   { c: { vat: 0.12, scenario: "export" }, seeds: 30, months: 24 }, { c: { budget: "spend", scenario: "won", auto: false }, seeds: 30, months: 24 },
   { c: { corp: 2, scenario: "chip" }, seeds: 30, months: 24 }, { c: { stx: -0.05, scenario: "boom" }, seeds: 30, months: 24 }, { c: { rate: 4.25, stx: 0.1, scenario: "crash", auto: false }, seeds: 30, months: 24 },
-  { c: { fuel: -25, scenario: "oil_up" }, seeds: 30, months: 24 }, { c: { shop_aid: 1, min_wage: 1.07 }, seeds: 30, months: 24 }, { c: { shop_aid: 2, budget: "spend", scenario: "worry", auto: false }, seeds: 30, months: 24 }, { c: { fuel: 10, budget: "spend", scenario: "oil_down", auto: false }, seeds: 30, months: 24 },
+  { c: { fuel: -25, scenario: "oil_up" }, seeds: 30, months: 24 }, { c: { rate: 3.75, scenario: "grain_up" }, seeds: 30, months: 24 }, { c: { corp: -1, budget: "spend", scenario: "metal_up", auto: false }, seeds: 30, months: 24 }, { c: { shop_aid: 1, min_wage: 1.07 }, seeds: 30, months: 24 }, { c: { shop_aid: 2, budget: "spend", scenario: "worry", auto: false }, seeds: 30, months: 24 }, { c: { fuel: 10, budget: "spend", scenario: "oil_down", auto: false }, seeds: 30, months: 24 },
   { c: { supply: 0.3, jongbu: "2027" }, seeds: 30, months: 24 }, { c: { prop_x: 1.5, gap: "allow", rate: 4.25, auto: false }, seeds: 30, months: 24 },
   { c: { jongbu: "none", supply: -0.5, scenario: "worry" }, seeds: 30, months: 24 }];
 const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: JSON.stringify(jobs), maxBuffer: 1e8 }));

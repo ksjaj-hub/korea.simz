@@ -338,7 +338,9 @@
           <option value="crash">주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
           <option value="oil_up">유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)</option>
           <option value="oil_down">유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)</option>
-        </select><div class="chips" id="scenChips"><button type="button" class="chip" data-v="none" title="평소 (특별한 일 없음)">평소</button><button type="button" class="chip" data-v="worry" title="경기가 나빠진다는 소문 (300만 가구가 처음 들음)">경기가 나빠진다는 소문</button><button type="button" class="chip" data-v="export" title="수출 급감 (세계 수요가 10% 줄어 그대로)">수출 급감</button><button type="button" class="chip" data-v="won" title="원화 약세 (환율이 10% 올라 그대로)">원화 약세</button><button type="button" class="chip" data-v="chip" title="반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)">반도체 불황</button><button type="button" class="chip" data-v="boom" title="주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)">주가 급등</button><button type="button" class="chip" data-v="crash" title="주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)">주가 급락</button><button type="button" class="chip" data-v="oil_up" title="유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)">유가 급등</button><button type="button" class="chip" data-v="oil_down" title="유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)">유가 급락</button></div>
+          <option value="grain_up">곡물 급등 (국제 곡물·식량 값이 석 달쯤에 걸쳐 30% 올라 그대로)</option>
+          <option value="metal_up">금속 급등 (철광석·구리 등 금속 값이 석 달쯤에 걸쳐 30% 올라 그대로)</option>
+        </select><div class="chips" id="scenChips"><button type="button" class="chip" data-v="none" title="평소 (특별한 일 없음)">평소</button><button type="button" class="chip" data-v="worry" title="경기가 나빠진다는 소문 (300만 가구가 처음 들음)">경기가 나빠진다는 소문</button><button type="button" class="chip" data-v="export" title="수출 급감 (세계 수요가 10% 줄어 그대로)">수출 급감</button><button type="button" class="chip" data-v="won" title="원화 약세 (환율이 10% 올라 그대로)">원화 약세</button><button type="button" class="chip" data-v="chip" title="반도체 불황 (반도체 수출 30%, 반도체 이익 60% 감소)">반도체 불황</button><button type="button" class="chip" data-v="boom" title="주가 급등 (코스피가 석 달쯤에 걸쳐 30% 올라 그대로)">주가 급등</button><button type="button" class="chip" data-v="crash" title="주가 급락 (코스피가 석 달쯤에 걸쳐 30% 내려 그대로)">주가 급락</button><button type="button" class="chip" data-v="oil_up" title="유가 급등 (두바이유 87.8달러가 석 달쯤에 걸쳐 30% 올라 그대로)">유가 급등</button><button type="button" class="chip" data-v="oil_down" title="유가 급락 (두바이유가 석 달쯤에 걸쳐 30% 내려 그대로)">유가 급락</button><button type="button" class="chip" data-v="grain_up" title="곡물 급등 (국제 곡물·식량 값이 석 달쯤에 걸쳐 30% 올라 그대로)">곡물 급등</button><button type="button" class="chip" data-v="metal_up" title="금속 급등 (철광석·구리 등 금속 값이 석 달쯤에 걸쳐 30% 올라 그대로)">금속 급등</button></div>
         <small class="hint open" id="scenHint" aria-live="polite"></small></div>
         <div class="ctl"><label class="check" style="margin-top:8px"><input type="checkbox" id="auto" checked> <span>중앙은행이 물가·경기·가계 빚을 보고 금리를 석 달마다 조정 (실제 자료로 추정한 규칙)</span></label></div><div class="ctl" data-k="budget">
         <label for="budget">정책으로 생긴 세수·지출 차이</label>
@@ -416,7 +418,7 @@
     </table></div>
     <ul class="sub">
       <li>범위는 운(시드)에 따른 범위만 보여줍니다. 규칙 숫자(매개변수)를 바꿨을 때 얼마나 흔들리는지는 sim/sensitivity.py(모리스 방법)로 따로 봤습니다: LTV 효과는 집값 속도, 금리 효과는 금리 반응과 집값 속도, 쿠폰 효과는 소문 규칙에 가장 민감합니다(v12).</li>
-      <li>없는 것: 이사·지역 이동, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 유가 말고 수입 원자재 값이 회사 비용에 주는 효과, 취약 자영업자와 가게 주인의 취업·창업 이동, 배당소득세·주식 양도세, 외국인 주식 자금, 빚내서 하는 주식 투자, 은행이 연체에 따라 대출을 줄이는 반응.</li>
+      <li>없는 것: 이사·지역 이동, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 전기·가스 요금, 할당관세 같은 원자재 대책, 원자재 값이 소득 계층마다 다르게 주는 물가 부담, 취약 자영업자와 가게 주인의 취업·창업 이동, 배당소득세·주식 양도세, 외국인 주식 자금, 빚내서 하는 주식 투자, 은행이 연체에 따라 대출을 줄이는 반응.</li>
       <li>자세한 내용: docs/model_spec.md, docs/validation_plan.md</li>
     </ul>
   </section>
@@ -447,7 +449,7 @@
     { k: "shut", name: "폐업률", unit: "%p", note: "열린 가게 중 이번 달 닫은 몫, 1년으로 환산 %", grade: "D", why: "평소 폐업률은 2025년 개인사업자 9.06%(국세청, A)에 맞췄습니다(C). 3달 평균 이익이 평소보다 10% 줄면 폐업 확률이 20% 늘고(D), 빚을 3달 못 내면 닫습니다. 닫은 가게는 6달 뒤 새 가게로 다시 엽니다(D).",
       limit: "자영업 대출 연체율이 모형은 0.06%로 실제 2.04%(취약 자영업자 12.68%)보다 훨씬 낮습니다. 빚 많고 소득 낮은 취약 자영업자를 아직 못 그려서, 연체는 결과에 넣지 않았습니다." },
     { k: "cpi", name: "물가 상승률", unit: "%p", note: "1년 전보다 %, 기준 경로는 2027년 한국은행 전망 2.4%", grade: "C", why: "중앙은행 반응 규칙은 한국 자료로 추정한 값(B, 허준영·오형석 2024)입니다. 경기 격차가 물가를 올리는 정도(0.2)와 환율 경로는 금리 1%p의 1년 효과(성장률 0.27%p, 물가 0.1~0.4%p, 한국은행)에 맞춘 값(C)입니다.",
-      limit: "환율이 10% 오르면 9달쯤 걸쳐 물가가 0.24%p 오릅니다(한국은행, B). 유가는 따로 없습니다. 기대 인플레이션과 임금이 물가·실업률을 따라가는 정도는 가정(D)입니다. 소득세 구간이 물가를 따라 오르지 않는 효과는 없습니다." },
+      limit: "환율이 10% 오르면 9달쯤 걸쳐 물가가 0.24%p 오릅니다(한국은행, B). 유가 10%에 0.15%p(KDI, B), 수입 곡물 값 10%에 0.25%p(연구 0.29~0.39, B/C, 내릴 때는 덜 내림), 금속 값 10%에 0.05%p(C/D)가 늦게 따라 오르고, 그 값을 회사가 다 못 넘긴 만큼 기업 이익과 법인세가 줄며, 수출 값에 얹은 만큼 수출량이 조금 줍니다(v17·v20). 기대 인플레이션과 임금이 물가·실업률을 따라가는 정도는 가정(D)입니다. 소득세 구간이 물가를 따라 오르지 않는 효과는 없습니다." },
   ];
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
@@ -600,7 +602,7 @@
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     $("changed").innerHTML = changed.length ? changed.map(t => `<span class="pill">${esc(t)}</span>`).join("") : `<span class="pill ghost">바꾼 정책 없음 (기준 세계 그대로)</span>`;
-    $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
+    $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락", grain_up: "곡물 급등", metal_up: "금속 급등" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     fresh();
     const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
     const last = k => r.series[k].diff[r.series[k].diff.length - 1];
