@@ -4,7 +4,7 @@
 const assert = require("assert"), fs = require("fs"), path = require("path"), { execFileSync } = require("child_process"), { chromium } = require("playwright"), serve = require("./serve.js");
 const sim = path.join(__dirname, "../sim");
 const near = (a, b, where) => {
-  if (a === null || b === null) return assert.strictEqual(a, b, `${where}: 화면 ${a} / 파이썬 ${b}`);
+  if (a === null || b === null || typeof a === "string") return assert.strictEqual(a, b, `${where}: 화면 ${a} / 파이썬 ${b}`);
   if (Array.isArray(a)) return a.forEach((x, i) => near(x, b[i], `${where}[${i}]`));
   if (typeof a === "object") return Object.keys(a).forEach(k => near(a[k], b[k], `${where}.${k}`));
   assert(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${where}: 화면 ${a} / 파이썬 ${b}`);
@@ -45,16 +45,26 @@ const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: 
       assert.strictEqual(zero(d), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 차이가 0이 아니다" : "바뀌었는데 차이가 모두 0이다"}`);
     }
   });
-  // 3. 장기 모드(K6): 화면의 인구·연금 경로 = 파이썬 longrun.run
-  const longs = [{}, { tfr: 1.5, migrate: 2, nps_rate: 0.15, nps_age: 67, nps_return: 0.05 }];
+  // 3. 장기 모드(K6·v19): 화면의 인구·연금·건보·장기요양·나라빚·지역 경로 = 파이썬 future.run. 24개월 정책 계속(lab)도 같은지
+  const fis = Array.from({ length: 24 }, (_, m) => -0.9 * (m + 1));       // 기초연금을 올린 것 같은 가짜 나라 살림 차이 (조원)
+  const longs = [[{}, null], [{ tfr: 1.5, migrate: 2, nps_rate: 0.15, nps_age: 67, nps_return: 0.05, prod: 0.5, hi_cap: 0.09, hi_sub: 0.2, care_share: 0.2, debt_rate: 0.04, fill: "debt" }, null],
+    [{}, { c: { basic: 45 }, fiscal: fis }], [{ fill: "debt" }, { c: { vat: 0.12, tax_shift: 0.01, pension: 0.11 }, fiscal: fis.map(x => -x) }]];
   const longPy = JSON.parse(execFileSync("python3", ["-c", `
-import json, sys, longrun
+import json, sys, base, longrun, future
+H = base.load(); C = future.micro(H)
 cs = json.loads(sys.stdin.read())
-print(json.dumps([{"base": longrun.run({}), "policy": longrun.run({**longrun.DEFAULT, **c})} for c in cs]))`], { cwd: sim, input: JSON.stringify(longs), maxBuffer: 1e8 }));
-  const longJs = await p.evaluate(async cs => { const out = []; for (const c of cs) out.push(await Lab.longrun(c)); return out; }, longs);
+out = []
+for c, l in cs:
+    if l: l["homes"] = H
+    out.append({"base": future.run({}, cells=C), "policy": future.run({**longrun.DEFAULT, **future.DEFAULT, **c}, cells=C, lab=l)})
+print(json.dumps(out))`], { cwd: sim, input: JSON.stringify(longs), maxBuffer: 1e8 }));
+  const longJs = await p.evaluate(async cs => { const out = []; for (const [c, l] of cs) out.push(await Lab.longrun(c, l)); return out; }, longs);
   longs.forEach((c, i) => near(longJs[i], longPy[i], `장기 모드 ${i}`));
   assert.strictEqual(longJs[0].base.empty, 2069, "장기 모드 기준 경로의 기금 소진 해가 예산정책처(2069년)와 다르다");
-  console.log("통과: 장기 모드(인구·국민연금 2072년까지)가 파이썬과 같아요");
+  assert.strictEqual(longJs[0].base.ltc_empty, 2030, "장기요양 준비금 소진 해가 기재부(2030년)와 다르다");
+  near(longJs[0].base.debt_ratio[5], 48.5, "2030년 국가채무 비율(계획 48.5%)");
+  assert(longJs[2].policy.debt_ratio[47] > longJs[2].base.debt_ratio[47], "기초연금을 올려 살림이 나빠졌는데 50년 뒤 빚이 늘지 않는다");
+  console.log("통과: 장기 모드(인구·연금·건강보험·장기요양·국가채무·지역, 24개월 정책 계속)가 파이썬과 같아요");
   assert.deepStrictEqual(errs, []);
   console.log(`통과: 실험실 ${jobs.length}가지 × 시드 30개, 브라우저 안 파이썬의 결과가 파이썬과 같고, 정책이 기준값이면 차이가 정확히 0이에요`);
   await b.close(); server.close();

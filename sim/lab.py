@@ -9,7 +9,7 @@
       python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       python3 lab.py stx=-0.05 scenario=boom   (v16: 증권거래세율 변화 %p, 주가 급등 boom·급락 crash)
       python3 lab.py fuel=-25 scenario=oil_up   (v17: 유류세 인하율 변화 %p, 유가 급등 oil_up·급락 oil_down)
-      python3 lab.py rate=3.5 scenario=grain_up   (v19: 곡물 급등 grain_up·금속 급등 metal_up, 국제 값 +30%)
+      python3 lab.py rate=3.5 scenario=grain_up   (v20: 곡물 급등 grain_up·금속 급등 metal_up, 국제 값 +30%)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
@@ -41,7 +41,7 @@ def world(homes, seed, c, months=24, rule=None):
         w.k_mood = stocks.SCENARIOS[c["scenario"]]
     elif c["scenario"] in oil.SCENARIOS:                  # 유가 급등(+30%)·급락(−30%) (v17)
         w.oil_mood = oil.SCENARIOS[c["scenario"]]
-    elif c["scenario"] in commodity.SCENARIOS:            # 곡물 급등·금속 급등(+30%) (v19)
+    elif c["scenario"] in commodity.SCENARIOS:            # 곡물 급등·금속 급등(+30%) (v20)
         commodity.scenario(w, c["scenario"])
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d

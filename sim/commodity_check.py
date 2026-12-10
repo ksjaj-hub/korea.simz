@@ -1,4 +1,4 @@
-"""곡물·금속 원자재(v19) 확인: 곡물 급등, 금속 급등, 곡물 급락(비대칭). 시드 20개 평균, 중앙은행 자동."""
+"""곡물·금속 원자재(v20) 확인: 곡물 급등, 금속 급등, 곡물 급락(비대칭). 시드 20개 평균, 중앙은행 자동."""
 import numpy as np
 from base import Policy, load
 from korea import build, step
