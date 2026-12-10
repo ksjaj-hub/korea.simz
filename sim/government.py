@@ -72,13 +72,13 @@ def step(w):
         return
     # 정책 때문에 달라진 나라 살림: 세수 변화 - 복지 지출 변화 - 쿠폰·지원금
     w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum() + getattr(w, "vat_extra", 0.0)   # 부가세 변화(K5)는 지난달 소비에서
-    w.gap += getattr(w, "corp_gap", 0.0) + getattr(w, "hold_gap", 0.0) + getattr(w, "stx_gap", 0.0) + getattr(w, "fuel_gap", 0.0)   # 유류세(v17)도. 법인세율·보유세 법을 바꿔 달라진 몫(v13·v14, 지난달에 정해진 것). 법인세율을 바꿔 달라진 법인세(v13, 지난달에 정해진 것). 경기로 달라진 몫은 살림에만
+    w.gap += getattr(w, "corp_gap", 0.0) + getattr(w, "hold_gap", 0.0) + getattr(w, "stx_gap", 0.0) + getattr(w, "fuel_gap", 0.0) + getattr(w, "shop_gap", 0.0)   # 자영업 이자 지원(v21)도. 유류세(v17)도. 법인세율·보유세 법을 바꿔 달라진 몫(v13·v14, 지난달에 정해진 것). 법인세율을 바꿔 달라진 법인세(v13, 지난달에 정해진 것). 경기로 달라진 몫은 살림에만
     if p.labor != "off":                                         # 회사가 내는 사회보험료 (K3)
         boss = w.earn * w.wage_frac
         tax = tax + boss * w.employer
         w.gap += (boss * (w.employer - w.employer0)).sum()
     w.treasury += w.treasury * w.rate / 1200                     # 쌓인 빚·흑자의 이자 (기준금리로 단순화, D)
-    w.treasury += tax.sum() - help_.sum() - w.gov - w.flow0 + getattr(w, "vat_extra", 0.0) + getattr(w, "corp_extra", 0.0) + getattr(w, "hold_extra", 0.0) + getattr(w, "stx_extra", 0.0) + getattr(w, "fuel_extra", 0.0)
+    w.treasury += tax.sum() - help_.sum() - w.gov - w.flow0 + getattr(w, "vat_extra", 0.0) + getattr(w, "corp_extra", 0.0) + getattr(w, "hold_extra", 0.0) + getattr(w, "stx_extra", 0.0) + getattr(w, "fuel_extra", 0.0) + getattr(w, "shop_extra", 0.0)
     if w.g0:
         w.gov = w.g0 + (w.gap if p.budget == "spend" else 0.0)  # 다음 달 정부 소비
         w.gov_level = w.gov / w.g0

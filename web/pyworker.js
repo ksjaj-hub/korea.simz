@@ -1,6 +1,6 @@
 // 브라우저 안의 파이썬(Pyodide)으로 sim 폴더의 엔진을 그대로 돌리는 일꾼. 화면(lab.js)이 여러 개를 띄워 시드를 나눠 맡긴다.
 // 파이썬 엔진이 유일한 원본이라 화면용 엔진을 따로 맞출 필요가 없다.
-const FILES = ["base.py", "korea.py", "company.py", "government.py", "housing.py", "rate.py", "rumor.py", "school.py", "tax.py", "welfare.py", "labor.py", "money.py", "industry.py", "corp.py", "estate.py", "stocks.py", "oil.py", "lab.py", "homes.csv",
+const FILES = ["base.py", "korea.py", "company.py", "government.py", "housing.py", "rate.py", "rumor.py", "school.py", "tax.py", "welfare.py", "labor.py", "money.py", "industry.py", "corp.py", "estate.py", "stocks.py", "oil.py", "self_emp.py", "lab.py", "homes.csv",
   "longrun.py", "people/by_age.csv", "people/mortality.csv", "people/fertility.csv", "people/migration.csv", "people/components.csv",
   "future.py", "people/regions.csv", "people/sido.csv"];
 let ready;

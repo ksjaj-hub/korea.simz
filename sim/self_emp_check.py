@@ -1,0 +1,53 @@
+"""자영업(v21) 확인: 가게 수·매출·대출·폐업·연체를 공식 통계와 비교하고, 금리·최저임금·소비·수출·유가·이자 지원이 가게에 어떻게 번지는지 본다.
+실행: python3 self_emp_check.py   (코어 4개로 약 3분)"""
+import numpy as np
+from multiprocessing import Pool
+from base import Policy, load
+from korea import build, run
+import lab, self_emp
+
+homes = load()
+SEEDS = range(1, 21)
+KEYS = ("shop", "shut", "shop_late", "demand", "jobless", "output", "fiscal", "cpi")
+lab.SERIES = tuple(dict.fromkeys(lab.SERIES + KEYS))
+
+
+def one(args):
+    seed, c = args
+    return lab.world(homes, seed, c)
+
+
+def diff(pool, c, base=None):
+    c = {**lab.BASE, **c}
+    b = {**lab.BASE, **(base or {"auto": c["auto"]})}
+    x = pool.map(one, [(s, b) for s in SEEDS])
+    y = pool.map(one, [(s, c) for s in SEEDS])
+    d = {k: np.mean([np.array(q["series"][k]) - np.array(p["series"][k]) for p, q in zip(x, y)], 0) for k in KEYS}
+    spend = np.mean([[(q["spent"][g] - p["spent"][g]) / p["spent"][g] * 100 for g in range(5)] for p, q in zip(x, y)], 0)
+    return d, spend
+
+
+def show(name, d, spend):
+    print(f"{name:<22} 가게 이익 1년 {d['shop'][11]:+.1f}% 2년 {d['shop'][23]:+.1f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 연체율 {d['shop_late'][:12].mean():+.2f}%p, "
+          f"소비 1년 {d['demand'][11]:+.2f}%p, 생산 1년 {d['output'][11]:+.2f}%p, 실업률 최대 {max(d['jobless'], key=abs):+.2f}%p, 2년 살림 {d['fiscal'][-1]:+.1f}조, "
+          f"분위별 2년 소비 " + " ".join(f"{v:+.2f}" for v in spend))
+
+
+if __name__ == "__main__":
+    w = build(homes, 1, None, None, None)
+    s = w.shop_ids
+    print(f"가게 주인 집 {w.shop_n * w.scale:.0f}만 (실제 자영업자 578.4만), 그중 고용원 있는 가게 {(w.shop_lab > 0).mean() * 100:.1f}% (실제 25.6%)")
+    print(f"가게 1년 매출 평균 {w.shop_R0.mean() * 12:,.0f}만원 (임차 소상공인 2억 1,200만), 열린 가게 1년 이익 평균 {w.shop_profit[w.shop_closed == 0].mean() * 12:,.0f}만원 (영업이익 4,800만, 이자 전)")
+    print(f"가게 대출 {w.shop_loan0.sum() * w.scale * 1e-4:,.0f}조 (자영업자 대출 1,095.5조 중 사업자대출 몫 어림 712조), 빌린 가게 {(w.shop_loan0 > 0).mean() * 100:.1f}% (320.1만/578.4만 = 55.3%)")
+    print(f"모형 전체 사업소득 중 가게 몫 {w.shop_biz.sum() / (w.income * w.share[:, 1]).sum() * 100:.1f}%, 소득 분위별 가게 주인 몫 " + " ".join(f"{((w.rank[s] == q).sum() / (w.rank == q).sum()) * 100:.0f}%" for q in range(5)))
+    with Pool(4) as pool:
+        runs = pool.map(one, [(s, lab.BASE) for s in SEEDS])
+        L = lambda k: np.mean([r["series"][k] for r in runs], 0)
+        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%, 비취약 0.77%, 취약 12.68%), 가게 이익 {L('shop').mean():.1f}")
+        print("\n정책·상황 하나만 바꿨을 때 (시드 20개 평균, 분위별 소비는 1~5분위)")
+        for name, c, base in (("금리 +1%p (고정)", dict(rate=4.25, auto=False), None), ("금리 −1%p (고정)", dict(rate=2.25, auto=False), None),
+                              ("최저임금 10,700원(+3.7%)", dict(min_wage=1.07), None), ("최저임금 +16.4%", dict(min_wage=round(1.032 * 1.164, 4)), None),
+                              ("경기 소문 300만 가구", dict(scenario="worry"), dict(scenario="none")), ("수출 급감", dict(scenario="export"), dict(scenario="none")),
+                              ("유가 +30%", dict(scenario="oil_up"), dict(scenario="none")), ("이자 지원 1%p", dict(shop_aid=1.0), None),
+                              ("이자 지원 1%p, 지출로", dict(shop_aid=1.0, budget="spend"), dict(budget="spend"))):
+            show(name, *diff(pool, c, base))
