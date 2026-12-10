@@ -2,8 +2,8 @@
 // 정책 세계는 브라우저 안의 파이썬(pyworker.js)이 sim/lab.py의 world()로 계산하고, 기준 세계는 미리 계산한 base_worlds.json을 쓴다.
 // 요약(summarize)은 sim/lab.py의 summarize와 같은 순서로 같은 값을 낸다.
 const Lab = (() => {
-  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, budget: "save", auto: true, scenario: "none" };
-  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi"];
+  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, shop_aid: 0, budget: "save", auto: true, scenario: "none" };
+  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut"];
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 
   // numpy.quantile(기본 linear)과 같은 값

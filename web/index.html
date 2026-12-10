@@ -235,8 +235,9 @@
       <button type="button" class="chip" data-preset="wage">최저임금 11,320원</button>
       <button type="button" class="chip" data-preset="tax">종부세 개정법</button>
       <button type="button" class="chip" data-preset="chip">반도체 불황 + 법인세 −1%p</button>
+      <button type="button" class="chip" data-preset="shop">경기 소문 + 가게 이자 지원 1%p</button>
     </div>
-    <div class="tabs" role="tablist"><button type="button" role="tab" class="tab" id="tab-money" aria-controls="pane-money" tabindex="0" data-tab="money" aria-selected="true"><span aria-hidden="true">💳</span>금리·대출<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-tax" aria-controls="pane-tax" tabindex="-1" data-tab="tax" aria-selected="false"><span aria-hidden="true">🧾</span>세금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-work" aria-controls="pane-work" tabindex="-1" data-tab="work" aria-selected="false"><span aria-hidden="true">🛠️</span>일자리·연금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-welfare" aria-controls="pane-welfare" tabindex="-1" data-tab="welfare" aria-selected="false"><span aria-hidden="true">🤝</span>복지·지원금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-home" aria-controls="pane-home" tabindex="-1" data-tab="home" aria-selected="false"><span aria-hidden="true">🏠</span>부동산<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-world" aria-controls="pane-world" tabindex="-1" data-tab="world" aria-selected="false"><span aria-hidden="true">🌏</span>상황·설정<i class="dot" hidden></i></button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" class="tab" id="tab-money" aria-controls="pane-money" tabindex="0" data-tab="money" aria-selected="true"><span aria-hidden="true">💳</span>금리·대출<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-tax" aria-controls="pane-tax" tabindex="-1" data-tab="tax" aria-selected="false"><span aria-hidden="true">🧾</span>세금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-work" aria-controls="pane-work" tabindex="-1" data-tab="work" aria-selected="false"><span aria-hidden="true">🛠️</span>일자리·가게<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-welfare" aria-controls="pane-welfare" tabindex="-1" data-tab="welfare" aria-selected="false"><span aria-hidden="true">🤝</span>복지·지원금<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-home" aria-controls="pane-home" tabindex="-1" data-tab="home" aria-selected="false"><span aria-hidden="true">🏠</span>부동산<i class="dot" hidden></i></button><button type="button" role="tab" class="tab" id="tab-world" aria-controls="pane-world" tabindex="-1" data-tab="world" aria-selected="false"><span aria-hidden="true">🌏</span>상황·설정<i class="dot" hidden></i></button></div>
     <div class="pane" role="tabpanel" id="pane-money" aria-labelledby="tab-money" data-pane="money"><div class="ctl" data-k="rate">
         <label for="rate">기준금리 <span class="val" id="rateV"></span></label>
         <input type="range" id="rate" min="0.5" max="6" step="0.25" value="3.25">
@@ -277,6 +278,10 @@
         <label for="pension">국민연금 보험료율 <span class="val" id="pensionV"></span></label>
         <input type="range" id="pension" min="0.09" max="0.13" step="0.005" value="0.095">
         <small class="hint">2026년 9.5%(근로자와 회사가 반씩). 연금 개혁으로 2033년까지 13%로 오릅니다. 59세 이하만 냅니다.</small>
+      </div><div class="ctl" data-k="shop_aid">
+        <label for="shop_aid">자영업 대출 이자 지원 <span class="val" id="shop_aidV"></span></label>
+        <input type="range" id="shop_aid" min="0" max="3" step="0.5" value="0">
+        <small class="hint">가게 사업자대출(약 712조, 가게의 55%가 빌림)의 이자를 정부가 이만큼 대신 냅니다. 1%p면 1년 약 7조원. 이자를 덜 내는 만큼 가게 이익이 늘고 폐업이 줄어듭니다.</small>
       </div></div><div class="pane" role="tabpanel" id="pane-welfare" aria-labelledby="tab-welfare" data-pane="welfare" hidden><div class="ctl" data-k="basic">
         <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
         <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
@@ -400,7 +405,7 @@
     </table></div>
     <ul class="sub">
       <li>범위는 운(시드)에 따른 범위만 보여줍니다. 규칙 숫자(매개변수)를 바꿨을 때 얼마나 흔들리는지는 sim/sensitivity.py(모리스 방법)로 따로 봤습니다: LTV 효과는 집값 속도, 금리 효과는 금리 반응과 집값 속도, 쿠폰 효과는 소문 규칙에 가장 민감합니다(v12).</li>
-      <li>없는 것: 이사·지역 이동, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 유가, 수입 원자재 값이 회사 비용에 주는 효과, 자영업자의 따로 된 장부, 배당소득세·주식 양도세, 외국인 주식 자금, 빚내서 하는 주식 투자, 은행이 연체에 따라 대출을 줄이는 반응.</li>
+      <li>없는 것: 이사·지역 이동, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 유가 말고 수입 원자재 값이 회사 비용에 주는 효과, 취약 자영업자와 가게 주인의 취업·창업 이동, 배당소득세·주식 양도세, 외국인 주식 자금, 빚내서 하는 주식 투자, 은행이 연체에 따라 대출을 줄이는 반응.</li>
       <li>자세한 내용: docs/model_spec.md, docs/validation_plan.md</li>
     </ul>
   </section>
@@ -426,13 +431,17 @@
       limit: "쓴 돈을 물가로 나눈 실제 소비입니다. 소비가 금리에 반응하는 정도(늘어난 이자의 절반만큼 덜 씀)는 가정이고, 소문 규칙도 가정입니다. 실업이 늘면 모두 덜 쓰고(실업률 1%p에 0.5%) 일감이 줄어 덜 번 돈의 절반만큼 덜 쓰는 것도 가정(D)입니다." },
     { k: "kospi", name: "주가 (코스피)", unit: "%", note: "시작 = 100, 2026년 12월 5,000 언저리", grade: "D", why: "주가 = 상황 × 기업 이익(12달 평균) × (1 − 4% × 기준금리 변화)를 달마다 3분의 1씩 따라갑니다. 금리 반응은 미국 연구(B), 나머지는 가정(D)입니다. 가계 현금의 38.6%가 주식·펀드(한국은행 자금순환, A)이고 금융자산이 많은 집일수록 많이 갖습니다(D).",
       limit: "평가이익의 1.3%를 1년에 걸쳐 더 씁니다(한국은행 2026, A/B). 현금이 모자라면 빚보다 먼저 주식을 팔고, 집 살 돈에도 주식이 들어갑니다. 새로 주식을 사거나 배당을 받는 일, 외국인 자금, 신용융자(빚투)는 없습니다. 주가는 예측이 아니라 가정한 상황입니다." },
+    { k: "shop", name: "자영업 이익", unit: "%", note: "가게 주인 집 578만의 가게 이익 합, 평소 = 100", grade: "D", why: "가게마다 매출은 그 산업의 경기(산업연관표, A)를 따르고, 비용은 재료·월세·인건비·이자입니다. 이익률 22.6%·월세 6.3%(상가건물임대차 실태조사 2025, A), 고용원 있는 가게 25.6%(A), 사업자대출 712조(1,095.5조의 65%, 몫은 어림 D), 변동금리 65.5%(B), 최저임금이 1% 오르면 가게 고용원 임금 0.5% 오름(D).",
+      limit: "모형 전체 사업소득의 51%만 가게 이익으로 움직이고 나머지는 그대로입니다. 가게 사이 경쟁, 배달 수수료, 가게 주인이 회사에 취직하는 일은 없습니다. 금리 1%p의 1년 생산 효과가 자영업 경로까지 더해져 −0.40%로 한국은행 추정(0.27)보다 큽니다." },
+    { k: "shut", name: "폐업률", unit: "%p", note: "열린 가게 중 이번 달 닫은 몫, 1년으로 환산 %", grade: "D", why: "평소 폐업률은 2025년 개인사업자 9.06%(국세청, A)에 맞췄습니다(C). 3달 평균 이익이 평소보다 10% 줄면 폐업 확률이 20% 늘고(D), 빚을 3달 못 내면 닫습니다. 닫은 가게는 6달 뒤 새 가게로 다시 엽니다(D).",
+      limit: "자영업 대출 연체율이 모형은 0.06%로 실제 2.04%(취약 자영업자 12.68%)보다 훨씬 낮습니다. 빚 많고 소득 낮은 취약 자영업자를 아직 못 그려서, 연체는 결과에 넣지 않았습니다." },
     { k: "cpi", name: "물가 상승률", unit: "%p", note: "1년 전보다 %, 기준 경로는 2027년 한국은행 전망 2.4%", grade: "C", why: "중앙은행 반응 규칙은 한국 자료로 추정한 값(B, 허준영·오형석 2024)입니다. 경기 격차가 물가를 올리는 정도(0.2)와 환율 경로는 금리 1%p의 1년 효과(성장률 0.27%p, 물가 0.1~0.4%p, 한국은행)에 맞춘 값(C)입니다.",
       limit: "환율이 10% 오르면 9달쯤 걸쳐 물가가 0.24%p 오릅니다(한국은행, B). 유가는 따로 없습니다. 기대 인플레이션과 임금이 물가·실업률을 따라가는 정도는 가정(D)입니다. 소득세 구간이 물가를 따라 오르지 않는 효과는 없습니다." },
   ];
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -441,6 +450,7 @@
     $("vatV").textContent = Math.round(c.vat * 100) + "%" + (Math.abs(c.vat - Lab.BASE.vat) < 1e-9 ? " (기준)" : "");
     $("stxV").textContent = c.stx ? (0.2 + c.stx).toFixed(2) + "% (" + (c.stx > 0 ? "+" : "−") + Math.abs(c.stx).toFixed(2) + "%p)" : "0.20% (기준)";
     $("fuelV").textContent = c.fuel ? `휘발유 ${Math.min(Math.max(15 + c.fuel, 0), 30)}%·경유 ${Math.min(Math.max(25 + c.fuel, 0), 30)}%` : "휘발유 15%·경유 25% (기준)";
+    $("shop_aidV").textContent = c.shop_aid ? c.shop_aid.toFixed(1) + "%p" : "없음 (기준)";
     $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
     $("supplyV").textContent = Math.abs(c.supply) < 1e-9 ? "예정대로 (기준)" : (c.supply > 0 ? "+" : "−") + Math.round(Math.abs(c.supply) * 100) + "%";
     $("prop_xV").textContent = c.prop_x.toFixed(1) + "배" + (Math.abs(c.prop_x - 1) < 1e-9 ? " (기준)" : "");
@@ -453,7 +463,7 @@
     $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "shop_aid", "supply", "prop_x", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
@@ -489,7 +499,7 @@
   document.querySelector(".panel").addEventListener("input", mark);
   document.querySelector(".panel").addEventListener("change", mark);
   document.getElementById("long").addEventListener("input", mark);
-  const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" } };
+  const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" }, shop: { scenario: "worry", shop_aid: 1 } };
   document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
     setBase(); for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) $(k).value = v;
     labels(); mark(); go(true);
@@ -545,7 +555,7 @@
 </svg>`;
   }
   // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
-  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5 };
+  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5, shop: 5, shut: 1 };
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
   const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
@@ -572,7 +582,7 @@
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
     const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
-      c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`,
+      c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`, c.shop_aid && `자영업 대출 이자 지원 ${c.shop_aid}%p`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
@@ -615,7 +625,7 @@
   }
 
   $("go").addEventListener("click", () => go(true));
-  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("shop_aid").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6)
