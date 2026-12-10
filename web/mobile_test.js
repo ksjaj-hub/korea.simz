@@ -13,7 +13,7 @@ const assert = require("assert"), { chromium } = require("playwright"), serve = 
   const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tables: [...document.querySelectorAll(".tablewrap")].map(t => t.scrollWidth - t.clientWidth),
     cards: [...document.querySelectorAll("[data-result]")].map(c => !!c.querySelector(".grade") && /한계/.test(c.innerText)) }));
   assert(r.wide <= 360, `가로로 ${r.wide}px까지 넘친다`); assert(r.tables.every(x => x <= 0), "표가 넘친다");
-  assert(r.cards.length === 9 && r.cards.every(Boolean), "결과 카드에 근거 등급이나 한계가 없다");
+  assert(r.cards.length === 11 && r.cards.every(Boolean), "결과 카드에 근거 등급이나 한계가 없다");
   // 장기 모드(v19): 그래프 12개, 24개월 정책을 50년에 이어 붙였다는 줄
   await p.waitForFunction(() => /24개월 정책 계속/.test(document.getElementById("longRegion").textContent), null, { timeout: 120000 });
   const L = await p.evaluate(() => ({ n: document.querySelectorAll("[data-long]").length, wide: document.documentElement.scrollWidth }));

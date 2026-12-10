@@ -16,6 +16,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(jongbu="none", prop_x=0.5, supply=-0.5, gap_ban=False), None),
          (None, Policy(stocks="off"), None), (("worry", 1.0, 1000), Policy(stx=0.1, shock=2, auto_rate=False, budget="spend"), None), (("hope", 0.9, 300), Policy(stx=-0.2, ltv=(0.8, 0.8)), None),
          (None, Policy(oil="off"), None), (None, Policy(commodity="off"), None), (("worry", 1.0, 1000), Policy(fuel_cut=-25, budget="spend"), None), (None, Policy(fuel_cut=15, shock=1, auto_rate=False), None),
+         (None, Policy(selfemp="off"), None), (("worry", 1.0, 1000), Policy(shop_aid=2, shock=2, auto_rate=False, budget="spend"), None), (None, Policy(min_wage=1.3, shop_aid=-1), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
