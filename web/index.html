@@ -377,20 +377,31 @@
  </div>
 
 <section class="card wide" id="long" aria-label="장기 모드">
-    <div class="head"><h2>50년 뒤: 인구와 국민연금 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금 급여가 늘어나는 속도는 국회예산정책처 전망에 맞춘 값(C)입니다.">근거 등급 C</span></div>
-    <p class="sub">위의 24개월 실험과 따로, 한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위)와 국회예산정책처 국민연금 전망(2026년 6월: 2050년 적자, 2069년 소진)을 다시 그립니다.</p>
+    <div class="head"><h2>50년 뒤: 인구·연금·건강보험·나라빚 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금·건강보험·장기요양 지출이 늘어나는 속도는 국회예산정책처·기획재정부 전망에 맞춘 값(C)입니다. 2031년 뒤 생산성은 가정(D)입니다.">근거 등급 C</span></div>
+    <p class="sub">한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위), 국회예산정책처 국민연금 전망(2026년 6월: 2069년 소진), 기획재정부 장기재정전망(2025년 9월: 2065년 건강보험·장기요양 적자)을 다시 그립니다. 국가채무는 2030년까지 정부 계획을 따르고 그 뒤를 모형이 셉니다. <b>예측이 아니라 가정한 규칙에서 나온 그림</b>입니다.</p>
     <div class="controls">
       <div><label for="tfr">2040년 합계출산율 <span class="val" id="tfrV"></span></label><input type="range" id="tfr" min="0.6" max="2.0" step="0.05" value="1.05"><small>2026년부터 2040년까지 서서히 바뀝니다. 2025년은 0.65</small></div>
       <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로</small></div>
       <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
       <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
       <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
+      <div><label for="prod">2031년 뒤 생산성 상승 <span class="val" id="prodV"></span></label><input type="range" id="prod" min="-0.5" max="1.5" step="0.1" value="0"><small>실질 임금과 GDP가 함께 바뀝니다. 기준은 1.3%→0.8%(가정 D)</small></div>
+      <div><label for="hi_cap">건강보험료율 상한 <span class="val" id="hi_capV"></span></label><input type="range" id="hi_cap" min="0.072" max="0.12" step="0.002" value="0.08"><small>2027년 7.19%에서 해마다 1%씩 이 값까지. 법정 상한은 8%</small></div>
+      <div><label for="hi_sub">건강보험 정부지원 <span class="val" id="hi_subV"></span></label><input type="range" id="hi_sub" min="0.10" max="0.24" step="any" value="0.1431"><small>보험료 수입 대비. 2025년 실제 14.3%, 법은 20%</small></div>
+      <div><label for="care_share">장기요양 보험료 (건강보험료 대비) <span class="val" id="care_shareV"></span></label><input type="range" id="care_share" min="0.10" max="0.30" step="0.001" value="0.139"><small>2027년 13.90% (소득의 0.9994%)</small></div>
+      <div><label for="debt_rate">국채 평균 금리 <span class="val" id="debt_rateV"></span></label><input type="range" id="debt_rate" min="0.01" max="0.06" step="0.0025" value="0.03"><small>2025년 실제 이자 ÷ 국고채 2.6%, 2026년 조달 2.8~3.9%</small></div>
+      <div><label for="fill">기금이 바닥난 뒤 모자라는 돈</label><select id="fill"><option value="none">기금 장부에만 둠 (기재부 전망과 같게)</option><option value="debt">나라가 빌려서 메움 (국가채무에 더함)</option></select><small>국민연금·건강보험·장기요양 모두</small></div>
+      <div><label class="check"><input type="checkbox" id="carry" checked> <span>위 24개월 실험의 정책을 50년 계속 (세금·지원금·부가세·법인세 등)</span></label><small id="carryV"></small></div>
     </div>
     <div class="buttons"><button id="longReset" class="ghost">장기 모드 기준값으로</button><small id="longStatus" class="num" aria-live="polite"></small></div>
     <p class="diff" id="longWhat"></p>
     <div class="grid" id="longCharts"></div>
-    <p class="limit"><b>근거:</b> 출산율·사망률·국제 이동은 통계청 장래인구추계 2022 중위 가정(A)입니다. 모형이 다시 그린 2072년 인구는 3,634만(통계청 3,622만), 65세 이상 1,743만(1,727만)입니다. 국민연금 보험료율 13%·소득대체율 43%·수급 나이는 2025년 개정법(A), 수익률 4.6%와 물가·임금 2030년까지는 예산정책처 가정(B)입니다. 수급자 한 명당 급여가 임금보다 빨리 느는 정도(성숙도)는 예산정책처의 2030년 급여 81.9조, 2049년 기금 정점, 2069년 소진에 맞춘 값(C)입니다.<br>
-    <b>한계:</b> 2031년 뒤 실질 임금 상승률(1.3%→0.8%)은 가정(D)입니다. 가입자는 18~59세 인구에 비례하고, 출산율이나 이민이 늘면 그만큼 일하는 사람과 보험료가 는다고 봅니다(고용률 변화 없음). 외국인도 내국인과 같은 비율로 가입한다고 봅니다. 수급 나이를 올려도 그 나이대 고용이 늘어나는 효과는 없습니다. 위의 24개월 실험(집·일자리·물가)과는 아직 이어지지 않습니다.</p>
+    <p class="diff" id="longRegion"></p>
+    <p class="limit"><b>근거:</b> 출산율·사망률·국제 이동은 통계청 장래인구추계 2022 중위 가정(A)입니다. 모형이 다시 그린 2072년 인구는 3,634만(통계청 3,622만), 65세 이상 1,743만(1,727만)입니다. 국민연금 보험료율 13%·소득대체율 43%·수급 나이는 2025년 개정법(A), 수익률 4.6%와 물가·임금 2030년까지는 예산정책처 가정(B)입니다. 수급자 한 명당 급여가 임금보다 빨리 느는 정도(성숙도)는 예산정책처의 2030년 급여 81.9조, 2049년 기금 정점, 2069년 소진에 맞춘 값(C)입니다.
+    건강보험은 2025년 결산(수입 102.9조, 지출 102.4조, 준비금 30.2조, A)에서 출발해 나이별 1인당 진료비(65세 미만 162만·65세 이상 576만원, A; 묶음 안 모양은 어림 D) × 인구로 지출이 늘고, 진료비가 임금보다 빨리 느는 정도는 기획재정부의 2065년 수지(GDP의 −2.99%)에 맞춘 값(C)입니다. 장기요양은 2025년 인정자 123.5만·나이별 인정률(B)로 인정자를 세고, 2065년 수지(−1.72%)에 맞췄습니다(C). 두 보험의 준비금 소진(모형 2031·2030년, 기재부 2033·2030년)은 점검용입니다.
+    국가채무는 2025년 결산 1,304.5조(49.0%), 2027년 예산 1,519.8조, 2030년 계획 1,734조와 관리재정수지 −2.9%(A)를 따르고, 2031년부터 나이 구조로 늘어나는 기초연금·건보 정부지원·장기요양 정부 몫·공무원·군인연금 적자(B)와 이자가 붙습니다. 지역은 통계청 시도별 장래인구추계(2052년까지, A)의 몫을 씁니다.
+    <b>24개월 엔진과 잇기:</b> 위 실험의 2만 2,500집 가구 장부를 가구주 나이 5칸 × 서울·그 밖으로 나눠 해마다 미래 인구 비율로 다시 셉니다. 그렇게 센 건강보험료 바탕과 소득세가 50년 장부의 보험료와 세수가 됩니다. 정책을 계속하면, 24개월 실험의 2년 나라 살림 차이는 2027년 빚에, 둘째 해 차이는 2028년부터 해마다(세금은 임금, 지원금은 물가, 부가세·법인세 등은 GDP를 따라) 더합니다.<br>
+    <b>한계:</b> 2031년 뒤 생산성(1.3%→0.8%)은 가정(D)이고, 그래서 성장률이 기재부(2065년 0.3%)보다 낮아 나라빚 비율이 기관 전망보다 높게 나옵니다(2065년 172%, 기재부 156%). 기재부와 같은 출발점에서 돌리면 차이는 더 큽니다(기재부는 재량지출이 GDP 대비 줄어든다고 봄, 모형은 그대로). 나이별 고용률은 2025년 그대로이고, 외국인도 내국인과 같다고 봅니다. 수급 나이를 올려도 고용이 늘지 않습니다. 건강보험 2026~2028년 적자는 건보공단 전망보다 작습니다(필수의료 투자 같은 정책 지출이 없음). 2052년 뒤 지역 몫은 그대로이고, 결혼·가구 분리는 없습니다. 24개월 실험의 경기 효과(일자리·물가)는 2년 나라 살림에만 들어가고 50년 성장률은 바꾸지 않습니다. 금리·LTV·쿠폰처럼 한 번의 충격인 정책은 2년 누적만 옮깁니다. 국민연금 보험료율 손잡이로 생긴 돈은 연금 기금 몫이라 뺍니다.</p>
   </section>
 
 <section class="card wide" id="evidence">
@@ -531,6 +542,8 @@
     try {
       const r = await Lab.experiment(c, n, done => { $("prog").style.width = (done / n * 100) + "%"; $("status").textContent = `계산 중 ${done}/${n}`; });
       draw(r, c, n);
+      lastLab = { c, fiscal: r.series.fiscal.diff.map(d => d[1]) };    // 50년 장기 모드에 이어 붙인다 (v19)
+      if ($("carry").checked) goLong(); else longLabels();
       $("status").textContent = `시드 ${n}개 · ${((performance.now() - t0) / 1000).toFixed(1)}초`;
     } catch (e) {
       $("status").textContent = "계산 실패: " + e.message + " · 새로고침해 보세요";
@@ -628,16 +641,27 @@
   const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("shop_aid").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
-  // 장기 모드(K6)
-  const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return"];
-  const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); if (Math.abs(c.tfr - 1.05) < 1e-9) c.tfr = null; return c; };
+  // 장기 모드(K6·v19)
+  const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
+  const LONG_BASE = { tfr: 1.05, migrate: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
+  let lastLab = null;                                                  // 마지막 24개월 실험: { c, fiscal(달마다 나라 살림 차이 중앙값) }
+  const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); for (const k of LONG_IDS) if (Math.abs(c[k] - LONG_BASE[k]) < 1e-4) c[k] = LONG_BASE[k];   // 기준값 근처면 정확히 기준값으로
+    if (c.tfr === 1.05) c.tfr = null; c.fill = $("fill").value; return c; };
+  const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
   function longLabels() {
-    const c = readLong();
+    const c = readLong(), base = k => Math.abs((c[k] ?? 1.05) - LONG_BASE[k]) < 1e-9;
     $("tfrV").textContent = c.tfr === null ? "1.05 (통계청 중위)" : c.tfr.toFixed(2);
     $("migrateV").textContent = `한 해 약 ${(5.5 * c.migrate).toFixed(1)}만 명` + (c.migrate === 1 ? " (기준)" : ` (${c.migrate}배)`);
-    $("nps_rateV").textContent = (c.nps_rate * 100).toFixed(1) + "%" + (Math.abs(c.nps_rate - 0.13) < 1e-9 ? " (현행법)" : "");
+    $("nps_rateV").textContent = pct(c.nps_rate) + (base("nps_rate") ? " (현행법)" : "");
     $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
-    $("nps_returnV").textContent = (c.nps_return * 100).toFixed(1) + "%" + (Math.abs(c.nps_return - 0.046) < 1e-9 ? " (기준)" : "");
+    $("nps_returnV").textContent = pct(c.nps_return) + (base("nps_return") ? " (기준)" : "");
+    $("prodV").textContent = c.prod ? (c.prod > 0 ? "+" : "−") + Math.abs(c.prod).toFixed(1) + "%p" : "그대로 (기준)";
+    $("hi_capV").textContent = pct(c.hi_cap, 1) + (base("hi_cap") ? " (법정 상한)" : "");
+    $("hi_subV").textContent = pct(c.hi_sub) + (base("hi_sub") ? " (2025년 실제)" : "");
+    $("care_shareV").textContent = pct(c.care_share, 2) + (base("care_share") ? " (2027년)" : "");
+    $("debt_rateV").textContent = pct(c.debt_rate, 2) + (base("debt_rate") ? " (기준)" : "");
+    const moved = lastLab && Lab.POLICIES.some(k => k !== "aid_who" && JSON.stringify(lastLab.c[k]) !== JSON.stringify(Lab.BASE[k]));
+    $("carryV").textContent = !lastLab ? "24개월 실험이 끝나면 이어 붙여요." : moved ? `지금 실험: 2년 나라 살림 ${fmt(lastLab.fiscal[lastLab.fiscal.length - 1], 1)}조` : "지금 실험은 정책을 바꾸지 않았어요 (기준과 같음).";
   }
   function lineChart(years, base, pol, name, unit, zeroLine) {
     const W = 320, H = 170, L = 40, R = 8, T = 8, B = 22, all = [...base, ...pol], lo = Math.min(...all, zeroLine ? 0 : Infinity), hi = Math.max(...all), pad = (hi - lo) * 0.08 || 1;
@@ -651,23 +675,35 @@
   }
   let longBusy = 0, longReady = false;
   async function goLong() {
-    const id = ++longBusy, c = readLong();
+    const id = ++longBusy, c = readLong(), lab = $("carry").checked ? lastLab : null;
+    longLabels();
     $("longStatus").textContent = longReady ? "계산 중" : "계산 준비 중 (처음 한 번은 파이썬을 내려받아 10초쯤 걸려요)";
     try {
-      const r = await Lab.longrun(c); longReady = true;
+      const r = await Lab.longrun(c, lab); longReady = true;
       if (id !== longBusy) return;
       const b = r.base, p = r.policy, last = b.year.length - 1, at = (x, y) => x[y - 2025];
-      const gone = x => x.empty ? `${x.empty}년` : "2072년까지 안 바닥남";
-      $("longWhat").innerHTML = `2072년 인구 <b class="num">${p.total[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.total[last].toFixed(0)}만)</span> · 65세 이상 <b class="num">${p.old_share[last].toFixed(1)}%</b> <span class="sub">(${b.old_share[last].toFixed(1)}%)</span> · 국민연금 기금 소진 <b class="num">${gone(p)}</b> <span class="sub">(${gone(b)})</span> · 2060년 보험료로 급여를 다 내려면 필요한 보험료율(부과방식 비용률) <b class="num">${at(p.cost, 2060).toFixed(1)}%</b> <span class="sub">(${at(b.cost, 2060).toFixed(1)}%)</span>`;
-      const charts = [["총인구", "만 명", "total"], ["65세 이상 비중", "%", "old_share"], ["국민연금 적립금", "조원, 명목", "fund", true], ["태어나는 아이", "만 명/년", "births"], ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"]];
+      const gone = (x, k = "empty") => x[k] ? `${x[k]}년` : "2072년까지 안 바닥남";
+      const v = (pv, bv, d = 1, u = "") => `<b class="num">${pv.toFixed(d)}${u}</b> <span class="sub">(기준 ${bv.toFixed(d)}${u})</span>`;
+      $("longWhat").innerHTML = `2072년 인구 ${v(p.total[last], b.total[last], 0, "만")} · 65세 이상 ${v(p.old_share[last], b.old_share[last], 1, "%")} · 국가채무 2072년 GDP의 ${v(p.debt_ratio[last], b.debt_ratio[last], 0, "%")}
+        · 국민연금 기금 소진 <b class="num">${gone(p)}</b> <span class="sub">(${gone(b)})</span> · 건강보험 준비금 소진 <b class="num">${gone(p, "hi_empty")}</b> <span class="sub">(${gone(b, "hi_empty")})</span>
+        · 장기요양 준비금 소진 <b class="num">${gone(p, "ltc_empty")}</b> <span class="sub">(${gone(b, "ltc_empty")})</span> · 2060년 국민연금 부과방식 비용률 ${v(at(p.cost, 2060), at(b.cost, 2060), 1, "%")}
+        · 2050년 건강보험 수지를 맞추는 보험료율 ${v(at(p.hi_need, 2050), at(b.hi_need, 2050), 1, "%")}`;
+      const charts = [["국가채무", "GDP 대비 %", "debt_ratio"], ["관리재정수지", "GDP 대비 %", "balance", true], ["국민연금 적립금", "조원, 명목", "fund", true],
+        ["건강보험 준비금", "조원, 명목", "hi_res", true], ["장기요양 준비금", "조원, 명목", "ltc_res", true], ["총인구", "만 명", "total"],
+        ["65세 이상 비중", "%", "old_share"], ["장기요양 인정자", "만 명", "ltc_who"], ["태어나는 아이", "만 명/년", "births"],
+        ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"], ["수도권 인구 몫", "%", "capital_share"]];
       $("longCharts").innerHTML = charts.map(([name, unit, k, z]) => `<section class="card" data-long="${k}"><div class="head"><h3>${name} <small>(${unit})</small></h3></div>
         <div class="legend"><span class="lb">기준(중위·현행법)</span><span class="lp">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
         <p class="diff">2050년 <b class="num">${at(p[k], 2050).toFixed(1)}</b> <span class="sub">(기준 ${at(b[k], 2050).toFixed(1)})</span> · 2072년 <b class="num">${p[k][last].toFixed(1)}</b> <span class="sub">(${b[k][last].toFixed(1)})</span></p></section>`).join("");
+      const top = p.sido_2052.slice(0, 3).map(([n, s]) => `${n} ${s.toFixed(1)}%`).join(", "), low = p.sido_2052.slice(-2).map(([n, s]) => `${n} ${s.toFixed(1)}%`).join(", ");
+      $("longRegion").innerHTML = `<b>지역:</b> 서울 인구 2025년 ${p.seoul[0].toFixed(0)}만 → 2072년 <b class="num">${p.seoul[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.seoul[last].toFixed(0)}만)</span>. 65세 이상 비중은 2072년 수도권 <b class="num">${p.capital_old[last].toFixed(1)}%</b>, 비수도권 <b class="num">${p.rest_old[last].toFixed(1)}%</b>. 2052년 가장 늙은 시도: ${top} · 가장 젊은 곳: ${low}.`
+        + (lab && p.carry.some(x => x) || (lab && p.carry_once) ? ` <b>24개월 정책 계속:</b> 2027년 빚 ${fmt(p.carry_once, 1)}조, 2050년 한 해 살림 ${fmt(at(p.carry, 2050), 1)}조.` : "");
       $("longStatus").textContent = "";
     } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }
   }
   for (const id of LONG_IDS) { $(id).addEventListener("input", longLabels); $(id).addEventListener("change", goLong); }
-  $("longReset").addEventListener("click", () => { $("tfr").value = 1.05; $("migrate").value = 1; $("nps_rate").value = 0.13; $("nps_age").value = 65; $("nps_return").value = 0.046; longLabels(); goLong(); });
+  $("fill").addEventListener("change", goLong); $("carry").addEventListener("change", goLong);
+  $("longReset").addEventListener("click", () => { for (const k of LONG_IDS) $(k).value = LONG_BASE[k]; $("fill").value = "none"; longLabels(); goLong(); });
   longLabels(); goLong();
 
   labels(); mark(); go();

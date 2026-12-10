@@ -67,15 +67,16 @@ const Lab = (() => {
     })));
     return summarize(base, pol);
   }
-  // 장기 모드(K6): 인구와 국민연금 2025~2072. 한 번에 0.1초도 안 걸려 일꾼 하나에 맡긴다
-  const LONG = { tfr: null, migrate: 1, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046 };
+  // 장기 모드(K6·v19): 인구·국민연금·건강보험·장기요양·국가채무·지역 2025~2072. 한 번에 1초도 안 걸려 일꾼 하나에 맡긴다.
+  // lab = { c: 24개월 실험의 정책, fiscal: 달마다 나라 살림 차이 중앙값 }을 주면 그 정책을 50년 계속한다
+  const LONG = { tfr: null, migrate: 1, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03, fill: "none" };
   let longNo = 0;
-  async function longrun(c) {
+  async function longrun(c, lab) {
     const w = (await start())[0], id = ++longNo;
     return new Promise(ok => {
       const on = e => { if (e.data.long !== id) return; w.removeEventListener("message", on); ok(e.data.out); };
       w.addEventListener("message", on);
-      w.postMessage({ long: id, c: { ...LONG, ...c } });
+      w.postMessage({ long: id, c: { ...LONG, ...c }, lab: lab || null });
     });
   }
   return { BASE, POLICIES, SERIES, LONG, summarize, experiment, longrun, baseOf, start, quantile };

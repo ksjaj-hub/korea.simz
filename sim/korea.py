@@ -41,7 +41,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.debt0, w.pay0 = w.debt.sum(), w.pay.sum()                 # 가계신용 격차의 기준 (money.py)
     w.u_ref, w.fear = None, 0.0                                  # 소비의 경기 반응 (v10)
     stocks.setup(w)                                              # 현금 일부를 주식으로 (v16). 시작 상태는 그대로
-    self_emp.setup(w)                                            # 가게 주인 집과 가게 (v19). 시작 상태의 소득은 그대로
+    self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
     government.start(w)
     return w
 

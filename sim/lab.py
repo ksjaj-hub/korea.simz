@@ -9,7 +9,7 @@
       python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       python3 lab.py stx=-0.05 scenario=boom   (v16: 증권거래세율 변화 %p, 주가 급등 boom·급락 crash)
       python3 lab.py fuel=-25 scenario=oil_up   (v17: 유류세 인하율 변화 %p, 유가 급등 oil_up·급락 oil_down)
-      python3 lab.py shop_aid=1 min_wage=1.07   (v19: 자영업 대출 이자 지원 %p)
+      python3 lab.py shop_aid=1 min_wage=1.07   (v21: 자영업 대출 이자 지원 %p)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
