@@ -662,8 +662,8 @@
     document.querySelectorAll("#charts .plot").forEach(el => hover(el, r.series[el.dataset.k], METRICS.find(x => x.k === el.dataset.k)));
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
     const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
-    $("groups").innerHTML = `<tr><th>소득 5분위</th><th>24개월 실질 소비 <small>(그 집 물가로)</small></th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
-      <tr><th>점유 형태</th><th>24개월 실질 소비</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
+    $("groups").innerHTML = `<tr><th>소득 5분위</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
+      <tr><th>점유 형태</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
   }
 
   $("go").addEventListener("click", () => go(true));
