@@ -8,7 +8,7 @@ Policy.welfare = "off"이고 spend = "off"이면 v5와 똑같이 움직인다(�
   spend는 다음 달 정부 소비를 그만큼 늘리거나 줄인다. 쌓인 빚(또는 흑자)에는 기준금리만큼 이자가 붙는다.
 """
 import numpy as np
-import welfare
+import basket, welfare
 
 FLOOR = np.array([82.1, 134.4, 171.5, 207.8])                    # 생계급여 월 기준 (2026년, 1~4인)
 HOME, GOV = 0.49, 0.19                                           # 명목 GDP 중 민간소비, 정부소비 몫 (2023년, B)
@@ -65,13 +65,15 @@ def step(w):
         w.coupon = p.coupon * w.people
     w.coupon = w.coupon + aid(w)
     help_ = help_ + w.coupon
+    ev = basket.voucher(w)                                       # 에너지바우처를 바꾼 차이 (v25)
+    help_ = help_ + ev
     w.net = w.earn - tax + help_
     w.spent_help = float(help_.sum())
     if p.welfare == "off" and p.spend == "off":
         w.treasury += tax.sum() - help_.sum()
         return
     # 정책 때문에 달라진 나라 살림: 세수 변화 - 복지 지출 변화 - 쿠폰·지원금
-    w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum() + getattr(w, "vat_extra", 0.0)   # 부가세 변화(K5)는 지난달 소비에서
+    w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum() + getattr(w, "vat_extra", 0.0) - float(np.sum(ev))   # 부가세 변화(K5)는 지난달 소비에서
     w.gap += getattr(w, "corp_gap", 0.0) + getattr(w, "hold_gap", 0.0) + getattr(w, "stx_gap", 0.0) + getattr(w, "fuel_gap", 0.0) + getattr(w, "shop_gap", 0.0) + getattr(w, "deal_gap", 0.0) + getattr(w, "div_gap", 0.0)   # 배당소득세(v24, 더 걷으면 +)도. 거래세(v22)도. 자영업 이자 지원(v21)도. 유류세(v17)도. 법인세율·보유세 법을 바꿔 달라진 몫(v13·v14, 지난달에 정해진 것). 법인세율을 바꿔 달라진 법인세(v13, 지난달에 정해진 것). 경기로 달라진 몫은 살림에만
     if p.labor != "off":                                         # 회사가 내는 사회보험료 (K3)
         boss = w.earn * w.wage_frac

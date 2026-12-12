@@ -50,7 +50,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
 
 def habit(w):
     """평소 생활비: 세금·보험료를 뗀 월소득에서 소득 분위별 몫(SHARE)만큼, 빚·월세·학원비를 먼저 낸 나머지 안에서."""
-    net = w.pay / 12 * (1 - w.tax_rate) + (w.grant + w.other if w.policy.welfare != "off" else 0)
+    net = w.pay / 12 * (1 - w.tax_rate) + (w.grant + w.other + basket.voucher(w) if w.policy.welfare != "off" else 0)   # 에너지바우처를 바꾼 차이도 (v25)
     return np.maximum(0.3 * net, np.minimum(SHARE[w.rank] * net, net - w.pay_usual) - w.rent_usual - w.fee_usual)
 
 
@@ -121,7 +121,7 @@ def step(w):
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):

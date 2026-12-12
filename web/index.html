@@ -236,6 +236,7 @@
       <button type="button" class="chip" data-preset="tax">종부세 개정법</button>
       <button type="button" class="chip" data-preset="cgt">양도세 중과 유예</button>
       <button type="button" class="chip" data-preset="elec">전기요금 10% 인상</button>
+      <button type="button" class="chip" data-preset="energy">전기·가스 10% 인상 + 바우처 2배</button>
       <button type="button" class="chip" data-preset="chip">반도체 불황 + 법인세 −1%p</button>
       <button type="button" class="chip" data-preset="shop">경기 소문 + 가게 이자 지원 1%p</button>
     </div>
@@ -284,6 +285,10 @@
         <label for="elec">전기요금 <span class="val" id="elecV"></span></label>
         <input type="range" id="elec" min="-10" max="30" step="5" value="0">
         <small class="hint">가정과 회사 요금을 같이 바꿉니다. 10%면 물가 +0.22%(가정 전기값이 바로, 회사가 물건 값에 얹는 몫이 석 달쯤 걸쳐, 연구 B). 한전은 1년 약 9.5조를 더 받습니다(나라 살림이 아니라 한전 몫). 연료비 몫이 큰 아래 분위의 실질 소비가 더 줄어듭니다.</small>
+      </div><div class="ctl" data-k="gas">
+        <label for="gas">도시가스 요금 <span class="val" id="gasV"></span></label>
+        <input type="range" id="gas" min="-10" max="30" step="5" value="0">
+        <small class="hint">가정과 회사 요금을 같이 바꿉니다. 10%면 물가 +0.16%(연구 B). 더 걷힌 요금(1년 약 2.5조)은 원가보다 싸게 팔아 쌓인 가스공사 미수금(2025년 말 13.9조)을 줄입니다. 난방비 몫이 큰 아래 분위가 더 부담합니다.</small>
       </div></div><div class="pane" role="tabpanel" id="pane-work" aria-labelledby="tab-work" data-pane="work" hidden><div class="ctl" data-k="min_wage">
         <label for="min_wage">최저임금 (시간당) <span class="val" id="min_wageV"></span></label>
         <input type="range" id="min_wage" min="1.032" max="1.332" step="0.01" value="1.032">
@@ -304,6 +309,10 @@
         <label for="child">아동수당 (한 달) <span class="val" id="childV"></span></label>
         <input type="range" id="child" min="0" max="30" step="1" value="10">
         <small class="hint">2026년 9세 미만 10만원(서울·수도권). 서울 밖은 5천~2만원 더 받습니다.</small>
+      </div><div class="ctl" data-k="voucher">
+        <label for="voucher">에너지바우처 <span class="val" id="voucherV"></span></label>
+        <input type="range" id="voucher" min="0" max="3" step="0.5" value="1">
+        <small class="hint">2026년엔 기초생활 수급 가구 중 노인·영유아·장애인 등이 있는 약 145만 가구에 1년 29.5만(1인)~70.1만원(4인 이상), 모두 약 0.54조. 배수를 바꾼 차이만 매달 나눠 줍니다. 전기·가스요금을 올릴 때 아래 분위 부담을 덜어 주는지 같이 보세요.</small>
       </div><div class="ctl" data-k="aid">
         <label for="aid">한 번 주는 지원금 (1인당) <span class="val" id="aidV"></span></label>
         <input type="range" id="aid" min="0" max="50" step="5" value="0">
@@ -479,7 +488,7 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, elec: +$("elec").value, div: $("div").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, elec: +$("elec").value, gas: +$("gas").value, voucher: +$("voucher").value, div: $("div").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -489,6 +498,8 @@
     $("stxV").textContent = c.stx ? (0.2 + c.stx).toFixed(2) + "% (" + (c.stx > 0 ? "+" : "−") + Math.abs(c.stx).toFixed(2) + "%p)" : "0.20% (기준)";
     $("fuelV").textContent = c.fuel ? `휘발유 ${Math.min(Math.max(15 + c.fuel, 0), 30)}%·경유 ${Math.min(Math.max(25 + c.fuel, 0), 30)}%` : "휘발유 15%·경유 25% (기준)";
     $("elecV").textContent = c.elec ? (c.elec > 0 ? "+" : "−") + Math.abs(c.elec) + "%" : "그대로 (기준)";
+    $("gasV").textContent = c.gas ? (c.gas > 0 ? "+" : "−") + Math.abs(c.gas) + "%" : "그대로 (기준)";
+    $("voucherV").textContent = c.voucher === 1 ? "2026년 금액 (기준)" : c.voucher === 0 ? "없앰" : `2026년의 ${c.voucher}배`;
     $("shop_aidV").textContent = c.shop_aid ? c.shop_aid.toFixed(1) + "%p" : "없음 (기준)";
     $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
     $("supplyV").textContent = Math.abs(c.supply) < 1e-9 ? "예정대로 (기준)" : (c.supply > 0 ? "+" : "−") + Math.round(Math.abs(c.supply) * 100) + "%";
@@ -503,7 +514,7 @@
     $("childV").textContent = c.child + "만원" + (c.child === Lab.BASE.child ? " (기준)" : "");
     $("aidV").textContent = c.aid ? c.aid + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "shop_aid", "supply", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "gas", "voucher", "shop_aid", "supply", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid"]) $(id).addEventListener("input", labels);
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
@@ -539,7 +550,7 @@
   document.querySelector(".panel").addEventListener("input", mark);
   document.querySelector(".panel").addEventListener("change", mark);
   document.getElementById("long").addEventListener("input", mark);
-  const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" }, cgt: { cgt: "relief" }, elec: { elec: 10 }, shop: { scenario: "worry", shop_aid: 1 } };
+  const PRESETS = { cut: { rate: 2.25 }, ltv: { ltv: 0.7 }, aid: { aid: 25, aid_who: "all" }, wage: { min_wage: 1.132 }, chip: { scenario: "chip", corp: -1 }, tax: { jongbu: "2027" }, cgt: { cgt: "relief" }, elec: { elec: 10 }, energy: { elec: 10, gas: 10, voucher: 2 }, shop: { scenario: "worry", shop_aid: 1 } };
   document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
     setBase(); for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) $(k).value = v;
     labels(); mark(); go(true);
@@ -623,7 +634,7 @@
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
-    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.elec && `전기요금 ${c.elec > 0 ? "+" : "−"}${Math.abs(c.elec)}%`, c.div !== Lab.BASE.div && ({ old: "배당소득세 2025년 법", all: "모든 배당 분리과세" })[c.div], c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.cgt !== Lab.BASE.cgt && "다주택 양도세 중과 유예", c.acq !== 1 && `취득세 ${c.acq}배`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+    const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.elec && `전기요금 ${c.elec > 0 ? "+" : "−"}${Math.abs(c.elec)}%`, c.gas && `도시가스 요금 ${c.gas > 0 ? "+" : "−"}${Math.abs(c.gas)}%`, c.voucher !== 1 && `에너지바우처 ${c.voucher}배`, c.div !== Lab.BASE.div && ({ old: "배당소득세 2025년 법", all: "모든 배당 분리과세" })[c.div], c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.cgt !== Lab.BASE.cgt && "다주택 양도세 중과 유예", c.acq !== 1 && `취득세 ${c.acq}배`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`, c.shop_aid && `자영업 대출 이자 지원 ${c.shop_aid}%p`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
@@ -667,7 +678,7 @@
   }
 
   $("go").addEventListener("click", () => go(true));
-  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("elec").value = 0; $("div").value = "2026"; $("shop_aid").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("cgt").value = "2026"; $("acq").value = 1; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("elec").value = 0; $("gas").value = 0; $("voucher").value = 1; $("div").value = "2026"; $("shop_aid").value = 0; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("cgt").value = "2026"; $("acq").value = 1; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)
