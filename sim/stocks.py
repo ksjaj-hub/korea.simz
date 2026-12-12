@@ -87,7 +87,8 @@ def target(w):
     w.k_profit += (lv - w.k_profit) / 12                          # 기업 이익은 12달 평균으로 본다
     d = w.rate - w.k_rate0
     cap = 1 - (tau(w) - TAX0) * TRADE0 / 4500 * turn(tau(w)) / DISC   # 거래세가 오르면 앞으로 낼 세금만큼 주가가 낮아진다 (회전율 = 거래대금 / 시가총액 4,500조)
-    return w.k_mood * max(w.k_profit, 0.05) ** EPS * (1 - RATE / 100 * d) * cap
+    import margin
+    return w.k_mood * max(w.k_profit, 0.05) ** EPS * (1 - RATE / 100 * d) * cap * margin.push(w)   # 빚투 사고팔기의 가격 압력 (v26)
 
 
 def step(w):
@@ -97,6 +98,8 @@ def step(w):
     if not on(w):
         return
     w.kospi += FOLLOW * (target(w) - w.kospi)
+    import margin
+    margin.step(w)                                                # 반대매매·신용 규모 (v26)
     t = tau(w)
     trade = TRADE0 / 12 * w.kospi ** TURN                         # 이번 달 거래대금 (조, 세율 2026년일 때)
     w.stx_extra = (t * trade * turn(t) - TAX0 * TRADE0 / 12) * 1e4 / w.scale   # 전망 경로 대비 세수 차이 (모형 금액)
