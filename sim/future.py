@@ -76,7 +76,7 @@ CIVIL = (-0.0041, -0.0084)                  # 공무원·군인연금 수지 / G
 ANCHOR = 2030                               # 이 해의 관리재정수지를 계획값에 맞춘다
 
 DEFAULT = dict(hi_cap=HI_CAP, hi_sub=HI_SUB0 / HI_PREM0, care_share=LTC_SHARE[2027], debt_rate=DEBT_RATE, fill="none")
-PERMANENT_GDP = ("vat", "corp", "stx", "fuel", "prop_x", "jongbu")    # 명목 GDP를 따라 계속되는 정책
+PERMANENT_GDP = ("vat", "corp", "stx", "fuel", "prop_x", "jongbu", "cgt", "acq", "div")    # 명목 GDP를 따라 계속되는 정책
 MICRO = ("tax_shift", "basic", "child", "min_wage")                     # 집마다 세금·지원금으로 다시 셀 수 있는 정책
 BANDS = [(20, 40), (40, 50), (50, 60), (60, 65), (65, 101)]             # ABM 가구주 나이 칸의 인구 범위
 

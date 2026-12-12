@@ -17,6 +17,9 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(stocks="off"), None), (("worry", 1.0, 1000), Policy(stx=0.1, shock=2, auto_rate=False, budget="spend"), None), (("hope", 0.9, 300), Policy(stx=-0.2, ltv=(0.8, 0.8)), None),
          (None, Policy(oil="off"), None), (None, Policy(commodity="off"), None), (("worry", 1.0, 1000), Policy(fuel_cut=-25, budget="spend"), None), (None, Policy(fuel_cut=15, shock=1, auto_rate=False), None),
          (None, Policy(selfemp="off"), None), (("worry", 1.0, 1000), Policy(shop_aid=2, shock=2, auto_rate=False, budget="spend"), None), (None, Policy(min_wage=1.3, shop_aid=-1), None),
+         (None, Policy(deal="off"), None), (("hope", 0.9, 300), Policy(cgt="relief", acq_x=0.5, gap_ban=False), None), (("hope", -1.0, 1000), Policy(acq_x=3, shock=2, auto_rate=False, budget="spend"), None), (("worry", 1.0, 1000), Policy(cgt="relief", acq_x=2, jongbu_x=3), None),
+         (None, Policy(basket="off"), None), (("worry", 1.0, 1000), Policy(elec=30, budget="spend"), None), (None, Policy(elec=-10, shock=1, auto_rate=False), None),
+         (None, Policy(dividend="off"), None), (("worry", 1.0, 1000), Policy(div_law="old", budget="spend"), None), (("hope", 0.9, 300), Policy(div_law="all", stx=-0.1), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
@@ -30,7 +33,7 @@ for seed in range(1, 6):
             step(w)
             assert homes_of() == owners, "집 수가 변했다"
             assert np.array_equal(stock(), worth), "집이 생기거나 사라졌다"
-            assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow + w.lease.sum() - lease - w.tax_flow + w.stock_flow), "현금이 안 맞는다"
+            assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow + w.lease.sum() - lease - w.tax_flow + w.stock_flow - w.deal_flow - w.div_flow), "현금이 안 맞는다"
             t = w.lord >= 0                                          # 다주택자의 보증금 빚 = 그 집 세입자들의 보증금 (v14)
             assert np.allclose(w.lease, np.bincount(w.lord[t], weights=w.deposit[t], minlength=w.n)), "보증금 빚이 안 맞는다"
             assert np.array_equal(w.units, np.bincount(w.lord[t], minlength=w.n)), "세 놓은 집 수가 안 맞는다"

@@ -33,7 +33,7 @@
 """
 import numpy as np
 from base import OWN, JEONSE, SEOUL, dice
-import stocks
+import deal, stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
 EXTRA = 0.34                # 집주인 1가구당 더 가진 집 (1.34호 - 1, A)
@@ -270,6 +270,7 @@ def sell_unit(w, j, t, v, loan):
     w.lease[L] -= dt
     w.units[L] -= 1
     w.value[j] = w.unit_value[t]
+    w.basis[j], w.got[j] = v, w.month                             # 산 값과 산 달 (v22)
     if j == t:                                   # 사는 집을 그대로 산다
         w.deposit_flow += dt
     else:
@@ -278,8 +279,11 @@ def sell_unit(w, j, t, v, loan):
             w.lease[lj] += dt - dj
         w.deposit_flow += dj
         w.lord[t], w.unit_value[t] = lj, w.unit_value[j]
+        w.ubasis[t], w.ugot[t] = w.ubasis[j], w.ugot[j]
+        w.adj[t], w.adj[j] = w.adj[j], w.adj[t]                  # 집과 함께 옮긴다 (v22)
         w.jbase[t] = dt / w.J[w.region[t]]
     w.lord[j], w.unit_value[j] = -1, 0.0
+    w.ubasis[j] = 0.0
     w.deposit[j] = 0.0
     w.tenure[j], w.rent_usual[j], w.first[j] = OWN, 0.0, False
     owe(w, [L] + ([lj] if lj >= 0 and j != t else []))
@@ -304,12 +308,13 @@ def gap(w, k, seller, worth, stock):
     free = np.ones(len(inv), bool)
     for s, v in zip(seller, worth):
         dep = min(jr * v, v - min(w.debt[s], v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
-        ok = np.flatnonzero(free & (power >= v - dep) & (inv != s))
+        ok = np.flatnonzero(free & (power >= v - dep + deal.acq_more(w, v, inv, s)) & (inv != s))   # 취득세를 더 내야 하면 (v22)
         if len(ok) == 0:
             continue
         x = ok[np.argmin(power[ok])]
         free[x] = False
         I = inv[x]
+        deal.trade(w, I, s, v, s, 2)             # 거래세 (v22)
         repay = min(w.debt[s], v)
         w.cash[s] += v - repay - dep
         w.debt[s] -= repay
@@ -319,6 +324,7 @@ def gap(w, k, seller, worth, stock):
         w.lease[I] += dep
         w.units[I] += 1
         w.unit_value[s], w.value[s] = w.value[s], 0.0
+        w.ubasis[s], w.ugot[s], w.basis[s] = v, w.month, 0.0      # 산 값과 산 달 (v22)
         w.tenure[s], w.deposit[s], w.lord[s] = JEONSE, dep, I
         w.jbase[s] = dep / w.J[k]
         w.deposit_flow -= dep

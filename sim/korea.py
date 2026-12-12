@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import commodity, company, corp, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, commodity, company, corp, deal, dividend, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -23,7 +23,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); money.setup(w); oil.setup(w); commodity.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); corp.setup(w); government.setup(w); school.setup(w); estate.setup(w)
+    housing.setup(w); rate.setup(w); money.setup(w); basket.init(w); oil.setup(w); commodity.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); corp.setup(w); government.setup(w); school.setup(w); estate.setup(w); deal.setup(w)
     labor.wages(w); welfare.setup(w)
     w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
     labor.firms(w); tax.setup(w)
@@ -40,8 +40,10 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
     w.debt0, w.pay0 = w.debt.sum(), w.pay.sum()                 # 가계신용 격차의 기준 (money.py)
     w.u_ref, w.fear = None, 0.0                                  # 소비의 경기 반응 (v10)
+    basket.setup(w)                                              # 분위마다 품목 몫 (v23)
     stocks.setup(w)                                              # 현금 일부를 주식으로 (v16). 시작 상태는 그대로
     self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
+    dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
     government.start(w)
     return w
 
@@ -91,6 +93,7 @@ def household(w):
     if estate.on(w):                                             # 그해 더(덜) 낼 보유세만큼 덜(더) 쓴다 (v14)
         want = want - w.hold_cut
     want = want + stocks.wealth(w)                               # 주가 평가이익의 일부를 쓴다 (v16)
+    want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
     stocks.cover(w, None, pay + rent + want - w.net)             # 현금이 모자라면 주식부터 판다 (v16)
@@ -100,6 +103,7 @@ def household(w):
     spend = np.minimum(want, np.maximum(have, 0))
     w.learn += np.minimum(w.fee, spend)
     w.spent += spend
+    w.spent_real += spend / basket.own(w)                        # 그 집 물가로 나눈 실제 양 (v23, 화면의 분위별 소비)
     w.vat_extra = industry.vat_gap(w, spend)                     # 부가세율을 바꿔 더(덜) 걷는 돈 (K5, 정부가 다음 달 센다)
     w.cash = np.maximum(have, 0) - spend
     w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
@@ -112,12 +116,12 @@ def step(w):
     w.month += 1
     for v in w.outside:
         v.step(w)
-    rumor.step(w); stocks.step(w); company.step(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); household(w); money.step(w); rate.step(w)
+    rumor.step(w); stocks.step(w); company.step(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); dividend.step(w); household(w); money.step(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
