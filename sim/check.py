@@ -18,7 +18,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(oil="off"), None), (None, Policy(commodity="off"), None), (("worry", 1.0, 1000), Policy(fuel_cut=-25, budget="spend"), None), (None, Policy(fuel_cut=15, shock=1, auto_rate=False), None),
          (None, Policy(selfemp="off"), None), (("worry", 1.0, 1000), Policy(shop_aid=2, shock=2, auto_rate=False, budget="spend"), None), (None, Policy(min_wage=1.3, shop_aid=-1), None),
          (None, Policy(deal="off"), None), (("hope", 0.9, 300), Policy(cgt="relief", acq_x=0.5, gap_ban=False), None), (("hope", -1.0, 1000), Policy(acq_x=3, shock=2, auto_rate=False, budget="spend"), None), (("worry", 1.0, 1000), Policy(cgt="relief", acq_x=2, jongbu_x=3), None),
-         (None, Policy(basket="off"), None), (("worry", 1.0, 1000), Policy(elec=30, budget="spend"), None), (None, Policy(elec=-10, shock=1, auto_rate=False), None), (None, Policy(gas=30, voucher=3, budget="spend"), None), (("worry", 1.0, 1000), Policy(gas=-10, voucher=0), None), (None, Policy(basket="off", gas=20, voucher=2), None),
+         (None, Policy(basket="off"), None), (("worry", 1.0, 1000), Policy(elec=30, budget="spend"), None), (None, Policy(elec=-10, shock=1, auto_rate=False), None), (None, Policy(gas=30, voucher=3, budget="spend"), None), (("worry", 1.0, 1000), Policy(gas=-10, voucher=0), None), (None, Policy(basket="off", gas=20, voucher=2), None), (None, Policy(mcap=2.0, mfloor=1.8, shock=1), None), (("worry", 1.0, 1000), Policy(mcap=0.0), None), (None, Policy(margin="off", mcap=0.5), None),
          (None, Policy(dividend="off"), None), (("worry", 1.0, 1000), Policy(div_law="old", budget="spend"), None), (("hope", 0.9, 300), Policy(div_law="all", stx=-0.1), None),
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
@@ -41,6 +41,17 @@ for seed in range(1, 6):
             assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
             assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min(), w.stock.min()) >= -1e-6, "음수 돈이 생겼다"
             assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())
+for mood, p in ((0.4, Policy()), (0.4, Policy(mfloor=1.8, mcap=1.5)), (1.6, Policy(mcap=0.25))):   # 주가 폭락·급등과 빚투 (v26)
+    w = build(homes, 5, p, None, None)
+    w.k_mood = mood
+    for _ in range(24):
+        cash, lease = w.cash.sum(), w.lease.sum()
+        step(w)
+        assert np.isclose(w.cash.sum(), cash + w.flow + w.bank_flow + w.deposit_flow + w.lease.sum() - lease - w.tax_flow + w.stock_flow - w.deal_flow - w.div_flow), "현금이 안 맞는다 (주가)"
+        assert min(w.mloan.min(), w.mstock.min(), w.debt.min()) >= -1e-6, "빚투 계좌에 음수"
+        has = w.mloan > 1e-9
+        assert (w.mstock[has] * w.m_k >= p.mfloor * w.mloan[has] * (1 - 1e-9) - 1e-6).all(), "반대매매 뒤에도 담보가 모자란다"
+    assert w.mcall >= 0
 a, b = run(homes, 24, 3).log, run(homes, 24, 3).log
 assert a == b, "같은 나라인데 결과가 다르다"
 assert a == run(homes, 24, 3, word=("worry", 0.9, crowd(n, 0, 3))).log, "아무도 못 들었는데 달라졌다"

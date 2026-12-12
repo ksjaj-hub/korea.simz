@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import basket, commodity, company, corp, deal, dividend, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, commodity, company, corp, deal, dividend, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -42,6 +42,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.u_ref, w.fear = None, 0.0                                  # 소비의 경기 반응 (v10)
     basket.setup(w)                                              # 분위마다 품목 몫 (v23)
     stocks.setup(w)                                              # 현금 일부를 주식으로 (v16). 시작 상태는 그대로
+    margin.setup(w)                                              # 빚투 계좌 (v26). 시작 상태는 그대로
     self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
     dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
     government.start(w)
@@ -121,7 +122,7 @@ def step(w):
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
