@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import basket, commodity, company, corp, deal, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, commodity, company, corp, deal, dividend, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -43,6 +43,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     basket.setup(w)                                              # 분위마다 품목 몫 (v23)
     stocks.setup(w)                                              # 현금 일부를 주식으로 (v16). 시작 상태는 그대로
     self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
+    dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
     government.start(w)
     return w
 
@@ -92,6 +93,7 @@ def household(w):
     if estate.on(w):                                             # 그해 더(덜) 낼 보유세만큼 덜(더) 쓴다 (v14)
         want = want - w.hold_cut
     want = want + stocks.wealth(w)                               # 주가 평가이익의 일부를 쓴다 (v16)
+    want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
     stocks.cover(w, None, pay + rent + want - w.net)             # 현금이 모자라면 주식부터 판다 (v16)
@@ -114,7 +116,7 @@ def step(w):
     w.month += 1
     for v in w.outside:
         v.step(w)
-    rumor.step(w); stocks.step(w); company.step(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); household(w); money.step(w); rate.step(w)
+    rumor.step(w); stocks.step(w); company.step(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); dividend.step(w); household(w); money.step(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
