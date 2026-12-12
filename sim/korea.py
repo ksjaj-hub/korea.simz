@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import basket, commodity, company, corp, deal, dividend, foreign, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, commodity, company, corp, deal, dividend, foreign, education, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -34,6 +34,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
     w.pay_usual = payment(w)
     money.rescue(w, start=True)                                  # 이미 채무조정 중인 집 (v15)
+    education.reset(w)                                           # 학원비 세액공제·교육 바우처 (v29)
     w.usual = habit(w)
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
@@ -51,7 +52,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
 
 def habit(w):
     """평소 생활비: 세금·보험료를 뗀 월소득에서 소득 분위별 몫(SHARE)만큼, 빚·월세·학원비를 먼저 낸 나머지 안에서."""
-    net = w.pay / 12 * (1 - w.tax_rate) + (w.grant + w.other + basket.voucher(w) if w.policy.welfare != "off" else 0)   # 에너지바우처를 바꾼 차이도 (v25)
+    net = w.pay / 12 * (1 - w.tax_rate) + (w.grant + w.other + basket.voucher(w) if w.policy.welfare != "off" else 0) + education.income(w)   # 에너지바우처를 바꾼 차이도 (v25). 교육 바우처에서 풀린 돈·연말정산 환급 (v29)
     return np.maximum(0.3 * net, np.minimum(SHARE[w.rank] * net, net - w.pay_usual) - w.rent_usual - w.fee_usual)
 
 
@@ -65,6 +66,7 @@ def retax(w):
     else:
         w.pay = w.income + getattr(w, "wage_extra", 0)
     labor.firms(w); tax.setup(w)
+    education.reset(w)                                           # 학원비 세액공제·교육 바우처 (v29)
     w.usual = habit(w)
 
 
