@@ -8,7 +8,7 @@ import lab, self_emp
 
 homes = load()
 SEEDS = range(1, 21)
-KEYS = ("shop", "shut", "shop_late", "demand", "jobless", "output", "fiscal", "cpi")
+KEYS = ("shop", "shut", "shop_late", "shop_late_v", "demand", "jobless", "output", "fiscal", "cpi")
 lab.SERIES = tuple(dict.fromkeys(lab.SERIES + KEYS))
 
 
@@ -28,7 +28,7 @@ def diff(pool, c, base=None):
 
 
 def show(name, d, spend):
-    print(f"{name:<22} 가게 이익 1년 {d['shop'][11]:+.1f}% 2년 {d['shop'][23]:+.1f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 연체율 {d['shop_late'][:12].mean():+.2f}%p, "
+    print(f"{name:<22} 가게 이익 1년 {d['shop'][11]:+.1f}% 2년 {d['shop'][23]:+.1f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 연체율 {d['shop_late'][:12].mean():+.2f}%p(취약 {d['shop_late_v'][:12].mean():+.2f}), "
           f"소비 1년 {d['demand'][11]:+.2f}%p, 생산 1년 {d['output'][11]:+.2f}%p, 실업률 최대 {max(d['jobless'], key=abs):+.2f}%p, 2년 살림 {d['fiscal'][-1]:+.1f}조, "
           f"분위별 2년 소비 " + " ".join(f"{v:+.2f}" for v in spend))
 
@@ -43,7 +43,10 @@ if __name__ == "__main__":
     with Pool(4) as pool:
         runs = pool.map(one, [(s, lab.BASE) for s in SEEDS])
         L = lambda k: np.mean([r["series"][k] for r in runs], 0)
-        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%, 비취약 0.77%, 취약 12.68%), 가게 이익 {L('shop').mean():.1f}")
+        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.68%), 가게 이익 {L('shop').mean():.1f}")
+        v = w.shop_vuln
+        print(f"취약 자영업자 (v27): {v.sum() * w.scale:.1f}만 가게, 대출의 {w.shop_loan0[v].sum() / w.shop_loan0.sum() * 100:.1f}% (한은 연체율로 거꾸로 푼 값 10.7%), "
+              + "소득 분위별 " + " ".join(f"{((w.rank[s] == q) & v).sum() / max(v.sum(), 1) * 100:.0f}%" for q in range(5)))
         print("\n정책·상황 하나만 바꿨을 때 (시드 20개 평균, 분위별 소비는 1~5분위)")
         for name, c, base in (("금리 +1%p (고정)", dict(rate=4.25, auto=False), None), ("금리 −1%p (고정)", dict(rate=2.25, auto=False), None),
                               ("최저임금 10,700원(+3.7%)", dict(min_wage=1.07), None), ("최저임금 +16.4%", dict(min_wage=round(1.032 * 1.164, 4)), None),
