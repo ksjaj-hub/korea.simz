@@ -56,6 +56,13 @@ SIGMA = 0.3                                      # 가게 운의 표준편차. �
 BURN = 120                                       # 처음 상태를 만들려고 미리 돌리는 달 수
 CUSHION = 3                                      # 손실 몇 달 치 현금이 없으면 이자를 못 낸다(연체)고 보나 (D)
 CLOSED0 = H0 * GAP / (1 + H0 * GAP)              # 평소 닫혀 있는 가게 몫 (약 4.3%)
+# 취약 자영업자와 연체 (v27, Policy.fragile)
+VULN = (2.04 - 0.77) / (12.68 - 0.77)           # 대출 중 취약차주 몫 (연체율 2.04 = 몫 × 12.68 + (1 − 몫) × 0.77, A에서 계산)
+LOW = 0.3                                        # 저소득 = 소득 하위 30% (한국은행 취약차주 정의) A
+DTI_HI = 1.5                                     # 빚이 1년 소득의 1.5배 넘으면 다중채무·고부채 후보로 본다 (D)
+V_CUT, N_CUT = 0.76, -0.3                        # 3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다: 취약, 비취약 (C, 연체율 12.68%, 0.77%에 맞춤)
+LATE_F = 6                                       # 몇 달 연체면 가게를 닫나 (v27. 그 전엔 버티며 연체로 남는다, D)
+H0_F = H0 * 0.75                                 # v27의 평소 폐업 확률 (연체로 닫는 몫을 빼서 v26의 평소 폐업률을 지킨다, C)
 
 
 def on(w):
@@ -65,7 +72,7 @@ def on(w):
 def setup(w):
     """build() 끝에서 (세금·복지·임금을 정한 뒤) 부른다. 시작 상태의 집 소득은 바꾸지 않는다."""
     w.shop_n = 0
-    w.shop_level = w.shut_rate = w.shop_late = 0.0
+    w.shop_level = w.shut_rate = w.shop_late = w.shop_late_v = w.shop_late_n = 0.0
     w.shut = 0
     w.shop_written = 0.0
     w.shop_gap = w.shop_extra = 0.0
@@ -106,9 +113,25 @@ def setup(w):
     w.shop_due = np.zeros(len(s), int)                                   # 가게 대출 이자를 못 낸 달 수
     w.shop_closed = np.zeros(len(s), int)                                # 닫힌 채 남은 달
     w.shop_sm = np.ones(len(s))                                          # 3달 평균 이익 / 평소
+    w.shop_vuln = np.zeros(len(s), bool)                                 # 취약 자영업자 (v27)
+    if fragile(w):
+        # 빌린 가게 중 저소득(하위 30%)이거나 빚이 소득의 DTI_HI배 넘는 집에서, 다중채무인 몫(주사위)을 골라 대출의 VULN이 되게 (C)
+        rank = np.argsort(np.argsort(w.income, kind="stable"), kind="stable")[s] / w.n
+        cand = (w.shop_loan0 > 0) & ((rank < LOW) | (w.debt[s] > DTI_HI * np.maximum(w.income[s], 1)))
+        u = dice(7, 0, 408, s)
+        lo, hi = 0.0, 1.0
+        for _ in range(40):
+            q = (lo + hi) / 2
+            share = w.shop_loan0[cand & (u < q)].sum() / w.shop_loan0.sum()
+            lo, hi = (q, hi) if share < VULN else (lo, q)
+        w.shop_vuln = cand & (u < q)
     burn_in(w)
     w.shop_loan = np.where(w.shop_closed > 0, 0.0, w.shop_loan0)
     w.shop_profit = np.where(w.shop_closed > 0, 0.0, w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - w.shop_loan * w.shop_r0 / 1200)
+
+
+def fragile(w):
+    return on(w) and w.policy.fragile != "off"
 
 
 def burn_in(w, months=BURN):
@@ -123,11 +146,18 @@ def burn_in(w, months=BURN):
         open_ = w.shop_closed == 0
         ratio = (w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - interest) / w.shop_goal
         w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
-        shut = open_ & (dice(w.seed, 1000 + m, 404, s) < H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10))
+        if fragile(w):                                                   # v27: 연체도 미리 돌린다 (안 그러면 첫 해에 연체율이 0에서 올라간다)
+            owe = open_ & (w.shop_loan0 > 0) & (w.shop_sm < np.where(w.shop_vuln, V_CUT, N_CUT))
+            w.shop_due = np.where(owe, w.shop_due + 1, 0)
+            shut = open_ & ((dice(w.seed, 1000 + m, 404, s) < H0_F * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)) | (w.shop_due >= LATE_F))
+            w.shop_due[shut] = 0
+        else:
+            shut = open_ & (dice(w.seed, 1000 + m, 404, s) < H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10))
         w.shop_closed[shut] = GAP + 1
         w.shop_closed[w.shop_closed > 0] -= 1
         back = (w.shop_closed == 0) & ~open_
         w.shop_sm[back], w.shop_z[back] = 1.0, 0.0
+        w.shop_due[back] = 0
     open_ = w.shop_closed == 0
     gross = w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z)
     k = (w.shop_biz.sum() / 12 + interest[open_].sum()) / gross[open_].sum()
@@ -185,11 +215,15 @@ def step(w):
     ratio = profit / np.maximum(w.shop_goal, 1e-9)
     w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
     hazard = H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)
-    # 연체: 이번 달 손실이 나고 그 집 현금이 손실 CUSHION달 치보다 적으면 가게 대출 이자를 못 낸다
-    owe = open_ & (w.shop_loan > 0) & (profit < 0) & (w.cash[s] < -CUSHION * profit)
+    if fragile(w):                                                       # v27: 3달 평균 이익이 평소의 V_CUT(취약)·N_CUT(비취약) 아래면 못 낸다
+        owe = open_ & (w.shop_loan > 0) & (w.shop_sm < np.where(w.shop_vuln, V_CUT, N_CUT))
+        late, h = LATE_F, H0_F * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)
+    else:                                                                # 연체: 이번 달 손실이 나고 그 집 현금이 손실 CUSHION달 치보다 적으면 가게 대출 이자를 못 낸다
+        owe = open_ & (w.shop_loan > 0) & (profit < 0) & (w.cash[s] < -CUSHION * profit)
+        late, h = LATE, hazard
     w.shop_due = np.where(owe, w.shop_due + 1, 0)
-    stuck = w.shop_due >= LATE
-    shut = open_ & ((dice(w.seed, w.month, 404, s) < hazard) | stuck)
+    stuck = w.shop_due >= late
+    shut = open_ & ((dice(w.seed, w.month, 404, s) < h) | stuck)
     w.shop_written += float((w.shop_loan[shut] * (1 - RECOVER)).sum())
     w.shop_loan[shut] = 0.0
     w.shop_closed[shut] = GAP + 1
@@ -204,4 +238,7 @@ def step(w):
     w.shut_rate = w.shut / n_open * 1200                                 # 연율 폐업률 (%)
     w.shop_level = float(profit.sum() / (w.shop_biz.sum() / 12) * 100)  # 가게 이익 합 / 평소(조사의 사업소득 합) (%)
     w.shop_late = float(w.shop_loan[w.shop_due > 0].sum() / max(w.shop_loan.sum(), 1e-9) * 100)
+    v = w.shop_vuln & (w.shop_loan > 0)
+    w.shop_late_v = float(w.shop_loan[v & (w.shop_due > 0)].sum() / max(w.shop_loan[v].sum(), 1e-9) * 100)   # 취약 (v27)
+    w.shop_late_n = float(w.shop_loan[~v & (w.shop_due > 0)].sum() / max(w.shop_loan[~v & (w.shop_loan > 0)].sum(), 1e-9) * 100)
     w.shop_gap = w.shop_extra = -float(aid[open_].sum())                 # 이자 지원은 나라 살림에서 나간다 (정책 몫)
