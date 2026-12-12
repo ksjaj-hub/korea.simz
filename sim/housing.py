@@ -1,6 +1,6 @@
 """집: 사고팔면 주인과 세입자가 서로 자리를 바꾼다. 그래서 집의 수는 절대 변하지 않는다."""
 import numpy as np
-import estate, stocks
+import deal, estate, stocks
 from base import OWN, RENT, SEOUL, dice
 
 # 2025년도 주거실태조사(국토교통부, 2026-11-17 발표). 서울은 서울 값, 그 외는 광역시 등 값을 빌려 씀
@@ -53,6 +53,7 @@ def step(w):
     w.moved = []                                                 # 이번 달 집을 사고판 집 (v11)
     w.bank_flow = w.deposit_flow = 0.0
     w.gap_trades = w.unit_sales = 0
+    deal.month_start(w)                                          # 거래세 장부, 양도세 법이 바뀌면 내놓을 마음 (v22)
     tax = np.exp(r.rate * 100 * w.dtau_i)                        # 보유세가 늘면 팔 마음이 는다 (v14, estate.py. 끄면 1)
     for k in range(2):
         own = (w.tenure == OWN) & (w.region == k)
@@ -60,16 +61,18 @@ def step(w):
         mood = np.exp(r.hope * w.hope - r.fear * np.maximum(w.worry, 0) - r.rate * (w.loan_rate - 5.51 + 100 * w.dtau[k]))
         buyer = np.flatnonzero((w.tenure != OWN) & (w.region == k) & ~w.jobless & (dice(w.seed, w.month, 30, w.ids) < r.buy[k] * mood * w.price[k] ** -r.pull))
         broke = own & (w.late >= 3)
-        seller = np.flatnonzero(own & (broke | (dice(w.seed, w.month, 31, w.ids) < r.sell * np.exp(-r.hope * w.hope) * w.price[k] ** r.push * tax)))
+        seller = np.flatnonzero(own & (broke | (dice(w.seed, w.month, 31, w.ids) < r.sell * np.exp(-r.hope * w.hope) * w.price[k] ** r.push * tax * w.lock_own)))   # 양도세 동결효과 (v22, 기준이면 1)
         w.forced += int(broke.sum())
+        w.listed[k] = len(seller)                                # 내놓은 집 (v22, 세 놓은 집은 아래에서 더한다)
         worth = w.value[seller] * w.price[k]
         kind = np.zeros(len(seller), int)                        # 0 사는 집, 1 다주택자가 세 놓은 집 (팔면 세입자가 옮긴다)
         if estate.on(w):
             t = np.flatnonzero((w.lord >= 0) & (w.region == k))
             L = w.lord[t]
-            t = t[dice(w.seed, w.month, 32, t) < r.sell * np.exp(-r.hope * w.hope[L]) * w.price[k] ** r.push * tax[L]]
+            t = t[dice(w.seed, w.month, 32, t) < r.sell * np.exp(-r.hope * w.hope[L]) * w.price[k] ** r.push * tax[L] * (w.lock_unit[t] if np.ndim(w.lock_unit) else 1.0)]
             seller, worth = np.concatenate([seller, t]), np.concatenate([worth, w.unit_value[t] * w.price[k]])
             kind = np.concatenate([kind, np.ones(len(t), int)])
+            w.listed[k] += len(t)
         # 비싼 집부터 살 돈이 되는 사람과 짝짓는다
         order = np.argsort(-worth, kind="stable")
         seller, worth, kind = seller[order], worth[order], kind[order]
@@ -77,14 +80,17 @@ def step(w):
         free = np.ones(len(buyer), bool)
         stock = np.sort(w.value[own]) * w.price[k]
         if w.policy.afford != "off":                                 # v12: 사려는 사람마다 지금 있는 집 중 몇 %를 살 수 있는지 더한다
-            able = float(np.searchsorted(stock, reach(w, power, w.income[buyer], w.debt[buyer], k, w.first[buyer]), side="right").sum() / len(stock))
+            top = reach(w, power, w.income[buyer], w.debt[buyer], k, w.first[buyer])
+            if deal.on(w) and w.policy.acq_x != 1.0:                 # 취득세가 늘면 그만큼 싼 집만 살 수 있다 (v22)
+                top = top / (1 + (w.policy.acq_x - 1) * deal.acq(deal.real(w, top, k), 1, w.adj[buyer], False) / np.maximum(top, 1))
+            able = float(np.searchsorted(stock, top, side="right").sum() / len(stock))
         else:                                                        # v11까지: '보통 첫 집'(아래에서 30%) 값을 낼 수 있는 사람 수
             typical = np.quantile(w.value[own], r.typical) * w.price[k]
             able = int((power + loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), typical), k, w.first[buyer]) >= typical).sum())
         sold = np.zeros(len(seller), bool)
         for x, (s, v) in enumerate(zip(seller, worth)):
             loan = loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), v), k, w.first[buyer])
-            fit = free & (power + loan >= v)
+            fit = free & (power + loan >= v + deal.acq_more(w, v, buyer, s))   # 취득세를 더 내야 하면 (v22, 기준이면 0)
             if kind[x]:
                 if w.lord[s] < 0:                                # 이번 달 그 세입자가 이미 집을 사서 나갔다
                     continue
@@ -96,14 +102,17 @@ def step(w):
             free[j] = False
             sold[x] = True
             if kind[x]:
+                deal.trade(w, buyer[j], w.lord[s], v, s, 1)      # 거래세 (v22, 2026년 법과의 차이만 낸다)
                 estate.sell_unit(w, buyer[j], s, v, max(0.0, v - power[j]))
             else:
+                deal.trade(w, buyer[j], s, v, s, 0)
                 swap(w, buyer[j], s, v, max(0.0, v - power[j]))
             stocks.cover(w, buyer[j])                            # 모자란 돈은 바로 주식을 판다 (v16)
         able += estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
         move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra - w.supply_extra[k]), -0.03, 0.03)
         w.price_move[k] = move
         w.price[k] *= 1 + move
+    deal.month_end(w)
     w.rent_level += 0.05 * (w.price ** 0.5 * (w.loan_rate / 5.51) ** 0.2 * (1 - estate.RSUP * w.built) - w.rent_level)
 
 
@@ -119,6 +128,7 @@ def swap(w, b, s, v, loan):
     w.cash[s] += left - new_deposit
     w.debt[s] -= repay
     w.value[b], w.value[s] = w.value[s], 0.0
+    w.basis[b], w.got[b], w.basis[s] = v, w.month, 0.0          # 산 값과 산 달 (v22)
     w.first[b] = False
     lord = w.lord[b]                                             # 집주인이 모형 안 다주택자면 보증금 차이를 주고받는다 (v14)
     if lord >= 0:
@@ -126,6 +136,8 @@ def swap(w, b, s, v, loan):
         w.lease[lord] += new_deposit - w.deposit[b]
     w.lord[s], w.lord[b] = lord, -1
     w.unit_value[s], w.unit_value[b] = w.unit_value[b], 0.0
+    w.ubasis[s], w.ubasis[b], w.ugot[s] = w.ubasis[b], 0.0, w.ugot[b]
+    w.adj[s], w.adj[b] = w.adj[b], w.adj[s]                      # 집과 함께 옮긴다 (v22)
     w.jbase[s] = new_deposit / w.J[w.region[s]]
     w.deposit[b], w.deposit[s] = 0.0, new_deposit
     w.tenure[b], w.tenure[s] = OWN, w.tenure[b]
