@@ -8,7 +8,7 @@ import lab, self_emp
 
 homes = load()
 SEEDS = range(1, 21)
-KEYS = ("shop", "shut", "shop_late", "shop_late_v", "demand", "jobless", "output", "fiscal", "cpi")
+KEYS = ("shop", "shut", "shop_late", "shop_late_v", "fresh", "demand", "jobless", "output", "fiscal", "cpi")
 lab.SERIES = tuple(dict.fromkeys(lab.SERIES + KEYS))
 
 
@@ -28,7 +28,7 @@ def diff(pool, c, base=None):
 
 
 def show(name, d, spend):
-    print(f"{name:<22} 가게 이익 1년 {d['shop'][11]:+.1f}% 2년 {d['shop'][23]:+.1f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 연체율 {d['shop_late'][:12].mean():+.2f}%p(취약 {d['shop_late_v'][:12].mean():+.2f}), "
+    print(f"{name:<22} 가게 이익 1년 {d['shop'][11]:+.1f}% 2년 {d['shop'][23]:+.1f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 연체율 {d['shop_late'][:12].mean():+.2f}%p(취약 {d['shop_late_v'][:12].mean():+.2f}), 새출발 약정 1년 {d['fresh'][:12].sum():+.1f}조, "
           f"소비 1년 {d['demand'][11]:+.2f}%p, 생산 1년 {d['output'][11]:+.2f}%p, 실업률 최대 {max(d['jobless'], key=abs):+.2f}%p, 2년 살림 {d['fiscal'][-1]:+.1f}조, "
           f"분위별 2년 소비 " + " ".join(f"{v:+.2f}" for v in spend))
 
@@ -43,7 +43,7 @@ if __name__ == "__main__":
     with Pool(4) as pool:
         runs = pool.map(one, [(s, lab.BASE) for s in SEEDS])
         L = lambda k: np.mean([r["series"][k] for r in runs], 0)
-        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.68%), 가게 이익 {L('shop').mean():.1f}")
+        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.68%), 가게 이익 {L('shop').mean():.1f}, 새출발기금 약정 1년 {L('fresh').sum() / 2:.1f}조 (2026년 월 5,072억 → 6.1조)")
         v = w.shop_vuln
         print(f"취약 자영업자 (v27): {v.sum() * w.scale:.1f}만 가게, 대출의 {w.shop_loan0[v].sum() / w.shop_loan0.sum() * 100:.1f}% (한은 연체율로 거꾸로 푼 값 10.7%), "
               + "소득 분위별 " + " ".join(f"{((w.rank[s] == q) & v).sum() / max(v.sum(), 1) * 100:.0f}%" for q in range(5)))
@@ -52,5 +52,7 @@ if __name__ == "__main__":
                               ("최저임금 10,700원(+3.7%)", dict(min_wage=1.07), None), ("최저임금 +16.4%", dict(min_wage=round(1.032 * 1.164, 4)), None),
                               ("경기 소문 300만 가구", dict(scenario="worry"), dict(scenario="none")), ("수출 급감", dict(scenario="export"), dict(scenario="none")),
                               ("유가 +30%", dict(scenario="oil_up"), dict(scenario="none")), ("이자 지원 1%p", dict(shop_aid=1.0), None),
-                              ("이자 지원 1%p, 지출로", dict(shop_aid=1.0, budget="spend"), dict(budget="spend"))):
+                              ("이자 지원 1%p, 지출로", dict(shop_aid=1.0, budget="spend"), dict(budget="spend")),
+                              ("새출발기금 없음", dict(fresh=0.0), None), ("새출발기금 2배", dict(fresh=2.0), None), ("새출발기금 감면율 90%", dict(fresh_cut=0.9), None),
+                              ("금리 +1%p, 새출발기금 없음", dict(rate=4.25, auto=False, fresh=0.0), dict(auto=False, fresh=0.0)), ("금리 +1%p, 새출발기금 2배", dict(rate=4.25, auto=False, fresh=2.0), dict(auto=False, fresh=2.0))):
             show(name, *diff(pool, c, base))
