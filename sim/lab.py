@@ -13,6 +13,7 @@
       python3 lab.py shop_aid=1 min_wage=1.07   (v21: 자영업 대출 이자 지원 %p)
       python3 lab.py cgt=relief acq=0.5   (v22: 다주택 양도세 중과 2026 시행·relief 유예, 취득세 배수)
       python3 lab.py div=old   (v24: 배당소득세 법 2026 고배당기업 분리과세·old 2025년까지·all 모든 배당 분리과세)
+      python3 lab.py gas=10 voucher=2   (v25: 도시가스 요금 변화 %, 에너지바우처 2026년 금액의 배수)
       python3 lab.py elec=10 scenario=grain_up   (v23: 전기요금 변화 %. 소득 분위별 소비는 그 집 물가로 나눈 실제 양)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
@@ -24,9 +25,9 @@ from korea import build, crowd, retax, step
 import commodity, estate, industry, oil, stocks
 
 BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
-            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, div="2026", budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "div", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage")                             # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
+            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, div="2026", budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "div", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
 SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut")
 ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
@@ -53,7 +54,7 @@ def world(homes, seed, c, months=24, rule=None):
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
                        aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
-                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], div_law=c["div"])
+                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], div_law=c["div"])
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     if any(c[k] != BASE[k] for k in ESTATE):
