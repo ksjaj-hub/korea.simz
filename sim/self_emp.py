@@ -60,9 +60,12 @@ CLOSED0 = H0 * GAP / (1 + H0 * GAP)              # 평소 닫혀 있는 가게 �
 VULN = (2.04 - 0.77) / (12.68 - 0.77)           # 대출 중 취약차주 몫 (연체율 2.04 = 몫 × 12.68 + (1 − 몫) × 0.77, A에서 계산)
 LOW = 0.3                                        # 저소득 = 소득 하위 30% (한국은행 취약차주 정의) A
 DTI_HI = 1.5                                     # 빚이 1년 소득의 1.5배 넘으면 다중채무·고부채 후보로 본다 (D)
-V_CUT, N_CUT = 0.76, -0.3                        # 3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다: 취약, 비취약 (C, 연체율 12.68%, 0.77%에 맞춤)
+V_CUT, N_CUT = 0.82, -0.27                        # 3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다: 취약, 비취약 (C, 새출발기금을 켠 채 연체율 12.68%, 0.77%에 맞춤, v28)
 LATE_F = 6                                       # 몇 달 연체면 가게를 닫나 (v27. 그 전엔 버티며 연체로 남는다, D)
-H0_F = H0 * 0.75                                 # v27의 평소 폐업 확률 (연체로 닫는 몫을 빼서 v26의 평소 폐업률을 지킨다, C)
+H0_F = H0 * 0.80                                 # v27의 평소 폐업 확률 (연체로 닫는 몫을 빼서 v26의 평소 폐업률을 지킨다, C, v28에서 다시)
+# 새출발기금 (v28, Policy.fresh·fresh_cut, Policy.fragile이 켜져 있을 때만)
+RCUT = 5.2                                       # 중개형(90일 미만 연체): 금리를 낮춰 주는 폭 (%p, 2026년 3월 평균, A)
+P_MID, P_BUY = 0.048, 0.031                      # 연체한 가게가 이번 달 신청해 약정하는 확률: 중개형, 매입형 (C, 1년 약정 약 6.1조, 매입형 52%에 맞춤)
 
 
 def on(w):
@@ -75,6 +78,7 @@ def setup(w):
     w.shop_level = w.shut_rate = w.shop_late = w.shop_late_v = w.shop_late_n = 0.0
     w.shut = 0
     w.shop_written = 0.0
+    w.fresh_mid = w.fresh_buy = w.fresh_off = 0.0                        # 이번 달 새출발기금 약정 (중개형 채무, 매입형 채무, 감면액; 조, v28)
     w.shop_gap = w.shop_extra = 0.0
     if not on(w):
         return
@@ -114,6 +118,8 @@ def setup(w):
     w.shop_closed = np.zeros(len(s), int)                                # 닫힌 채 남은 달
     w.shop_sm = np.ones(len(s))                                          # 3달 평균 이익 / 평소
     w.shop_vuln = np.zeros(len(s), bool)                                 # 취약 자영업자 (v27)
+    w.shop_rcut = np.zeros(len(s))                                       # 새출발기금 중개형으로 낮춘 금리 (%p, v28)
+    w.shop_fresh = np.zeros(len(s), int)                                 # 0 아직, 1 중개형, 2 매입형 (v28)
     if fragile(w):
         # 빌린 가게 중 저소득(하위 30%)이거나 빚이 소득의 DTI_HI배 넘는 집에서, 다중채무인 몫(주사위)을 골라 대출의 VULN이 되게 (C)
         rank = np.argsort(np.argsort(w.income, kind="stable"), kind="stable")[s] / w.n
@@ -126,12 +132,36 @@ def setup(w):
             lo, hi = (q, hi) if share < VULN else (lo, q)
         w.shop_vuln = cand & (u < q)
     burn_in(w)
-    w.shop_loan = np.where(w.shop_closed > 0, 0.0, w.shop_loan0)
-    w.shop_profit = np.where(w.shop_closed > 0, 0.0, w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - w.shop_loan * w.shop_r0 / 1200)
+    w.shop_loan = np.where(w.shop_closed > 0, 0.0, w.shop_loan)
+    w.shop_profit = np.where(w.shop_closed > 0, 0.0, w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200)
 
 
 def fragile(w):
     return on(w) and w.policy.fragile != "off"
+
+
+def relief(w, open_, month, count=True):
+    """새출발기금 (v28): 연체 90일 미만이면 중개형(금리 RCUT%p 인하), 90일 넘으면 매입형(원금 fresh_cut 감면). 한 가게에 한 번씩."""
+    k = w.policy.fresh
+    if not fragile(w) or k <= 0:
+        return
+    s = w.shop_ids
+    u = dice(w.seed, month, 409, s)
+    has = open_ & (w.shop_loan > 0)
+    mid = has & (w.shop_due >= 1) & (w.shop_due < LATE) & (w.shop_fresh == 0) & (u < min(1.0, P_MID * k))
+    buy = has & (w.shop_due >= LATE) & (w.shop_fresh < 2) & (u < min(1.0, P_BUY * k))
+    w.shop_rcut[mid] = RCUT
+    w.shop_fresh[mid] = 1
+    cut = w.shop_loan[buy] * w.policy.fresh_cut
+    if count:
+        unit = w.scale * 1e-4
+        w.fresh_mid = float(w.shop_loan[mid].sum()) * unit
+        w.fresh_buy = float(w.shop_loan[buy].sum()) * unit
+        w.fresh_off = float(cut.sum()) * unit
+        w.shop_written += float(cut.sum())                                   # 감면한 원금은 은행·기금이 진다 (나라 살림 밖)
+    w.shop_loan[buy] -= cut
+    w.shop_fresh[buy] = 2
+    w.shop_due[mid | buy] = 0
 
 
 def burn_in(w, months=BURN):
@@ -140,15 +170,17 @@ def burn_in(w, months=BURN):
     끝에 매출 규모(R0)를 한꺼번에 곱해 열린 가게의 이익 합이 사업소득 합 / 12가 되게 맞춘다 (집마다는 운만큼 다르다)."""
     s = w.shop_ids
     w.shop_z = SIGMA * normal(w.seed, 0, 406, s)
-    interest = w.shop_loan0 * w.shop_r0 / 1200
+    interest0 = w.shop_loan0 * w.shop_r0 / 1200
     for m in range(months):
         w.shop_z = RHO * w.shop_z + SIGMA * np.sqrt(1 - RHO ** 2) * normal(w.seed, 1000 + m, 407, s)
         open_ = w.shop_closed == 0
+        interest = w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200                # 새출발기금으로 줄어든 이자 (v28. 없으면 처음 이자 그대로)
         ratio = (w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - interest) / w.shop_goal
         w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
         if fragile(w):                                                   # v27: 연체도 미리 돌린다 (안 그러면 첫 해에 연체율이 0에서 올라간다)
             owe = open_ & (w.shop_loan0 > 0) & (w.shop_sm < np.where(w.shop_vuln, V_CUT, N_CUT))
             w.shop_due = np.where(owe, w.shop_due + 1, 0)
+            relief(w, open_, 1000 + m, count=False)                       # v28: 새출발기금도 미리 돌린다
             shut = open_ & ((dice(w.seed, 1000 + m, 404, s) < H0_F * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)) | (w.shop_due >= LATE_F))
             w.shop_due[shut] = 0
         else:
@@ -158,11 +190,13 @@ def burn_in(w, months=BURN):
         back = (w.shop_closed == 0) & ~open_
         w.shop_sm[back], w.shop_z[back] = 1.0, 0.0
         w.shop_due[back] = 0
+        w.shop_loan[back], w.shop_rcut[back], w.shop_fresh[back] = w.shop_loan0[back], 0.0, 0   # 새 가게는 새 대출
     open_ = w.shop_closed == 0
+    interest = w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200
     gross = w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z)
     k = (w.shop_biz.sum() / 12 + interest[open_].sum()) / gross[open_].sum()
     w.shop_R0 = w.shop_R0 * k                                            # 대출은 그대로, 매출 규모만 맞춘다
-    w.shop_goal = w.shop_R0 * MARGIN - interest                          # 운이 보통일 때 열린 가게의 평소 이익 (폐업 판단의 기준)
+    w.shop_goal = w.shop_R0 * MARGIN - interest0                         # 운이 보통일 때 열린 가게의 평소 이익 (폐업 판단의 기준, 처음 이자로)
 
 
 def normal(seed, month, what, ids):
@@ -203,7 +237,7 @@ def step(w):
     R0 = w.shop_R0
     sales = R0 * lv * luck * p_gap * (1 + labor.PASS * w.shop_lab * (c - 1) * ramp)   # 오른 인건비의 PASS만큼 값에 얹는다
     cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * c ** (1 - labor.ELAST * ramp) + RENT)
-    rate = w.shop_r0 + VAR * (w.loan_rate - w.shop_r0) - w.policy.shop_aid
+    rate = w.shop_r0 + VAR * (w.loan_rate - w.shop_r0) - w.policy.shop_aid - w.shop_rcut   # 새출발기금 중개형 인하 (v28)
     interest = w.shop_loan * rate / 1200
     aid = w.shop_loan * w.policy.shop_aid / 1200
     open_ = w.shop_closed == 0
@@ -222,6 +256,8 @@ def step(w):
         owe = open_ & (w.shop_loan > 0) & (profit < 0) & (w.cash[s] < -CUSHION * profit)
         late, h = LATE, hazard
     w.shop_due = np.where(owe, w.shop_due + 1, 0)
+    w.fresh_mid = w.fresh_buy = w.fresh_off = 0.0
+    relief(w, open_, w.month)                                            # 새출발기금 (v28)
     stuck = w.shop_due >= late
     shut = open_ & ((dice(w.seed, w.month, 404, s) < h) | stuck)
     w.shop_written += float((w.shop_loan[shut] * (1 - RECOVER)).sum())
@@ -230,6 +266,7 @@ def step(w):
     w.shop_closed[w.shop_closed > 0] -= 1
     back = (w.shop_closed == 0) & ~open_                                 # 이번 달 다시 연 가게
     w.shop_loan[back] = w.shop_loan0[back]
+    w.shop_rcut[back], w.shop_fresh[back] = 0.0, 0
     w.shop_sm[back] = 1.0
     w.shop_z[back] = 0.0                                                 # 새 가게는 보통 운에서 시작
     w.shop_due[shut | back] = 0
