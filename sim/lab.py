@@ -16,6 +16,9 @@
       python3 lab.py fresh=2 fresh_cut=0.9   (v28: 새출발기금 규모 배수, 매입형 원금 감면율)
       python3 lab.py mcap=1.5 mfloor=1.6 scenario=crash   (v26: 신용융자 규모 배수, 담보유지비율)
       python3 lab.py gas=10 voucher=2   (v25: 도시가스 요금 변화 %, 에너지바우처 2026년 금액의 배수)
+      python3 lab.py e9=40 e9_stay=6.3   (v30: E-9 고용허가 쿼터 천 명/년, 체류 상한 년)
+      python3 lab.py edu_credit=15 edu_voucher=10 edu_who=half   (v29: 초중고 학원비 세액공제율 %, 교육 바우처 학생 1명 월 만원, 대상 low50·half·all)
+      python3 lab.py ctax=50000 cback=equal ets=2 auction=10   (v31: 탄소세 원/톤, 탄소배당 none·equal, 배출권 값 배수, 발전 유상할당 %p)
       python3 lab.py elec=10 scenario=grain_up   (v23: 전기요금 변화 %. 소득 분위별 소비는 그 집 물가로 나눈 실제 양)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
@@ -27,9 +30,9 @@ from korea import build, crowd, retax, step
 import commodity, estate, industry, oil, stocks
 
 BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
-            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
+            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=80.0, e9_stay=4.83, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher", "edu_credit", "edu_voucher", "cback")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
 SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut")
 ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
@@ -56,7 +59,8 @@ def world(homes, seed, c, months=24, rule=None):
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
                        aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
-                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"])
+                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"], e9=c["e9"], e9_stay=c["e9_stay"],
+                       edu_credit=c["edu_credit"], edu_voucher=c["edu_voucher"], edu_who=c["edu_who"], ctax=c["ctax"], ets_x=c["ets"], auction=c["auction"], cback=c["cback"])
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     if any(c[k] != BASE[k] for k in ESTATE):
@@ -68,7 +72,7 @@ def world(homes, seed, c, months=24, rule=None):
     groups = [rank == g for g in range(5)] + [tenure == g for g in range(3)]   # 소득 5분위, 점유 형태 3 (시작할 때 기준)
     return dict(series={k: [float(v) for v in (x[k] for x in w.log)] for k in SERIES},
                 spent=[float(w.spent_real[g].sum()) for g in groups], worth=[float(worth[g].sum()) for g in groups],
-                homes=[int(g.sum()) for g in groups])
+                homes=[int(g.sum()) for g in groups], **({"foreign": [w.fw_n, w.fw_out]} if w.fw_n or w.fw_out else {}))   # 외국인 노동자는 정책을 바꿨을 때만 (기준 세계 파일은 그대로)
 
 
 def band(a):
@@ -89,6 +93,7 @@ def summarize(base, pol):
             worth = [(p["worth"][g] - b["worth"][g]) / b["homes"][g] for b, p in zip(base, pol)]
             rows.append({"spend": band(spend), "worth": band(worth), "homes": base[0]["homes"][g]})
         out["groups"][name] = rows
+    out["foreign"] = [band([r.get("foreign", [0.0, 0.0])[i] for r in pol]) for i in range(2)]   # 외국인 노동자 차이(만 명), 생산 차이(GDP %). 기준 세계는 언제나 0
     return out
 
 
@@ -115,7 +120,7 @@ if __name__ == "__main__":
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")
-        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap", "cgt", "div") else bool(int(v)) if k == "auto" else float(v)
+        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap", "cgt", "div", "edu_who", "cback") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
         homes = load()

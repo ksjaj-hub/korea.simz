@@ -1,6 +1,7 @@
 """학교: 부모가 소득과 옆집을 보고 학원비를 정하고, 그 차이가 아이에게 쌓인다."""
 import numpy as np
 from base import OLD, dice
+import education
 
 
 def setup(w):
@@ -19,6 +20,7 @@ def setup(w):
     w.fee_usual = fee * w.kids
     w.fee = w.fee_usual.copy()
     w.learn = np.zeros(w.n)                                      # 아이에게 쌓인 학원비 (만원)
+    education.setup(w)                                           # 학원비 세액공제·교육 바우처 (v29)
 
 
 def step(w):
@@ -26,3 +28,4 @@ def step(w):
     around = ratio[w.friends].mean(1)                            # 친구 집이 늘리면 나도 늘린다
     want = w.fee_usual * (1 - 0.4 * np.maximum(w.worry, 0)) * np.where(w.jobless, 0.5, 1) * (0.8 + 0.2 * around)
     w.fee = 0.8 * w.fee + 0.2 * want
+    education.step(w)                                            # 바우처·연말정산 환급 (v29)

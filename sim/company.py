@@ -71,7 +71,7 @@ def step(w):
     seats = w.seats
     extra = 0.0
     if w.policy.labor != "off":                                  # 인건비가 오른 회사는 필요한 사람 수(target)로 1년에 걸쳐 줄인다
-        seats = w.target
+        seats = w.target * w.fw_seat                             # 외국인 노동자가 늘면 함께 일할 내국인 자리도 조금 는다 (foreign.py)
         filled = np.bincount(w.firm[w.firm >= 0], minlength=len(f))
         extra = (np.maximum(0, filled - seats) / np.maximum(filled, 1) / 12)[at]
     k = r.okun if w.policy.labor != "off" else 1.0               # 오쿤 계수에 맞춘 반응 크기 (labor_check.py)
