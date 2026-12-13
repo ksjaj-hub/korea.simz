@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 node_modules/
+# API keys never go in the repo (tools/fetch_data.py keeps them in the user folder)
+.korea_simz_keys.json
+*.keys.json
+data/api/raw/
