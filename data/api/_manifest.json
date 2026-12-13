@@ -156,5 +156,34 @@
   "rows": 153,
   "file": "data/api/fiscal_debt_month.csv",
   "sha256": "195aea7e90b62a7a"
+ },
+ "dart_firms": {
+  "what": "상장사 회사×해 주요계정 (원, CFS 연결·OFS 별도, bad=1 단위 이상, fin=1 금융 이름)",
+  "source": "OpenDART fnlttMultiAcnt (사업보고서 주요계정)",
+  "fetched": "2026-12-14T03:15:57",
+  "rows": 44614,
+  "file": "data/api/dart_firms.csv",
+  "sha256": "c47f5cd1ba5ee990",
+  "bad": [
+   "2015/경동인베스트",
+   "2016/경동인베스트",
+   "2017/엘에이티",
+   "2020/하나머스트7호기업인수목적",
+   "2021/제이앤케이인더스트리",
+   "2022/네오크레마",
+   "2022/소프트센",
+   "2023/대산F&B"
+  ],
+  "failed": 0,
+  "odd_first": "",
+  "note": "PC에서 받은 265,479행(사업보고서 2015~2025)을 회사×해로 바꿈. 긴 원본은 raw/dart_accounts.csv(안 올림). 이번 판은 매출 다른 이름(수익(매출액)·영업수익)을 못 받아 일부 회사 매출 빔 → 다음 실행 때 채워짐."
+ },
+ "dart_totals": {
+  "what": "비금융 상장사 합계 (조원, bad·금융 뺌), 반도체 2곳 몫, 같은 회사끼리 전년 대비 %",
+  "source": "OpenDART fnlttMultiAcnt (사업보고서 주요계정)",
+  "fetched": "2026-12-14T03:15:57",
+  "rows": 66,
+  "file": "data/api/dart_totals.csv",
+  "sha256": "8792297211de0cb5"
  }
 }

@@ -19,6 +19,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import ssl
 import statistics
 import subprocess
@@ -551,12 +552,12 @@ def dart(key):
             return data.get("list", [])
 
         for year in range(SOURCES["dart"]["from"], dt.date.today().year):
-            cache = RAW / f"dart_{year}.json"
+            cache = RAW / f"dart2_{year}.json"                    # dart_ 판은 매출 다른 이름을 버렸음
             if cache.exists() and year < dt.date.today().year - 1:
                 got = json.loads(cache.read_text(encoding="utf-8"))
             else:
                 got = [x for i in range(0, len(codes), 100) for x in call(codes[i:i + 100], year)
-                       if x.get("account_nm") in DART_ACCOUNTS]
+                       if x.get("account_nm") in DART_ACCOUNTS or x.get("account_nm") in DART_SAME]
                 RAW.mkdir(parents=True, exist_ok=True)
                 cache.write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
             for x in got:
@@ -569,32 +570,88 @@ def dart(key):
             print(f"  이상한 응답 {len(odd)}번, 못 받은 회사·해 {len(failed)}곳. 첫 응답: {odd[0]}")
         if not rows:
             raise RuntimeError(f"받은 행이 없음. 첫 응답: {odd[0] if odd else '-'}")
-        path = save_csv("dart_accounts", rows, ["year", "corp_code", "name", "stock_code", "fs", "account", "amount"])
-        record("dart_accounts", "상장사 사업보고서 주요계정 (원, CFS 연결·OFS 별도)", src, rows, path,
-               failed=len(failed), odd_first=odd[0] if odd else "")
-        # 해마다 합계: 연결(CFS)이 있으면 연결, 없으면 별도
-        pick = {}
-        for r in rows:
-            k = (r["year"], r["corp_code"], r["account"])
-            if r["fs"] == "CFS" or k not in pick:
-                pick[k] = r
-        tot = {}
-        for (year, code, acc), r in pick.items():
-            try:
-                v = float(r["amount"])
-            except ValueError:
-                continue
-            t = tot.setdefault((year, acc), {"year": year, "account": acc, "firms": 0, "sum_jo": 0.0, "chip_jo": 0.0})
-            t["firms"] += 1
-            t["sum_jo"] += v / 1e12
-            if r["stock_code"] in ("005930", "000660"):         # 삼성전자, SK하이닉스
-                t["chip_jo"] += v / 1e12
-        table = [dict(t, sum_jo=round(t["sum_jo"], 2), chip_jo=round(t["chip_jo"], 2)) for t in sorted(tot.values(), key=lambda t: (t["year"], t["account"]))]
-        record("dart_totals", "상장사 합계 (조원) 와 반도체 2곳 몫 (corp.py 이익 경기)", src, table,
-               save_csv("dart_totals", table, ["year", "account", "firms", "sum_jo", "chip_jo"]))
+        dart_tables(rows, src, failed=len(failed), odd_first=odd[0] if odd else "")
     except Exception as e:
         print()
         record("dart_accounts", "상장사 주요계정", src, error=str(e))
+
+
+# 금융회사(은행·증권·보험·카드 등)는 2023년부터 이 API에 들어와 합계를 크게 흔듦 → 이름으로 표시
+FIN = re.compile(r"금융|은행|증권|보험|생명(?!과학|공학|자원|기술)|화재|손해|카드|캐피탈|투자|저축|리츠|기업인수목적|스팩|신한지주|뱅크|해상|코리안리")
+DART_SAME = {"수익(매출액)": "매출액", "영업수익": "매출액", "매출": "매출액"}   # 해마다·회사마다 이름이 다름
+DART_COLS = {"매출액": "sales", "영업이익": "op_profit", "법인세차감전 순이익": "pretax", "당기순이익": "net_profit",
+             "자산총계": "assets", "부채총계": "debt", "자본총계": "equity"}
+
+
+def dart_tables(rows, src, **extra):
+    """긴 원본은 raw/(저장소에 안 올림), 회사×해 넓은 표와 해마다 합계는 data/api/.
+
+    단위가 틀린 공시(예: 2022 소프트센 매출 7경)를 거르려고, 한 계정 값이 그 회사 다른 해
+    가운데값의 100배를 넘고 1조원도 넘으면 그 회사·해를 bad=1로 두고 합계에서 뺌."""
+    RAW.mkdir(parents=True, exist_ok=True)
+    with open(RAW / "dart_accounts.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=["year", "corp_code", "name", "stock_code", "fs", "account", "amount"])
+        w.writeheader()
+        w.writerows(rows)
+    (OUT / "dart_accounts.csv").unlink(missing_ok=True)          # 예전 판은 data/api/에 18MB로 썼음
+    manifest.pop("dart_accounts", None)
+    wide = {}
+    for r in rows:
+        try:
+            v = float(r["amount"])
+        except (TypeError, ValueError):
+            continue
+        k = (int(r["year"]), r["corp_code"], r["fs"])
+        w = wide.setdefault(k, {"year": k[0], "corp_code": r["corp_code"], "stock_code": r["stock_code"],
+                                "name": r["name"], "fs": r["fs"]})
+        col = DART_COLS[DART_SAME.get(r["account"], r["account"])]
+        if r["account"] in DART_COLS or col not in w:            # 제 이름이 있으면 그것을
+            w[col] = int(v)
+    series = {}                                                  # (회사, fs, 계정) -> {해: 값}
+    for (y, c, fs), w in wide.items():
+        for col in DART_COLS.values():
+            if col in w:
+                series.setdefault((c, fs, col), {})[y] = abs(w[col])
+    bad = set()
+    for (c, fs, col), ys in series.items():
+        for y, v in ys.items():
+            others = sorted(u for yy, u in ys.items() if yy != y)
+            if others and v > 1e12 and v > 100 * max(others[len(others) // 2], 1):
+                bad.add((y, c))
+    for (y, c, fs), w in wide.items():
+        w["bad"] = int((y, c) in bad)
+        w["fin"] = int(bool(FIN.search(w["name"] or "")))
+    firms = [wide[k] for k in sorted(wide)]
+    record("dart_firms", "상장사 회사×해 주요계정 (원, CFS 연결·OFS 별도, bad=1 단위 이상, fin=1 금융 이름)", src, firms,
+           save_csv("dart_firms", firms, ["year", "corp_code", "stock_code", "name", "fs", *DART_COLS.values(), "bad", "fin"]),
+           bad=sorted(f"{y}/{wide.get((y, c, 'CFS'), wide.get((y, c, 'OFS'), {})).get('name', c)}" for y, c in bad), **extra)
+    pick = {}                                                    # 연결(CFS)이 있으면 연결, 없으면 별도
+    for (y, c, fs), w in wide.items():
+        if not w["bad"] and not w["fin"] and (fs == "CFS" or (y, c) not in pick):
+            pick[(y, c)] = w
+    tot = {}
+    for (y, c), w in pick.items():
+        for acc, col in DART_COLS.items():
+            if col not in w:
+                continue
+            t = tot.setdefault((y, acc), {"year": y, "account": acc, "firms": 0, "sum_jo": 0.0, "chip_jo": 0.0})
+            t["firms"] += 1
+            t["sum_jo"] += w[col] / 1e12
+            if w["stock_code"] in ("005930", "000660"):          # 삼성전자, SK하이닉스
+                t["chip_jo"] += w[col] / 1e12
+            last = pick.get((y - 1, c))                          # 두 해 다 있는 회사만: 공시 범위가 바뀌어도 흔들리지 않음
+            if last and col in last:
+                t["same_firms"] = t.get("same_firms", 0) + 1
+                t["same_now"] = t.get("same_now", 0) + w[col]
+                t["same_last"] = t.get("same_last", 0) + last[col]
+    table = []
+    for _, t in sorted(tot.items()):
+        g = 100 * (t["same_now"] / t["same_last"] - 1) if t.get("same_last", 0) > 0 else ""
+        table.append({"year": t["year"], "account": t["account"], "firms": t["firms"], "sum_jo": round(t["sum_jo"], 2),
+                      "chip_jo": round(t["chip_jo"], 2), "same_firms": t.get("same_firms", ""),
+                      "same_growth_pct": round(g, 2) if g != "" else ""})
+    record("dart_totals", "비금융 상장사 합계 (조원, bad·금융 뺌), 반도체 2곳 몫, 같은 회사끼리 전년 대비 %", src, table,
+           save_csv("dart_totals", table, ["year", "account", "firms", "sum_jo", "chip_jo", "same_firms", "same_growth_pct"]))
 
 
 # ── 오피넷 (오늘 기름값, 실행할 때마다 쌓음) ─────────────────
