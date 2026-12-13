@@ -2,7 +2,7 @@
 // 파이썬 엔진이 유일한 원본이라 화면용 엔진을 따로 맞출 필요가 없다.
 const FILES = ["base.py", "korea.py", "company.py", "government.py", "housing.py", "rate.py", "rumor.py", "school.py", "tax.py", "welfare.py", "labor.py", "money.py", "industry.py", "corp.py", "estate.py", "stocks.py", "oil.py", "commodity.py", "self_emp.py", "deal.py", "basket.py", "dividend.py", "margin.py", "foreign.py", "education.py", "carbon.py", "squeeze.py", "lab.py", "homes.csv",
   "longrun.py", "people/by_age.csv", "people/mortality.csv", "people/fertility.csv", "people/migration.csv", "people/components.csv",
-  "future.py", "people/regions.csv", "people/sido.csv"];
+  "future.py", "e9_long.py", "people/regions.csv", "people/sido.csv"];
 let ready;
 onmessage = async e => {
   if (e.data.init) {

@@ -13,10 +13,13 @@
 기초연금은 65세 이상 인구 × 1인당 금액(물가 따라 오름)으로 같이 셈한다.
 
 건강보험·장기요양·국가채무·지역과 24개월 ABM과의 연결은 future.py(v19)가 이 모듈 위에 얹는다.
+v36: 24개월 엔진의 E-9 고용허가 쿼터·체류 상한(c의 e9, e9_stay)을 바꾸면 달라진 E-9 노동자 수를 인구에 얹고(e9_long.py),
+국민연금에는 그들의 보험료와 반환일시금을 따로 셈한다. 기본값(8만, 4.83년)이면 v35와 같다.
 """
 import csv
 import os
 import numpy as np
+import e9_long as E9L
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "people")
 START, END = 2025, 2072
@@ -37,7 +40,7 @@ REAL_WAGE = (1.3, 0.8)                       # 2031년 실질 임금 상승률 �
 MATURE, TAU = 1.14, 29.5                     # 수급자 1인당 급여/평균 임금의 성숙: (1 + MATURE×(1−e^(−t/TAU))) (C, 예산정책처 경로에 맞춤)
 BASIC0 = 24.1                                # 2025년 기초연금 지출 (조원, A)
 
-DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19)
+DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년) (v36)
 
 
 def _read(name):
@@ -117,6 +120,8 @@ def people(d, c):
         nxt += home + d["shape"] * (d["net"][i] - home.sum()) * c["migrate"]   # 외국인 순이동 (전체에 맞춘 나머지, migrate배)
         pop = np.maximum(nxt, 0)
     out["pop"] = np.array(out["pop"])                         # [해, 성, 나이]
+    out["e9"] = E9L.path(YEARS, out["pop"], c)                # v36: 쿼터·체류 정책으로 달라진 E-9 노동자 (2026년 제도면 0)
+    out["pop"] = out["pop"] + out["e9"]["pop"]
     return out
 
 
@@ -150,14 +155,16 @@ def index(prod=0.0):
 def pension(d, c, pp=None):
     """국민연금 기금을 2025→2072 굴린다. 돌려주는 값은 해마다 조원."""
     pp = pp or people(d, c)
-    pop = pp["pop"].sum(axis=1)                               # [해, 나이]
+    pop = (pp["pop"] - pp["e9"]["pop"]).sum(axis=1)           # [해, 나이] 얹은 E-9는 빼고 따로 셈 (v36)
     work = pop[:, 18:60].sum(axis=1)
     cover = SUBSCRIBERS0 * 1e4 / work[0]
     price, wage = index(c.get("prod", 0.0))
     per_sub = CONTRIB0 / 0.09 / SUBSCRIBERS0                  # 가입자 1인당 기준소득 (조원/만 명)
     old0 = pop[0, pension_age(START, 65):].sum()
     per_old = SPEND0 / old0                                   # 수급 나이 이상 1인당 급여 (2025년)
-    fund, out = FUND0, dict(year=[], fund=[], contrib=[], spend=[], income=[], cost=[], basic=[], subs=[], old=[])
+    rates = np.array([contrib_rate(y, c["nps_rate"]) for y in YEARS])
+    e9_in, e9_back = E9L.pension(pp["e9"], rates, wage)       # v36: E-9 보험료 차이, 반환일시금 차이 (조원)
+    fund, out = FUND0, dict(e9_in=[], e9_back=[], year=[], fund=[], contrib=[], spend=[], income=[], cost=[], basic=[], subs=[], old=[])
     for i, y in enumerate(YEARS):
         subs = cover * work[i] / 1e4
         old = pop[i, pension_age(y, c["nps_age"]):].sum()
@@ -167,8 +174,9 @@ def pension(d, c, pp=None):
         if i == 0:
             contrib, spend = CONTRIB0, SPEND0
         else:
-            gain = c["nps_return"] * (fund + 0.5 * (contrib - spend))
-            fund = fund + contrib - spend + gain
+            e9 = e9_in[i] - e9_back[i]                         # 0이면 더해도 끝자리까지 같다
+            gain = c["nps_return"] * (fund + 0.5 * (contrib - spend) + 0.5 * e9)
+            fund = fund + contrib - spend + gain + e9
         out["year"].append(int(y))
         out["fund"].append(float(fund))
         out["contrib"].append(float(contrib))
@@ -178,6 +186,8 @@ def pension(d, c, pp=None):
         out["basic"].append(float(BASIC0 * pop[i, 65:].sum() / pop[0, 65:].sum() * price[i]))
         out["subs"].append(float(subs))
         out["old"].append(float(old / 1e4))
+        out["e9_in"].append(float(e9_in[i]))
+        out["e9_back"].append(float(e9_back[i]))
     f = np.array(out["fund"])
     gone = np.nonzero(f < 0)[0]
     out["empty"] = int(YEARS[gone[0]]) if len(gone) else None   # 기금 소진 해 (없으면 2072년 너머)
