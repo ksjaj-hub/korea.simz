@@ -173,7 +173,7 @@ def load_keys(ask_for, reset=False):
         KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\n키를 {KEYS}에 저장했어요 (저장소·OneDrive 밖). 비운 곳은 --keys로 다시 넣을 수 있어요.")
     SECRETS.extend(v for v in keys.values() if isinstance(v, str) and v)
-    SECRETS.extend(v for v in keys.get("extra", {}).values() if v)
+    SECRETS.extend(v for v in keys.get("extra", {}).values() if isinstance(v, str) and v)
     return keys
 
 
@@ -198,7 +198,7 @@ def list_keys():
     print(f"\n키 파일: {KEYS}")
     for k in ENV:
         print(f"  {NAMES[k]}: {'있음' if keys.get(k) else '없음'}")
-    for name, v in keys.get("extra", {}).items():
+    for name, v in other_keys(keys).items():
         bad = v and (len(v) < 8 or any(ord(c) < 32 for c in v))
         print(f"  {name}: {'잘못 저장됨, 같은 이름으로 다시 넣기' if bad else '있음' if v else '비어 있음'}  {keys.get('extra_sites', {}).get(name, '')}")
     print("이 목록(이름과 주소, 키 값은 빼고)을 Claude에게 알려 주면 그 사이트 자료 받는 코드를 넣어요.")
@@ -465,11 +465,18 @@ EXTRA = {"dart": ("OpenDART", ["dart", "다트", "전자공시", "금감원", "�
 def extra_key(keys, what):
     """add_key로 넣은 키 중 이름에 힌트가 들어간 것."""
     hints = EXTRA[what][1]
-    for name, v in keys.get("extra", {}).items():
+    for name, v in other_keys(keys).items():
         url = keys.get("extra_sites", {}).get(name, "")
         if v and any(h.lower() in (name + " " + url).lower() for h in hints):
             return v
     return ""
+
+
+def other_keys(keys):
+    """add_key로 넣은 키 + 키 파일에 직접 적은 다른 이름의 키."""
+    out = {k: v for k, v in keys.items() if k not in ENV and k not in ("extra", "extra_sites") and isinstance(v, str)}
+    out.update(keys.get("extra", {}))
+    return out
 
 
 # ── OpenDART (기업 실적) ─────────────────────────────────
@@ -635,7 +642,7 @@ def main():
     for w in what:
         k = keys.get(NEED[w]) if w in NEED else extra_key(keys, w)
         if not k:
-            have = ", ".join(keys.get("extra", {})) or "없음"
+            have = ", ".join(other_keys(keys)) or "없음"
             need = NAMES[NEED[w]] if w in NEED else f"add_key.bat으로 '{EXTRA[w][0]}' 이름으로 넣어 주세요. 지금 있는 이름: {have}"
             print(f"\n[{w}] 키가 없어 건너뜀 ({need})")
             continue
