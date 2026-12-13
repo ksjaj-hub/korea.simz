@@ -31,6 +31,7 @@
 - 원자재 값 10% 상승이 추세면 소비자물가 최대 +0.2%p, 일시적이면 +0.05%p (한국은행 이슈노트, 2021-06-09) B
 """
 import industry
+import seasonal
 
 FOLLOW = 1 / 3                     # 국제 값이 상황의 목표를 따라가는 몫 (달마다, D, oil.py와 같다)
 FX0 = 1470                         # 원/달러 (D, oil.py와 같다)
@@ -112,7 +113,7 @@ def step(w):
         imp = getattr(w, name + "_imp") + k.imp_lag * (x - getattr(w, name + "_imp"))
         cpi = getattr(w, name + "_cpi") + k.cpi_lag * (imp - getattr(w, name + "_cpi"))
         setattr(w, name, x); setattr(w, name + "_imp", imp); setattr(w, name + "_cpi", cpi)
-    w.p_cm = 1 + sum(passed(k, getattr(w, n + "_cpi")) for n, k in KINDS.items())
+    w.p_cm = 1 + sum(passed(k, getattr(w, n + "_cpi")) for n, k in KINDS.items()) + seasonal.cpi(w)   # 계절근로가 바꾼 국산 농산물 값 (v40, 기준이면 0)
     up = sum(firm(w, n) * KINDS[n].expass for n in KINDS) / XV        # 수출 값이 오른 몫
     w.x_cm = (1 + up) ** -industry.EXPORT
     w.exports *= w.x_cm
