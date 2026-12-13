@@ -3,6 +3,7 @@
 PC에서 `fetch_data.bat`(저장소 맨 위)을 두 번 누르거나 `python tools/fetch_data.py`를 돌리면 한국은행 ECOS, KOSIS, 국토교통부 아파트 실거래가(data.go.kr), 한국부동산원 R-ONE에서 자료를 받아 `data/api/`에 CSV로 저장합니다. 클라우드 작업 공간은 이 주소들이 막혀 있어서 PC에서 돌립니다.
 
 - **키**: 처음 돌릴 때 묻고, 사용자 폴더의 `.korea_simz_keys.json`에만 저장합니다(저장소·OneDrive 밖). 화면, CSV, `_manifest.json`에는 키를 쓰지 않습니다. 다시 넣으려면 `--keys`. 환경 변수 `ECOS_KEY`, `KOSIS_KEY`, `DATA_GO_KR_KEY`, `RONE_KEY`도 읽습니다.
+- **다른 사이트 키**: `add_key.bat`을 두 번 누르면 사이트 이름, 주소, 키를 차례로 묻고 같은 키 파일의 `extra`에 저장합니다(data.go.kr에서 '링크'로 넘어간 사이트 등). `--list-keys`는 키 값 없이 이름만 보여 줍니다.
 - **받는 것**: `tools/sources.json`에 적힌 표. 새 표는 여기에 한 줄 넣으면 됩니다.
 - **저장소에 올리는 것**: `data/api/*.csv`와 `data/api/_manifest.json`(언제, 어디서, 몇 행, 해시). `data/api/raw/`(실거래 원자료 캐시)는 올리지 않습니다.
 - **실거래가**: 기본은 서울 25개 구 24달(약 1,200번 호출). 전국은 `apt --all-korea --months 12`(약 6,000번). 개발계정은 하루 10,000번이라, 지난달까지는 `raw/`에 남겨 두고 다음 날 이어 받습니다. 최근 3달은 신고가 늦게 들어와 매번 다시 받습니다.

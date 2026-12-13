@@ -8,6 +8,8 @@ data/api/의 CSV와 _manifest.json만 저장소에 올린다. data/api/raw/(실�
     python tools/fetch_data.py apt --all-korea --months 12   # 실거래가 전국 12달 (하루 한도 10,000번 주의)
     python tools/fetch_data.py --find 전세가격지수            # KOSIS 통계표 찾기
     python tools/fetch_data.py --keys       # 키 다시 넣기
+    python tools/fetch_data.py --add-key    # 다른 사이트 키 넣기 (data.go.kr '링크'로 간 사이트 등)
+    python tools/fetch_data.py --list-keys  # 넣어 둔 키 이름만 보기 (값은 안 보임)
 
 표준 라이브러리만 쓴다 (설치할 것 없음). 파이썬 3.8 이상.
 """
@@ -129,8 +131,36 @@ def load_keys(ask_for, reset=False):
     if changed:
         KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\n키를 {KEYS}에 저장했어요 (저장소·OneDrive 밖). 비운 곳은 --keys로 다시 넣을 수 있어요.")
-    SECRETS.extend(v for v in keys.values() if v)
+    SECRETS.extend(v for v in keys.values() if isinstance(v, str) and v)
+    SECRETS.extend(v for v in keys.get("extra", {}).values() if v)
     return keys
+
+
+def add_key():
+    """기본 4곳 말고 다른 사이트 키를 이름을 붙여 저장한다. 그 사이트를 받는 코드는 이름으로 키를 찾는다."""
+    keys = json.loads(KEYS.read_text(encoding="utf-8")) if KEYS.exists() else {}
+    extra = keys.setdefault("extra", {})
+    print("다른 사이트 키 넣기. 사이트 이름은 알아보기 쉽게 (예: 열린재정, 오피넷, KAMIS, 한전).")
+    while True:
+        name = input("\n사이트 이름 (끝내려면 그냥 Enter): ").strip()
+        if not name:
+            break
+        url = input("  키를 받은 사이트 주소 (모르면 Enter): ").strip()
+        print("  키를 붙여넣고 Enter. 입력한 글자는 화면에 안 보여요.")
+        extra[name] = getpass.getpass("  키: ").strip()
+        keys.setdefault("extra_sites", {})[name] = url
+    KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
+    list_keys()
+
+
+def list_keys():
+    keys = json.loads(KEYS.read_text(encoding="utf-8")) if KEYS.exists() else {}
+    print(f"\n키 파일: {KEYS}")
+    for k in ENV:
+        print(f"  {NAMES[k]}: {'있음' if keys.get(k) else '없음'}")
+    for name, v in keys.get("extra", {}).items():
+        print(f"  {name}: {'있음' if v else '비어 있음'}  {keys.get('extra_sites', {}).get(name, '')}")
+    print("이 목록(이름과 주소, 키 값은 빼고)을 Claude에게 알려 주면 그 사이트 자료 받는 코드를 넣어요.")
 
 
 # ── 한국은행 ECOS ─────────────────────────────────────
@@ -386,10 +416,14 @@ def main():
     ap.add_argument("--months", type=int, default=SOURCES["apt"]["months"], help="실거래가 몇 달")
     ap.add_argument("--find", help="KOSIS 통계표 찾기 (검색어)")
     ap.add_argument("--keys", action="store_true", help="키 다시 넣기")
+    ap.add_argument("--add-key", action="store_true", help="다른 사이트 키 넣기")
+    ap.add_argument("--list-keys", action="store_true", help="넣어 둔 키 이름만 보기")
     ap.add_argument("--insecure", action="store_true", help="SSL 인증서 확인 끄기 (오류 날 때만)")
     a = ap.parse_args()
     if a.insecure:
         CTX = ssl._create_unverified_context()
+    if a.add_key or a.list_keys:
+        return add_key() if a.add_key else list_keys()
     what = a.what or ["ecos", "kosis", "apt", "rone"]
     if set(what) - set(NEED):
         ap.error(f"모르는 이름: {', '.join(set(what) - set(NEED))} (ecos kosis apt rone 중에서)")
