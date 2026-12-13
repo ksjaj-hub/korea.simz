@@ -33,7 +33,7 @@ BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.
             supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=80.0, e9_stay=4.83, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
 POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
 REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher", "edu_credit", "edu_voucher", "cback")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
-SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut")
+SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut", "co2")
 ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
 

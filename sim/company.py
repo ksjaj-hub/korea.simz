@@ -83,7 +83,8 @@ def step(w):
     if w.policy.labor != "off":                                  # 빈자리가 줄면 취업도 그만큼 어렵다: 2026년 제도의 빈자리 대비 지금 빈자리
         gap0 = np.maximum(0, w.seats - filled)[open_].sum()
         vacancy = np.maximum(0, seats - filled)[open_].sum() / gap0 if gap0 > 0 else 1.0
-    get = look & (dice(w.seed, w.month, 22, w.ids) < r.find * vacancy * np.clip(1 - 4 * k * (1 - level), 0.1, 1.5))
+    w.find_now = r.find * vacancy * float(np.clip(1 - 4 * k * (1 - level), 0.1, 1.5))   # 실업자가 이번 달 일을 찾는 확률 (가게 전 주인도 같은 확률, v35)
+    get = look & (dice(w.seed, w.month, 22, w.ids) < w.find_now)
     room = np.where(open_, np.maximum(0.05, seats - np.bincount(w.firm[w.firm >= 0], minlength=len(f))), 0)
     pick = np.searchsorted(np.cumsum(room) / room.sum(), dice(w.seed, w.month, 23, np.flatnonzero(get)), side="right")
     w.firm[get], w.off[get] = np.minimum(pick, len(f) - 1), 0
