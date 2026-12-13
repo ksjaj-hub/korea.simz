@@ -527,25 +527,51 @@ def dart(key):
                   for c in root.iter("list") if (c.findtext("stock_code") or "").strip()}
         codes = sorted(listed)
         print(f"  상장사 {len(codes):,}곳")
-        rows = []
+        rows, failed, odd = [], [], []
+
+        def call(batch, year):
+            """여러 회사를 한 번에. 응답이 이상하면 10곳, 1곳씩으로 나눠 다시."""
+            q = urllib.parse.urlencode({"crtfc_key": key, "corp_code": ",".join(batch), "bsns_year": year, "reprt_code": "11011"},
+                                       safe=",")
+            api = "fnlttMultiAcnt" if len(batch) > 1 else "fnlttSinglAcnt"      # 한 곳은 단일회사 API
+            text = get(f"https://opendart.fss.or.kr/api/{api}.json?" + q, wait=0.15)
+            try:
+                data = json.loads(text)
+            except ValueError:
+                odd.append(hide(text.strip()[:150]) or "(빈 응답)")
+                if len(batch) > 1:
+                    step = 10 if len(batch) > 10 else 1
+                    return [x for j in range(0, len(batch), step) for x in call(batch[j:j + step], year)]
+                failed.append(f"{year}/{batch[0]}")
+                return []
+            if data.get("status") == "013":                     # 자료 없음
+                return []
+            if data.get("status") != "000":
+                raise RuntimeError(f"{data.get('status')} {data.get('message')}")
+            return data.get("list", [])
+
         for year in range(SOURCES["dart"]["from"], dt.date.today().year):
-            for i in range(0, len(codes), 100):
-                q = urllib.parse.urlencode({"crtfc_key": key, "corp_code": ",".join(codes[i:i + 100]),
-                                            "bsns_year": year, "reprt_code": "11011"})
-                data = json.loads(get("https://opendart.fss.or.kr/api/fnlttMultiAcnt.json?" + q, wait=0.1))
-                if data.get("status") == "013":                 # 자료 없음
-                    continue
-                if data.get("status") != "000":
-                    raise RuntimeError(f"{data.get('status')} {data.get('message')}")
-                for x in data.get("list", []):
-                    if x.get("account_nm") in DART_ACCOUNTS:
-                        rows.append({"year": year, "corp_code": x.get("corp_code"), "name": listed.get(x.get("corp_code"), ("",))[0],
-                                     "stock_code": x.get("stock_code"), "fs": x.get("fs_div"), "account": x.get("account_nm"),
-                                     "amount": (x.get("thstrm_amount") or "").replace(",", "")})
+            cache = RAW / f"dart_{year}.json"
+            if cache.exists() and year < dt.date.today().year - 1:
+                got = json.loads(cache.read_text(encoding="utf-8"))
+            else:
+                got = [x for i in range(0, len(codes), 100) for x in call(codes[i:i + 100], year)
+                       if x.get("account_nm") in DART_ACCOUNTS]
+                RAW.mkdir(parents=True, exist_ok=True)
+                cache.write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
+            for x in got:
+                rows.append({"year": year, "corp_code": x.get("corp_code"), "name": listed.get(x.get("corp_code"), ("",))[0],
+                             "stock_code": x.get("stock_code"), "fs": x.get("fs_div"), "account": x.get("account_nm"),
+                             "amount": (x.get("thstrm_amount") or "").replace(",", "")})
             print(f"  {year}년 끝 (누적 {len(rows):,}행)".ljust(40), end="\r")
         print()
+        if odd:
+            print(f"  이상한 응답 {len(odd)}번, 못 받은 회사·해 {len(failed)}곳. 첫 응답: {odd[0]}")
+        if not rows:
+            raise RuntimeError(f"받은 행이 없음. 첫 응답: {odd[0] if odd else '-'}")
         path = save_csv("dart_accounts", rows, ["year", "corp_code", "name", "stock_code", "fs", "account", "amount"])
-        record("dart_accounts", "상장사 사업보고서 주요계정 (원, CFS 연결·OFS 별도)", src, rows, path)
+        record("dart_accounts", "상장사 사업보고서 주요계정 (원, CFS 연결·OFS 별도)", src, rows, path,
+               failed=len(failed), odd_first=odd[0] if odd else "")
         # 해마다 합계: 연결(CFS)이 있으면 연결, 없으면 별도
         pick = {}
         for r in rows:
