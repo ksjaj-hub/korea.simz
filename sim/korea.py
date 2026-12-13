@@ -30,6 +30,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.year, w.outside = year, outside                            # 밖에서 들어오는 실제 변수들 (variables 폴더)
     for v in outside:
         v.start(w)
+    estate.anchor(w)                                             # 월세·전세 목표의 출발점 (v43)
     w.rank = np.empty(w.n, int)
     w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
     w.pay_usual = payment(w)

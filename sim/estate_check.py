@@ -59,5 +59,5 @@ if __name__ == "__main__":
     rev = np.array([[m["reverse"] for m in l] for l in logs])
     stuck = np.array([[m["stuck"] for m in l] for l in logs])
     print(f"   역전세(새 전세금 < 2년 전) 재계약 몫: 6개월 {np.median(rev[:, 5]):.0f}%, 15개월 {np.median(rev[:, 14]):.0f}%, 24개월 {np.median(rev[:, 23]):.0f}%"
-          f"  (실제 2022-01 25.9% → 2023-04 52.4%, 전세가 약 −20%)")
+          f"  (실제 2022-01 25.9% → 2023-04 52.4%. 부동산원 주택종합 전세 2022-01부터 서울 12개월 −9.3%, 24개월 −11.4%, 그 외 −7.4%, −10.1%)")
     print(f"   보증금을 돌려주려 빚을 낸 다주택자의 세입자: 24개월 합 {np.median(stuck.sum(1)):.1f}만 가구")

@@ -113,7 +113,7 @@ def step(w):
         w.price_move[k] = move
         w.price[k] *= 1 + move
     deal.month_end(w)
-    w.rent_level += 0.05 * (w.price ** 0.5 * (w.loan_rate / 5.51) ** 0.2 * (1 - estate.RSUP * w.built) - w.rent_level)
+    w.rent_level += 0.05 * (estate.rent_goal(w) - w.rent_level)
 
 
 def swap(w, b, s, v, loan):
