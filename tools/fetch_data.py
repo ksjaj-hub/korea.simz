@@ -635,7 +635,8 @@ def main():
     for w in what:
         k = keys.get(NEED[w]) if w in NEED else extra_key(keys, w)
         if not k:
-            need = NAMES[NEED[w]] if w in NEED else f"add_key.bat으로 '{EXTRA[w][0]}' 이름으로 넣어 주세요"
+            have = ", ".join(keys.get("extra", {})) or "없음"
+            need = NAMES[NEED[w]] if w in NEED else f"add_key.bat으로 '{EXTRA[w][0]}' 이름으로 넣어 주세요. 지금 있는 이름: {have}"
             print(f"\n[{w}] 키가 없어 건너뜀 ({need})")
             continue
         if w == "apt":
