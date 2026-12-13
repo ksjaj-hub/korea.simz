@@ -465,6 +465,9 @@ EXTRA = {"dart": ("OpenDART", ["dart", "다트", "전자공시", "금감원", "�
 def extra_key(keys, what):
     """add_key로 넣은 키 중 이름에 힌트가 들어간 것."""
     hints = EXTRA[what][1]
+    alias = keys.get("alias", {}).get(what)
+    if alias and other_keys(keys).get(alias):
+        return other_keys(keys)[alias]
     for name, v in other_keys(keys).items():
         url = keys.get("extra_sites", {}).get(name, "")
         if v and any(h.lower() in (name + " " + url).lower() for h in hints):
@@ -472,9 +475,28 @@ def extra_key(keys, what):
     return ""
 
 
+def pick_key(keys, what):
+    """이름으로 못 찾으면 넣어 둔 다른 키 중에서 고르게 하고, 고른 이름을 기억한다."""
+    names = [n for n, v in other_keys(keys).items() if v]
+    if not names or not sys.stdin.isatty():
+        return ""
+    print(f"\n{EXTRA[what][0]} 키를 이름으로 못 찾았어요. 넣어 둔 키 중 어느 것인가요? (키 값은 안 보여요)")
+    for i, n in enumerate(names, 1):
+        print(f"  {i}. {n}")
+    got = input("  번호 (없으면 그냥 Enter): ").strip()
+    if not got.isdigit() or not 1 <= int(got) <= len(names):
+        return ""
+    name = names[int(got) - 1]
+    saved = json.loads(KEYS.read_text(encoding="utf-8")) if KEYS.exists() else {}
+    saved.setdefault("alias", {})[what] = name
+    KEYS.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"  '{name}'을 {EXTRA[what][0]} 키로 기억했어요.")
+    return other_keys(keys)[name]
+
+
 def other_keys(keys):
     """add_key로 넣은 키 + 키 파일에 직접 적은 다른 이름의 키."""
-    out = {k: v for k, v in keys.items() if k not in ENV and k not in ("extra", "extra_sites") and isinstance(v, str)}
+    out = {k: v for k, v in keys.items() if k not in ENV and k not in ("extra", "extra_sites", "alias") and isinstance(v, str)}
     out.update(keys.get("extra", {}))
     return out
 
@@ -640,7 +662,7 @@ def main():
     if old.exists():
         manifest.update(json.loads(old.read_text(encoding="utf-8")))
     for w in what:
-        k = keys.get(NEED[w]) if w in NEED else extra_key(keys, w)
+        k = keys.get(NEED[w]) if w in NEED else (extra_key(keys, w) or pick_key(keys, w))
         if not k:
             have = ", ".join(other_keys(keys)) or "없음"
             need = NAMES[NEED[w]] if w in NEED else f"add_key.bat으로 '{EXTRA[w][0]}' 이름으로 넣어 주세요. 지금 있는 이름: {have}"
@@ -651,6 +673,11 @@ def main():
         else:
             globals()[w](k)
     OUT.mkdir(parents=True, exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)                 # 키 이름만 (값 없음). raw/는 저장소에 안 올라감
+    (RAW / "_key_names.txt").write_text("\n".join(
+        [f"{k}: {'있음' if keys.get(k) else '없음'}" for k in ENV] +
+        [f"{n}: {'있음' if v else '없음'}" for n, v in other_keys(keys).items()] +
+        [f"{w} → {'찾음' if extra_key(keys, w) else '못 찾음'}" for w in EXTRA]), encoding="utf-8")
     old.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     bad = [n for n, m in manifest.items() if "error" in m]
     print("\n끝. 기록: data/api/_manifest.json" + (f" (실패 {len(bad)}개: {', '.join(bad)})" if bad else ""))
