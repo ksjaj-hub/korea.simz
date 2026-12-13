@@ -29,7 +29,11 @@ v33까지의 빈틈: 유가·곡물·금속·전기·가스·탄소 값이 올�
 5. 업종별 (v37): 비용이 어디서 왔는지(전기·가스·기름·곡물·금속·탄소 네 부문)마다 7개 업종(industry.NAMES)에 나누는 몫(SECT)을 두고,
    업종 k가 떠안은 돈 / 업종 k의 인건비(시작 때 회사 인건비 몫 × WAGES)로 s_k를 정해 그 업종 회사만 (1 + s_k)^−JOBS로 줄인다.
    모든 업종의 합은 v34의 떠안은 비용과 같다. 그래서 에너지를 많이 쓰는 제조업이 더 크게, 사무·돌봄 일은 덜 줄인다.
-   임금은 v34처럼 모든 사람에게 같게 둔다(임금 수준 w.wn이 하나라서, 업종별 임금은 다음 일).
+   임금은 v34처럼 모든 사람에게 같게 둔다(임금 수준 w.wn이 하나라서). v42부터는 아래 6.
+6. 업종별 임금 (v42, Policy.split): 업종마다 임금 목표 −RENT × LABOR × s_k를 1년에 걸쳐 따라가고(w.sq_wage_k), 그 업종 회사에서 일하는 사람의
+   번 돈(w.earn)에 (1 + 업종 몫) / (1 + 전체 몫)을 곱한다. 인건비로 가중한 평균은 전체 몫(w.wn의 v34 경로)과 같아, 나라 전체 임금은 그대로이고
+   업종 사이에서만 나뉜다. 번 돈이 줄면 세금·생계급여·소비(일감이 줄어 덜 번 돈, korea.household의 MPC_Y)가 따라 움직인다.
+   회사 현금(company.step)의 인건비는 업종별로 나누지 않았다 (작음, D).
    나누는 몫(모두 회사 몫 안에서, 합 1):
    - 전기: 산업용 0.624(2023년 산업용이 전체 판매의 53.2% A, 주택용 몫 14.7%(basket.RES/(RES+BIZ))를 빼고 C) → 제조업,
      농사용 0.047·교육용 0.02(D), 나머지 일반용 0.309 → 서비스 네 업종에 일하는 사람 수대로 (D)
@@ -84,6 +88,7 @@ def on(w):
 def setup(w):
     w.sq = 0.0          # 이번 달 떠안은 비용 / 인건비 (s)
     w.sq_k = np.zeros(7)  # 업종마다 s (v37)
+    w.sq_wage_k = np.zeros(7)  # 업종마다 임금이 덜(더) 오른 몫 (v42)
     w.sq_wage = 0.0     # 이익 나누기로 임금이 덜(더) 오른 몫 (처음 0)
 
 
@@ -124,6 +129,14 @@ def jobs(w):
     return ((1 + w.sq_k) ** -JOBS)[w.sector]
 
 
+def wage_k(w):
+    """일하는 사람마다 번 돈에 곱하는 값 (v42, company.step이 쓴다). 업종별이 아니면 1."""
+    if not on(w) or w.policy.squeeze == "even" or w.policy.split == "off" or not industry.on(w):
+        return 1.0
+    at = np.maximum(w.firm, 0)
+    return np.where(w.firm >= 0, ((1 + w.sq_wage_k) / (1 + w.sq_wage))[w.sector[at]], 1.0)
+
+
 def step(w):
     """money.step 안에서, 기업 이익(corp.step) 다음, 임금을 정하기 전에 부른다. 임금 수준에 곱할 배수를 돌려준다."""
     if not on(w):
@@ -133,6 +146,8 @@ def step(w):
         if not hasattr(w, "sq_pay"):
             w.sq_pay = np.bincount(w.sector, w.payroll, 7) / w.payroll.sum()   # 시작 때 회사 인건비의 업종별 몫
         w.sq_k = sources(w) / (WAGES * np.maximum(w.sq_pay, 1e-9)) if w.sq else np.zeros(7)
+    if w.policy.split != "off":
+        w.sq_wage_k += WAGE_LAG * (-RENT * LABOR * w.sq_k - w.sq_wage_k)      # 업종별 임금 (v42)
     old = w.sq_wage
     w.sq_wage += WAGE_LAG * (-RENT * LABOR * w.sq - w.sq_wage)
     return (1 + w.sq_wage) / (1 + old)

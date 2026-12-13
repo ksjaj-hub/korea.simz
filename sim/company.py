@@ -91,3 +91,4 @@ def step(w):
     w.jobless = w.works & (w.firm < 0)
     w.bust = int(bust.sum())
     w.earn = w.pay / 12 * w.wn * np.where(w.jobless, 0, 1 - 0.3 * np.where(w.firm >= 0, short[at] * ~w.big[at], 0))
+    w.earn = w.earn * squeeze.wage_k(w)                          # 떠안은 비용이 큰 업종은 임금이 더 덜 오른다 (v42, 업종별이 아니면 1)
