@@ -69,6 +69,7 @@
 | future_check.py | 기재부·예산정책처 전망과 맞대 보기, 지역, 가구 다시 세기 지수, 정책 50년 계속 표(1분). `python3 future_check.py fit`은 HI_X·LTC_X를 다시 맞춘다 |
 | people/ | 통계청 장래인구추계 2022 중위 가정(성·나이별 인구, 출산율, 사망률, 국제 이동, 변동 요인) |
 | sealed_2027.py, sealed/ | 2027년 1~2분기 봉인 예측(docs/sealed_2027.md)과 그때 쓴 실제 자료. 봉인 뒤에는 다시 돌리지 않고, 2027년 8월쯤 score_2027()로 한 번 채점 |
+| sealed_2027_v33.py, sealed/forecast_v33.json, sealed/consume.csv | v33 봉인(docs/sealed_2027_v33.md): v31까지 모든 변수로 같은 시험지를 다시 봉인. 80% 예측 범위와 엔진 지문·입력 해시를 남긴다. v9 봉인과 함께 채점. `python3 sealed_2027_v33.py check`로 봉인 확인 |
 | welfare_check.py | 제도별 수급자·지출, 지니·5분위 배율·빈곤율을 공식 통계와 비교 |
 | company.py | 대기업과 중소기업, 취업, 실직, 폐업 |
 | school.py | 학생과 학원비 |
