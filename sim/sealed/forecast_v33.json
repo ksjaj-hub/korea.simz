@@ -1,9 +1,9 @@
 {
  "made": "2026-12-13",
  "version": "v33",
- "engine_commit": "f7f91f1421b8dbc5d680703ac418c26b640ccd50",
- "engine_sha256": "df121bcc40f7507e4999b4c6340425ebf6d4f0cfb47c27e91adabc8eae65217a",
- "engine_files": 75,
+ "engine_commit": "c2f3b47cd9d0aeaa1cad94ca4da9ebbd8ed54c01",
+ "engine_sha256": "295ed439b81c957d6af39ada1f90a1bfc02ac2d06c558abbc91cbf59f5ace969",
+ "engine_files": 83,
  "policy_2027": {
   "min_wage": 1.07,
   "pension": 0.1,
@@ -16,6 +16,7 @@
   "sim/sealed/consume.csv": "0afcc58ade1ed7cda857193c420f61d2aac3492823a91c39cc30e5cc6a286164",
   "sim/sealed/cpi.csv": "7ef0008488522db963cd6f52d8d82cdac81cc2e0fccdb3f1093707d570fb0ffd",
   "sim/sealed/houses.csv": "efa43f80dbb1140484b3b39c419a6c0b86ccc99df0bd590cff84ed2a25e0e7e7",
+  "sim/sealed/kb_house.csv": "ec728373efb8cf8c2e6cf78dd42565c23489366a3f05df08a34bca8a60351100",
   "sim/sealed/unemployment.csv": "0d00ae6dc5e1f960e623bc308b6a400c02d538e8baa8faccb05ee4fa1f3628a7"
  },
  "surprise": {
@@ -87,8 +88,8 @@
    "pace": -0.2,
    "institution": 0.5946743746348293,
    "seed_band": [
-    0.5046743746348293,
-    0.5166743746348293
+    0.5036743746348293,
+    0.5156743746348293
    ],
    "range80": [
     -0.20079442823962557,
@@ -183,21 +184,21 @@
   },
   "tax_H1": {
    "name": "국세수입 2027년 1~6월 누계 (조원)",
-   "model": 271.97169870455497,
+   "model": 271.96769870455495,
    "same": 223.0,
    "average": null,
    "pace": 291.461,
    "institution": 272.29669870455496,
    "nabo": 276.6299623903051,
    "seed_band": [
-    271.937698704555,
-    272.014698704555
+    271.925698704555,
+    272.01569870455495
    ],
    "range80": [
-    223.20603668978026,
-    320.7373607193297
+    223.20274834108693,
+    320.73264906802297
    ],
-   "sigma": 38.05061018630984
+   "sigma": 38.05005490283086
   }
  },
  "model_effects": {
@@ -212,9 +213,9 @@
    0.028
   ],
   "consume_Q1": [
-   -0.09,
+   -0.091,
    -0.085,
-   -0.078
+   -0.079
   ],
   "house_Q1": [
    -0.174,
@@ -242,14 +243,14 @@
    0.104
   ],
   "tax_H1": [
-   -0.359,
-   -0.325,
-   -0.282
+   -0.371,
+   -0.329,
+   -0.281
   ],
   "fiscal_H1_all": [
-   1.798,
-   1.879,
-   1.975
+   1.794,
+   1.875,
+   1.971
   ],
   "house_base_Q1": [
    -0.174,

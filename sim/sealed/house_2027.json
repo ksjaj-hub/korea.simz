@@ -2,8 +2,8 @@
  "made": "2026-12-13",
  "method": "backtest.guess, 변수 대출규제·가격수준·분위기",
  "seeds": "101~130",
- "engine_commit": "3b1b33cf22d2aa236c4a87f9f6bd4f4947830f7f",
- "engine_sha256": "df121bcc40f7507e4999b4c6340425ebf6d4f0cfb47c27e91adabc8eae65217a",
+ "engine_commit": "c2f3b47cd9d0aeaa1cad94ca4da9ebbd8ed54c01",
+ "engine_sha256": "295ed439b81c957d6af39ada1f90a1bfc02ac2d06c558abbc91cbf59f5ace969",
  "inputs": {
   "sim/sealed/kb_house.csv": "ec728373efb8cf8c2e6cf78dd42565c23489366a3f05df08a34bca8a60351100"
  },
