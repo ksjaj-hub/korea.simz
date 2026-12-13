@@ -5,6 +5,8 @@
    반도체 이익은 반도체 값(w.chip, 처음 1)에도 비례한다.
 2. 낼 때: 12월 결산 법인이 다음 해 3월에 확정신고(그해 세금에서 중간예납을 뺀 나머지), 8월에 중간예납(지난해 세금의 절반).
    그래서 이번 해 이익과 세율의 변화는 다음 해 3월(15번째 달)에 처음 세수에 나타나고, 8월(20번째 달)에 절반이 한 번 더 들어온다.
+   정부는 다음 달에 세므로 2월 말(14번째 달)·7월 말(19번째 달)에 정한다(v45. 그전에는 4월·9월에 세어 한 달 늦었다).
+   분납으로 3·4·5월, 8·9월에 나뉘어 들어오는 것은 tax_flow.py가 맡는다.
    첫해(1~12번째 달) 세금은 이미 끝난 2026년 이익에 매겨져 정책과 무관하다.
 3. 세율(Policy.corp_rate, 모든 구간 %p): 이번 해 이익부터 적용. 투자(money.py의 투자 수요)가 1년에 걸쳐 1%p당 INVEST_CUT만큼 준다.
 4. 모든 금액은 2026년 전망 경로와의 차이다. 기준 세계(세율 그대로, 매출 경로 그대로)면 차이는 0이다.
@@ -77,9 +79,9 @@ def step(w):
         w.corp_year = rate(w) * w.profit - ETR0 * PROFIT0
         w.corp_part = (rate(w) - ETR0) * w.profit
         w.profit = 0.0
-    if m == 3 and w.corp_year is not None:                  # 다음 해 3월: 확정신고. 그해 8월 중간예납에서 이미 더(덜) 낸 만큼 뺀다
+    if m == 2 and w.corp_year is not None:                  # 다음 해 3월 확정신고(2월 말에 정해 정부가 3월에 센다). 그해 8월 중간예납에서 이미 더(덜) 낸 만큼 뺀다
         gap, part = w.corp_year - w.corp_interim, w.corp_part - w.corp_part_interim
-    if m == 8 and w.corp_year is not None:                  # 8월: 중간예납 = 지난해 세금의 절반
+    if m == 7 and w.corp_year is not None:                  # 8월 중간예납 = 지난해 세금의 절반 (7월 말에 정해 정부가 8월에 센다)
         w.corp_interim = gap = 0.5 * w.corp_year
         w.corp_part_interim = part = 0.5 * w.corp_part
     w.corp_extra = gap * 1e4 / w.scale                      # 조 → 모형 금액
