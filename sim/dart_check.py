@@ -94,13 +94,13 @@ if __name__ == "__main__":
         by[r[0]].append(r)
     names = list(by)
     boot = [lever([r for c in rng.choice(names, len(names)) for r in by[c]])[0] for _ in range(100)]
-    print(f"   회사 묶음 부트스트랩 100번 5~95%: {np.percentile(boot, 5):.2f}~{np.percentile(boot, 95):.2f} → corp.LEVER_DART {corp.LEVER_DART} (v43 {corp.LEVER})")
+    print(f"   회사 묶음 부트스트랩 100번 5~95%: {np.percentile(boot, 5):.2f}~{np.percentile(boot, 95):.2f} → corp.LEVER_DART {corp.LEVER_DART} (전 {corp.LEVER})")
 
     print("2. 반도체 두 회사 세전이익 (조) 별도 / 연결, 불황 배수")
     ofs, cfs = sums(d, "OFS", lambda v: True), sums(d, "CFS", lambda v: True)
     print("   " + "  ".join(f"{y} {ofs[y][1]:.0f}/{cfs[y][1]:.0f}" for y in sorted(ofs)))
     print(f"   별도 2018→2019 ×{ofs[2019][1] / ofs[2018][1]:.2f}, 2022→2023 ×{ofs[2023][1] / ofs[2022][1]:.2f}; 연결 ×{cfs[2019][1] / cfs[2018][1]:.2f}, ×{cfs[2023][1] / cfs[2022][1]:.2f}"
-          f" → corp.CHIP_BUST_DART {corp.CHIP_BUST_DART} (v43 {corp.CHIP_BUST})")
+          f" → corp.CHIP_BUST_DART {corp.CHIP_BUST_DART} (전 {corp.CHIP_BUST})")
     print(f"   별도/연결 2018 {ofs[2018][1] / cfs[2018][1]:.2f}, 2025 {ofs[2025][1] / cfs[2025][1]:.2f}")
 
     print("3. 법인세: 한 해 이익에 매긴 세금 L(y) = 그해 8~9월 중간예납 + 다음 해 3~5월 확정신고 (월별 국세)")
@@ -127,7 +127,7 @@ if __name__ == "__main__":
     op26 = 91 + (100 + 60.5) + (107.4 + 83.3) + (133 + 102.6)   # 1분기 합 91, 2분기 삼성 약 100·하이닉스 60.5, 3분기 107.4·83.3, 4분기 컨센서스 133(삼성 DS)·102.6
     tax26 = op26 * 1.05 * 0.8 * corp.ETR0                         # 영업외 +5%, 별도/연결 0.8, 실효세율
     print(f"   두 회사 2026 영업이익 약 {op26:.0f}조 → 별도 세전 약 {op26 * 1.05 * 0.8:.0f}조 → 법인세 약 {tax26:.0f}조 = 예산 {corp.TAX0}조의 {tax26 / corp.TAX0:.2f}"
-          f" → corp.CHIP_DART {corp.CHIP_DART} (v43 {corp.CHIP})")
+          f" → corp.CHIP_DART {corp.CHIP_DART} (전 {corp.CHIP})")
     print(f"   2025년 이익 몫: 반도체 별도 세전 {ofs[2025][1]:.0f}조 × {corp.ETR0} / L(2025) {L[2025]:.1f}조 = {ofs[2025][1] * corp.ETR0 / L[2025]:.2f}")
 
     print("5. 2022년 비용 충격은 누가 떠안았나 (반도체 둘 뺀 비금융 상장사, 같은 회사, 영업이익률)")

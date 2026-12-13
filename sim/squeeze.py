@@ -100,7 +100,7 @@ def setup(w):
 
 
 def private(w):
-    """유가 비용 중 민간 회사가 떠안는 몫 (v44). Policy.dart가 꺼져 있으면 1 (v43처럼 모두)."""
+    """유가 비용 중 민간 회사가 떠안는 몫 (v44). Policy.dart가 꺼져 있으면 1 (v45처럼 모두)."""
     return 1 - UTIL if corp.dart(w) else 1.0
 
 
