@@ -29,6 +29,7 @@
 import numpy as np
 import foreign as F
 import visas as V
+import residency as R
 
 YEARS0 = 2025
 E9 = F.Q2026 / 1000                          # 2026년 쿼터 (천 명/년)
@@ -56,7 +57,7 @@ SHAPE74 = [((0, 30), 0.91 / 1.5 / 10, (1, 30), 0.09 / 1.5 / 10),      # 본인: 
 
 
 def changed(c):
-    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY or c.get("e74", E74) != E74 or V.changed(c)   # v39: 계절근로·유학생
+    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY or c.get("e74", E74) != E74 or V.changed(c) or R.changed(c)   # v39: 계절근로·유학생, v41: 결혼이민·영주권
 
 
 def shape74():
@@ -111,18 +112,21 @@ def path(years, native_pop, c):
     E-7-4 전환 차이 ΔC(명/년)와 코호트에 넣을 정착(본인 + 가족) [해, 성, 나이]."""
     T = len(years)
     if not changed(c):
-        return dict(dF=np.zeros(T), F=None, F0=None, leave=None, pop=np.zeros_like(native_pop), dC=np.zeros(T), settle=None)
+        return dict(dF=np.zeros(T), F=None, F0=None, leave=None, pop=np.zeros_like(native_pop), dC=np.zeros(T), settle=None, wives=None)
     work = native_pop.sum(1)[:, 15:65].sum(1)
     f, f0, leave, conv = stocks(years, work, c)
     dF, dC = f - f0, conv[0] - conv[1]
     settle = dC[:, None, None] * STAY74 * shape74()[None] if np.abs(dC).max() > 1e-9 else None
     out = dict(dF=dF, F=f, F0=f0, leave=leave, pop=dF[:, None, None] * shape()[None], dC=dC, C=conv[0], C0=conv[1], settle=settle,
-               dW=np.zeros(T), dVA=np.zeros(T), dTax=np.zeros(T), v=None)
+               dW=np.zeros(T), dVA=np.zeros(T), dTax=np.zeros(T), v=None, r=None, wives=None)
     if V.changed(c):                                                         # v39: 계절근로·유학생은 E-9와 따로 얹고(일손·생산·부가세), 남는 졸업생은 정착
         v = V.path(years, (work[0] / work) ** SHORT_E, c)
         out.update(pop=out["pop"] + v["pop"], dW=v["dW"], dVA=v["dVA"], dTax=v["dTax"], v=v)
         if v["settle"] is not None:
             out["settle"] = v["settle"] if settle is None else settle + v["settle"]
+    if R.changed(c):                                                         # v41: 결혼이민·영주권은 차이만큼 코호트에 (외국인 아내는 출산율도 높게)
+        r = R.path(years, c)
+        out.update(r=r, wives=r["wives"], settle=r["settle"] if out["settle"] is None else out["settle"] + r["settle"])
     return out
 
 
