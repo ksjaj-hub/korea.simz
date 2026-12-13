@@ -35,7 +35,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import basket, carbon, commodity, corp, industry, oil
+import basket, carbon, commodity, corp, industry, oil, squeeze
 from base import OWN
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
@@ -80,6 +80,7 @@ def setup(w):
     w.u_norm = None                          # 평소 실업률 (천천히 익숙해진다)
     w.inv = 0.0                              # 투자가 따라간 실질금리 차이 (%p)
     w.invest = 1.0                           # 투자·그 밖 수요 수준
+    squeeze.setup(w)                         # 회사가 떠안은 비용 → 고용·임금 (v34)
 
 
 def loan_rate(w):
@@ -134,6 +135,7 @@ def step(w):
         w.u_norm = u if w.u_norm is None else w.u_norm + 0.03 * (u - w.u_norm)
         slack = PHI * (w.u_norm - u)
     w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
+    w.wn *= squeeze.step(w)                                        # 회사가 떠안은 비용만큼 임금이 덜 오른다 (v34, 꺼져 있으면 1)
     w.overdue = float(w.debt[w.late > 0].sum() / max(w.debt.sum(), 1e-9) * 100)
 
 
