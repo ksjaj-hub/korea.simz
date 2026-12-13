@@ -1,5 +1,5 @@
-"""v34·v37 확인: 회사가 떠안은 비용 → 고용·임금. 실험마다 경로를 껐을 때, 모든 회사 같게(v34, squeeze="even"), 업종별(v37)을
-같은 시드로 비교하고, 탄소세 5만원·유가 급등에서 업종마다 일자리가 어떻게 바뀌는지 본다 (코어 4개로 약 5분).
+"""v34·v37·v42 확인: 회사가 떠안은 비용 → 고용·임금. 실험마다 경로를 껐을 때, 모든 회사 같게(v34, squeeze="even"), 업종별(v37)을
+업종별 임금(v42)을 같은 시드로 비교하고, 업종마다 일자리가 어떻게 바뀌는지 본다 (코어 4개로 약 6분).
 
 python3 squeeze_check.py
 """
@@ -13,10 +13,10 @@ H = load()
 SEEDS = range(1, 21)
 CASES = [("탄소세 5만원", dict(ctax=50000.0)), ("탄소세 5만원 + 탄소배당", dict(ctax=50000.0, cback="equal")),
          ("전기요금 +10%", dict(elec=10.0)), ("유가 급등 (+30%, 상황)", dict(scenario="oil_up")), ("금속 급등 (+30%, 상황)", dict(scenario="metal_up"))]
-MODES = (("  경로 없음 (v33)", "off"), ("  └ 모든 회사 같게 (v34)", "even"), ("  └ 업종별 (v37)", "2026"))
+MODES = (("  경로 없음 (v33)", "off", "off"), ("  └ 모든 회사 같게 (v34)", "even", "off"), ("  └ 업종별 일자리 (v37)", "2026", "off"), ("  └ + 업종별 임금 (v42)", "2026", "2026"))
 
 
-def build(c, seed, mode):
+def build(c, seed, mode, split="2026"):
     """lab.world처럼 정책·상황을 넣은 나라 (업종별 일자리를 보려고 직접 돌린다)."""
     w = korea.build(H, seed, None, None, None)
     sc = c.get("scenario", "none")
@@ -24,15 +24,15 @@ def build(c, seed, mode):
         w.oil_mood = oil.SCENARIOS[sc]
     elif sc in commodity.SCENARIOS:
         commodity.scenario(w, sc)
-    w.policy = replace(w.policy, squeeze=mode, ctax=c.get("ctax", 0.0), cback=c.get("cback", "none"), elec=c.get("elec", 0.0))
+    w.policy = replace(w.policy, squeeze=mode, split=split, ctax=c.get("ctax", 0.0), cback=c.get("cback", "none"), elec=c.get("elec", 0.0))
     if c.get("cback", "none") != "none":
         korea.retax(w)                                            # lab.world처럼 탄소배당은 평소 생활비를 다시 정한다
     return w
 
 
 def one(args):
-    c, seed, mode = args
-    w = build(c, seed, mode)
+    c, seed, mode, split = args
+    w = build(c, seed, mode, split)
     for _ in range(24):
         korea.step(w)
     d, u = [x["demand"] for x in w.log], [x["jobless"] for x in w.log]
@@ -41,9 +41,9 @@ def one(args):
     return [np.mean(d[:12]), np.mean(d[12:]), np.mean(u[:12]), np.mean(u[12:])], jobs
 
 
-def diff(c, mode, pool):
-    b = pool.map(one, [({}, s, mode) for s in SEEDS])
-    p = pool.map(one, [(c, s, mode) for s in SEEDS])
+def diff(c, mode, split, pool):
+    b = pool.map(one, [({}, s, mode, split) for s in SEEDS])
+    p = pool.map(one, [(c, s, mode, split) for s in SEEDS])
     macro = np.median([np.subtract(y[0], x[0]) for x, y in zip(b, p)], 0)
     sector = np.median([(y[1] - x[1]) / x[1] * 100 for x, y in zip(b, p)], 0)
     return macro, sector
@@ -57,7 +57,8 @@ if __name__ == "__main__":
             w = build(c, 1, "2026")
             for _ in range(12):
                 korea.step(w)
-            print(f"{name}: 떠안은 비용 {squeeze.absorbed(w):.1f}조/년 (인건비의 {w.sq * 100:.2f}%), 업종별 s % " + " ".join(f"{x * 100:.2f}" for x in w.sq_k))
-            for label, mode in MODES:
-                m, s = diff(c, mode, pool)
+            print(f"{name}: 떠안은 비용 {squeeze.absorbed(w):.1f}조/년 (인건비의 {w.sq * 100:.2f}%), 업종별 s % " + " ".join(f"{x * 100:.2f}" for x in w.sq_k)
+                  + " │ 12번째 달 업종별 임금 % " + " ".join(f"{x * 100:+.3f}" for x in w.sq_wage_k))
+            for label, mode, split in MODES:
+                m, s = diff(c, mode, split, pool)
                 print(f"{label:<26}{m[0]:>+8.2f}{m[1]:>+7.2f}{m[2]:>+8.2f}{m[3]:>+7.2f} │ " + " ".join(f"{x:+.2f}" for x in s))
