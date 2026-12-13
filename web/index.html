@@ -480,6 +480,9 @@
       <div><label for="tfr">2040년 합계출산율 <span class="val" id="tfrV"></span></label><input type="range" id="tfr" min="0.6" max="2.0" step="0.05" value="1.05"><small>2026년부터 2040년까지 서서히 바뀝니다. 2025년은 0.65</small></div>
       <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로. 위 실험에서 E-9 쿼터·체류 상한을 바꾸면 그만큼 달라진 외국인 노동자가 여기에 더해져요(아래 '정책 계속'을 켰을 때)</small></div>
       <div><label for="e74">숙련 외국인 정착 쿼터 (E-7-4, 1년) <span class="val" id="e74V"></span></label><input type="range" id="e74" min="0" max="60" step="1" value="33"><small>E-9로 4년 넘게 일한 사람이 숙련기능인력으로 바꿔 가족과 오래 머무는 길. 2026년 3.3만(법무부), 실제 전환은 한 해 1.3만쯤이라 지금은 천장이 아니에요. 줄이면 정착하는 사람과 가족·아이가 인구에서 빠져요</small></div>
+      <div><label for="e8">계절근로 배정 (E-8, 1년) <span class="val" id="e8V"></span></label><input type="range" id="e8" min="0" max="200" step="0.1" value="109.1"><small>농어촌에 5~8개월 일하러 오는 외국인. 2026년 10.9만(농식품부), 2025년엔 배정의 84%가 실제로 왔어요. 철 따라 오가서 정착은 없어요</small></div>
+      <div><label for="stu">새로 오는 유학생 (1년) <span class="val" id="stuV"></span></label><input type="range" id="stu" min="0" max="30" step="0.1" value="11.7"><small>2025년 11.7만 명 입학, 지금 30.7만 명(교육부). 평균 2.6년 머물고 18%가 일해요</small></div>
+      <div><label for="stu_stay">졸업 뒤 한국에 남는 유학생 <span class="val" id="stu_stayV"></span></label><input type="range" id="stu_stay" min="0" max="60" step="1" value="20"><small>학위를 마친 사람 중 취업·거주 비자로 남아 정착하는 몫. 지금 학사·석사는 70% 넘게 완전히 떠나요(법무부). 20%는 어림</small></div>
       <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
       <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
       <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
@@ -501,7 +504,7 @@
     <b>24개월 엔진과 잇기:</b> 위 실험의 2만 2,500집 가구 장부를 가구주 나이 5칸 × 서울·그 밖으로 나눠 해마다 미래 인구 비율로 다시 셉니다. 그렇게 센 건강보험료 바탕과 소득세가 50년 장부의 보험료와 세수가 됩니다. 정책을 계속하면, 24개월 실험의 2년 나라 살림 차이는 2027년 빚에, 둘째 해 차이는 2028년부터 해마다(세금은 임금, 지원금은 물가, 부가세·법인세 등은 GDP를 따라) 더합니다.<br>
     <b>한계:</b> 2031년 뒤 생산성(1.3%→0.8%)은 가정(D)이고, 그래서 성장률이 기재부(2065년 0.3%)보다 낮아 나라빚 비율이 기관 전망보다 높게 나옵니다(2065년 172%, 기재부 156%). 기재부와 같은 출발점에서 돌리면 차이는 더 큽니다(기재부는 재량지출이 GDP 대비 줄어든다고 봄, 모형은 그대로). 나이별 고용률은 2025년 그대로이고, 외국인도 내국인과 같다고 봅니다. 수급 나이를 올려도 고용이 늘지 않습니다. 건강보험 2026~2028년 적자는 건보공단 전망보다 작습니다(필수의료 투자 같은 정책 지출이 없음). 2052년 뒤 지역 몫은 그대로이고, 결혼·가구 분리는 없습니다. 24개월 실험의 경기 효과(일자리·물가)는 2년 나라 살림에만 들어가고 50년 성장률은 바꾸지 않습니다. 금리·LTV·쿠폰처럼 한 번의 충격인 정책은 2년 누적만 옮깁니다. 국민연금 보험료율 손잡이로 생긴 돈은 연금 기금 몫이라 뺍니다.<br>
     <b>외국인 노동자(v36):</b> 위 실험의 E-9 쿼터·체류 상한을 바꾸고 '정책 계속'을 켜면, 24개월 엔진과 같은 규칙(쿼터는 천장, 체류를 늘리면 덜 떠남)으로 2072년까지 E-9 노동자 수를 세어 2026년 제도와의 차이만 통계청 인구에 얹습니다(남자 90.9% A, 나이는 20~44세 어림 D, 가족·출산·정착 없음). 일할 나이 인구가 줄면 회사가 E-9를 그만큼 더 찾는다고 봤습니다(가정 D). 그들은 모두 일하고(GDP에 한 명 부가가치를 더함), 국민연금 보험료를 내지만 떠날 때 90%를 반환일시금으로 돌려받고(D), 건강보험료를 내고 젊은 사람 진료비의 60%를 쓰며(D), 2028년부터 소득세·부가세를 냅니다.
-    <b>숙련 정착(E-7-4):</b> 한 해 전환 = 쿼터(2026년 3.3만, A), 회사가 원하는 전환(2023→2024 체류 증가 1.29만/년 C × 일할 나이 인구 부족), 그해 E-9의 6%(D) 중 가장 작은 값. 2026년 제도와 달라진 전환의 85%가 가족 0.5명(D)과 함께 인구에 들어와 내국인처럼 나이 먹고, 아이 낳고, 일하고, 세금·보험료를 냅니다. 그래서 E-9 쿼터를 줄이면 바꿀 사람이 줄어 정착도 줍니다. 내국인 일자리·임금 효과와 다른 비자(H-2, E-8, 유학생)는 장기 모드에 없습니다.</p>
+    <b>숙련 정착(E-7-4):</b> 한 해 전환 = 쿼터(2026년 3.3만, A), 회사가 원하는 전환(2023→2024 체류 증가 1.29만/년 C × 일할 나이 인구 부족), 그해 E-9의 6%(D) 중 가장 작은 값. 2026년 제도와 달라진 전환의 85%가 가족 0.5명(D)과 함께 인구에 들어와 내국인처럼 나이 먹고, 아이 낳고, 일하고, 세금·보험료를 냅니다. 그래서 E-9 쿼터를 줄이면 바꿀 사람이 줄어 정착도 줍니다. <b>계절근로·유학생(v39):</b> 계절근로(E-8)는 배정의 84.3%(2025년 운영률, A)가 오고, 농어가가 원하는 것(지금 배정의 97%쯤, D) 넘게는 안 와요. 5개월 반씩 머무는 만큼만 인구·일손에 얹고 정착은 없습니다. 유학생은 들어온 사람의 30%가 3년 뒤 학위를 마치고(C), 그중 남는 몫(기준 20%, C)이 가족 0.2명(D)과 함께 정착합니다. 방문취업(H-2)은 2026년 개편으로 재외동포(F-4)에 합쳐지는 중이라 따로 손잡이가 없습니다. 내국인 일자리·임금 효과는 장기 모드에 없습니다.</p>
   </section>
 
 <section class="card wide" id="evidence">
@@ -767,8 +770,8 @@
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("edu_credit").value = 0; $("edu_voucher").value = 0; $("edu_who").value = "low50"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)
-  const LONG_IDS = ["tfr", "migrate", "e74", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
-  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
+  const LONG_IDS = ["tfr", "migrate", "e74", "e8", "stu", "stu_stay", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
+  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, e8: 109.1, stu: 11.7, stu_stay: 20, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
   let lastLab = null;                                                  // 마지막 24개월 실험: { c, fiscal(달마다 나라 살림 차이 중앙값) }
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); for (const k of LONG_IDS) if (Math.abs(c[k] - LONG_BASE[k]) < 1e-4) c[k] = LONG_BASE[k];   // 기준값 근처면 정확히 기준값으로
     if (c.tfr === 1.05) c.tfr = null; c.fill = $("fill").value; return c; };
@@ -778,6 +781,9 @@
     $("tfrV").textContent = c.tfr === null ? "1.05 (통계청 중위)" : c.tfr.toFixed(2);
     $("migrateV").textContent = `한 해 약 ${(5.5 * c.migrate).toFixed(1)}만 명` + (c.migrate === 1 ? " (기준)" : ` (${c.migrate}배)`);
     $("e74V").textContent = (c.e74 ? (c.e74 / 10).toFixed(1) + "만 명" : "받지 않음") + (c.e74 === 33 ? " (2026년)" : "");
+    $("e8V").textContent = (c.e8 ? (c.e8 / 10).toFixed(1) + "만 명" : "받지 않음") + (c.e8 === 109.1 ? " (2026년)" : "");
+    $("stuV").textContent = (c.stu ? c.stu.toFixed(1) + "만 명" : "받지 않음") + (c.stu === 11.7 ? " (2025년)" : "");
+    $("stu_stayV").textContent = c.stu_stay + "%" + (c.stu_stay === 20 ? " (어림)" : "");
     $("nps_rateV").textContent = pct(c.nps_rate) + (base("nps_rate") ? " (현행법)" : "");
     $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
     $("nps_returnV").textContent = pct(c.nps_return) + (base("nps_return") ? " (기준)" : "");
@@ -836,10 +842,15 @@
         const moved9 = p.e9.some(x => Math.abs(x) > 1e-9), moved74 = p.e74.some(x => Math.abs(x) > 1e-9);
         if (moved9 || q !== 80 || st0 !== 4.83) $("longRegion").innerHTML += ` <b>외국인 노동자(E-9 쿼터 ${q ? q / 10 + "만" : "0"}명, 체류 ${st} 계속):</b> 2026년 제도보다 2030년 <b class="num">${s(at(p.e9, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e9, 2050))}만</b>, 2072년 <b class="num">${s(p.e9[last])}만 명</b>, 그들이 만드는 GDP 2050년 ${s(at(p.e9_gdp, 2050))}%.`
           + (!moved9 && q > 80 ? " 지금은 회사가 쿼터만큼 원하지 않아 더 오지 않아요." : p.e9.slice(0, 26).every(x => Math.abs(x) < 0.05) && q > 80 ? " 일할 나이 인구가 줄어 회사가 더 찾게 되는 2050년대부터 쿼터가 천장이 돼요(가정)." : "");
-        $("longRegion").innerHTML += ` <b>숙련 외국인 정착(E-7-4 쿼터 ${(q74 / 10).toFixed(1)}만 명):</b> ` + (moved74
+        if (moved74 || q74 !== 33) $("longRegion").innerHTML += ` <b>숙련 외국인 정착(E-7-4 쿼터 ${(q74 / 10).toFixed(1)}만 명):</b> ` + (moved74
           ? `E-9에서 바꿔 오래 머무는 사람이 2026년 제도보다 2030년 <b class="num">${s(at(p.e74, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e74, 2050))}만 명/년</b>${q74 < 33 ? "" : " (E-9가 줄어 바꿀 사람이 준 몫)"}. 이들은 가족과 함께 인구에 들어와 아이도 낳아요.`
-          : q74 > 33 ? "쿼터를 올려도 실제 전환(한 해 1.3만쯤)이 쿼터보다 적어 2072년까지 안 바뀌어요." : "바뀌지 않아요.")
-          + ` 모두 합쳐 2072년 인구 <b class="num">${s(p.total[last] - b.total[last])}만</b>, 2050년 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`;
+          : q74 > 33 ? "쿼터를 올려도 실제 전환(한 해 1.3만쯤)이 쿼터보다 적어 2072년까지 안 바뀌어요." : "바뀌지 않아요.");
+        if (p.e8) {                                                     // v39: 계절근로·유학생
+          const [e8, stu, stay] = p.visa_c, m8 = p.e8.some(x => Math.abs(x) > 1e-9);
+          if (e8 !== 109.1) $("longRegion").innerHTML += ` <b>계절근로(E-8, 한 해 배정 ${(e8 / 10).toFixed(1)}만 명):</b> ` + (m8 ? `농어촌에서 한 해 동안 일한 사람(5개월 반씩 머묾)이 2030년 <b class="num">${s(at(p.e8, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e8, 2050))}만 명</b>. 철 따라 오가서 정착은 없어요.` : "농어가가 원하는 것보다 많아 바뀌지 않아요.");
+          if (stu !== 11.7 || stay !== 20) $("longRegion").innerHTML += ` <b>유학생(한 해 ${stu}만 명 입학, 졸업생 ${stay}% 정착):</b> 유학생이 2030년 <b class="num">${s(at(p.stu, 2030))}만 명</b>, 남아 정착하는 졸업생이 한 해 <b class="num">${s(at(p.stu_settle, 2040))}만 명</b>(2040년). 남은 졸업생은 가족과 함께 인구에 들어와 일하고 아이도 낳아요.`;
+        }
+        $("longRegion").innerHTML += ` 모두 합쳐 2072년 인구 <b class="num">${s(p.total[last] - b.total[last])}만</b>, 2050년 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`;
       }
       $("longStatus").textContent = "";
     } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }
