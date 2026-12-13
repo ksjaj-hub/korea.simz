@@ -34,6 +34,12 @@ v33까지의 빈틈: 유가·곡물·금속·전기·가스·탄소 값이 올�
    번 돈(w.earn)에 (1 + 업종 몫) / (1 + 전체 몫)을 곱한다. 인건비로 가중한 평균은 전체 몫(w.wn의 v34 경로)과 같아, 나라 전체 임금은 그대로이고
    업종 사이에서만 나뉜다. 번 돈이 줄면 세금·생계급여·소비(일감이 줄어 덜 번 돈, korea.household의 MPC_Y)가 따라 움직인다.
    회사 현금(company.step)의 인건비는 업종별로 나누지 않았다 (작음, D).
+7. 공기업 몫 (v44, Policy.dart): 유가(LNG·석탄 포함) 비용 중 UTIL 0.7은 요금이 묶인 한전·가스공사가 떠안는다고 보고 고용·임금 경로(s)에서 뺀다.
+   공기업은 연료비 손실로 사람을 줄이거나 임금을 덜 올리지 않는다(임금은 정부 지침). 법인세·주가(corp.level)에서는 그대로 뺀다.
+   근거: 다트 2022년(유가 원화로 +57%) 비금융 상장사(반도체 둘 뺌) 영업이익률이 5.93→4.57%로 떨어져 새 매출 기준 38.4조를 덜 벌었는데,
+   한전·가스공사를 빼면 6.38→5.90%, 13.0조뿐이다. 한전 영업이익 −5.9→−32.7조, 가스공사는 손실을 미수금(2022년 약 +8.4조)으로 쌓았다.
+   공기업 약 35조 / (35 + 민간 13) ≈ 0.73, 비상장 민간 몫을 생각해 0.7 (C). 기름을 직접 쓰는 회사(운수·석유화학)의 몫은 나머지 0.3에 남는다.
+   다시 계산: python3 dart_check.py
    나누는 몫(모두 회사 몫 안에서, 합 1):
    - 전기: 산업용 0.624(2023년 산업용이 전체 판매의 53.2% A, 주택용 몫 14.7%(basket.RES/(RES+BIZ))를 빼고 C) → 제조업,
      농사용 0.047·교육용 0.02(D), 나머지 일반용 0.309 → 서비스 네 업종에 일하는 사람 수대로 (D)
@@ -65,6 +71,7 @@ LABOR = 0.68         # 부가가치 중 인건비 몫 (2024년 피용자보수 �
 RENT = 0.075         # 1인당 부가가치 1%에 임금 몇 % (Card 외 2018 대표 범위 0.05~0.10의 가운데, B)
 JOBS = 0.15          # 떠안은 비용(인건비 대비 %)에 고용 몇 % (근거 범위 0~0.37의 가운데쯤, labor.ELAST의 절반, C)
 WAGE_LAG = 1 / 12    # 임금이 목표를 따라가는 몫, 한 달에 (1년에 한 번 협상, D)
+UTIL = 0.7           # 유가 비용 중 요금이 묶인 공기업(한전·가스공사)이 떠안는 몫 (v44, 다트 2022, C)
 
 # 업종별로 나누는 몫 (v37). 업종 순서: 농림어업, 제조업, 건설, 도소매·숙박음식, 운수·정보통신·금융·전문, 공공·교육·보건복지, 예술·개인서비스
 _svc = np.r_[0, 0, 0, industry.EMP[3:] / industry.EMP[3:].sum()]          # 서비스 네 업종, 일하는 사람 수대로
@@ -92,10 +99,15 @@ def setup(w):
     w.sq_wage = 0.0     # 이익 나누기로 임금이 덜(더) 오른 몫 (처음 0)
 
 
+def private(w):
+    """유가 비용 중 민간 회사가 떠안는 몫 (v44). Policy.dart가 꺼져 있으면 1 (v43처럼 모두)."""
+    return 1 - UTIL if corp.dart(w) else 1.0
+
+
 def absorbed(w):
-    """회사가 값에 못 얹어 이익에서 빠진 비용 (조/년). corp.level에서 빼는 값과 같다."""
+    """회사가 값에 못 얹어 이익에서 빠진 비용 (조/년). corp.level에서 빼는 값과 같다 (v44부터 공기업이 떠안는 유가 몫은 뺀다)."""
     import basket, carbon, commodity, oil
-    return (oil.profit(w) + commodity.profit(w) + basket.profit(w) + carbon.profit(w)) * corp.PROFIT0
+    return (oil.profit(w) * private(w) + commodity.profit(w) + basket.profit(w) + carbon.profit(w)) * corp.PROFIT0
 
 
 def sources(w):
@@ -103,7 +115,7 @@ def sources(w):
     import basket, carbon, commodity, oil
     v = np.zeros(7)
     if oil.on(w):
-        v += SECT["oil"] * oil.profit(w) * corp.PROFIT0
+        v += SECT["oil"] * oil.profit(w) * private(w) * corp.PROFIT0
     if commodity.on(w):
         for n in commodity.KINDS:
             v += SECT[n] * commodity.firm(w, n) * (1 - commodity.KINDS[n].expass)

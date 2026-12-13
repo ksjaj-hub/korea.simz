@@ -47,7 +47,7 @@ UIP = 2.0                                                                   # �
 TAXABLE = 0.655                                                             # 가계 소비 중 부가세 과세 몫 (B/D)
 VPASS = 0.9                                                                 # 부가세율 변화가 값에 넘어가는 몫 (D)
 SCENARIOS = dict(export=(0.9, 1.0), won=(1.0, 1.1), chip=(0.928, 1.0))      # 상황: (세계 수요, 환율). 수출 급감 = 세계 수요 10% 감소, 원화 약세 = 환율 10% 상승,
-                                                                            # 반도체 불황 = 반도체 수출(수출의 24%) 30% 감소 + 반도체 이익 60% 감소(corp.py, v13)
+                                                                            # 반도체 불황 = 반도체 수출(수출의 24%) 30% 감소 + 반도체 이익 60% 감소(corp.py, v13. v44부터 70%, corp.bust)
 
 
 def on(w):
@@ -95,7 +95,7 @@ def scenario(w, name):
     w.world, w.e_shock = SCENARIOS[name]
     if name == "chip":
         import corp
-        w.chip = corp.CHIP_BUST
+        w.chip = corp.bust(w)
 
 
 def step(w):
