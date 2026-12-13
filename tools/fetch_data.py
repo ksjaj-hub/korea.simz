@@ -1,0 +1,421 @@
+"""공공 API에서 자료를 받아 data/api/에 CSV로 저장한다. PC에서 돌린다 (클라우드 작업 공간은 이 주소들이 막혀 있다).
+
+키는 사용자 폴더의 .korea_simz_keys.json에만 저장한다 (OneDrive·저장소 밖). 화면·CSV·기록에는 키를 쓰지 않는다.
+data/api/의 CSV와 _manifest.json만 저장소에 올린다. data/api/raw/(실거래 원자료 캐시)는 올리지 않는다.
+
+    python tools/fetch_data.py              # 키가 있는 곳 모두 받기 (처음이면 키를 묻는다)
+    python tools/fetch_data.py ecos kosis   # 고른 곳만
+    python tools/fetch_data.py apt --all-korea --months 12   # 실거래가 전국 12달 (하루 한도 10,000번 주의)
+    python tools/fetch_data.py --find 전세가격지수            # KOSIS 통계표 찾기
+    python tools/fetch_data.py --keys       # 키 다시 넣기
+
+표준 라이브러리만 쓴다 (설치할 것 없음). 파이썬 3.8 이상.
+"""
+import argparse
+import csv
+import datetime as dt
+import getpass
+import hashlib
+import json
+import os
+import ssl
+import statistics
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "api"
+RAW = OUT / "raw"
+KEYS = Path(os.environ.get("KOREA_SIMZ_KEYS", Path.home() / ".korea_simz_keys.json"))
+SOURCES = json.loads((Path(__file__).parent / "sources.json").read_text(encoding="utf-8"))
+SIGUNGU = json.loads((Path(__file__).parent / "sigungu.json").read_text(encoding="utf-8"))["codes"]
+
+NAMES = {"ecos": "한국은행 ECOS 인증키", "kosis": "KOSIS 공유서비스 인증키",
+         "datagokr": "공공데이터포털(data.go.kr) 일반 인증키", "rone": "한국부동산원 R-ONE 인증키"}
+WHERE = {"ecos": "https://ecos.bok.or.kr/api/", "kosis": "https://kosis.kr/openapi/",
+         "datagokr": "https://www.data.go.kr (마이페이지 > 개발계정 > 일반 인증키)",
+         "rone": "https://www.reb.or.kr/r-one/portal/openapi/openApiDevPage.do"}
+ENV = {"ecos": "ECOS_KEY", "kosis": "KOSIS_KEY", "datagokr": "DATA_GO_KR_KEY", "rone": "RONE_KEY"}
+NEED = {"ecos": "ecos", "kosis": "kosis", "apt": "datagokr", "rone": "rone"}
+
+# 시군구 코드가 바뀐 곳: (옛 코드, 이 달부터, 새 코드들)
+SGG_MOVES = [("47720", "202307", ["27720"]),                       # 군위군 경북 → 대구
+             ("41190", "202401", ["41192", "41194", "41196"])]     # 부천시 구 신설
+PREFIX_MOVES = [("42", "202306", "51"), ("45", "202401", "52")]     # 강원·전북 특별자치도
+
+CTX = None
+SECRETS = []
+manifest = {}
+
+
+# ── 공통 ─────────────────────────────────────────────
+
+def hide(text):
+    """키가 섞인 글에서 키를 지운다."""
+    text = str(text)
+    for s in SECRETS:
+        if s:
+            text = text.replace(s, "***").replace(urllib.parse.quote(s, safe=""), "***")
+    return text
+
+
+def get(url, wait=0.0):
+    time.sleep(wait)
+    req = urllib.request.Request(url, headers={"User-Agent": "korea-simz-fetch/1.0"})
+    for tries in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except ssl.SSLError as e:
+            raise RuntimeError(f"보안 연결(SSL) 오류: {e}. 회사·학교망이면 다른 망에서 해 보거나 --insecure로 다시 돌려 보세요.")
+        except (urllib.error.URLError, TimeoutError) as e:
+            if isinstance(getattr(e, "reason", None), ssl.SSLError):
+                raise RuntimeError(f"보안 연결(SSL) 오류: {e.reason}. --insecure로 다시 돌려 보세요.")
+            if tries == 2:
+                raise RuntimeError(hide(f"접속 실패: {e}"))
+            time.sleep(2 * (tries + 1))
+
+
+def save_csv(name, rows, fields=None):
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / f"{name}.csv"
+    fields = fields or sorted({k for r in rows for k in r})
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    return path
+
+
+def record(name, what, source, rows=None, path=None, error=None, **extra):
+    item = {"what": what, "source": hide(source), "fetched": dt.datetime.now().isoformat(timespec="seconds")}
+    if error:
+        item["error"] = hide(error)
+        print(f"  ✗ {name}: {hide(error)}")
+    else:
+        item.update(rows=len(rows), file=path.relative_to(ROOT).as_posix(),
+                    sha256=hashlib.sha256(path.read_bytes()).hexdigest()[:16])
+        print(f"  ✓ {name}: {len(rows):,}행 → {path.relative_to(ROOT).as_posix()}")
+    item.update(extra)
+    manifest[name] = item
+
+
+def now_period(cycle):
+    t = dt.date.today()
+    return {"M": t.strftime("%Y%m"), "Q": f"{t.year}Q{(t.month - 1) // 3 + 1}", "A": str(t.year),
+            "Y": str(t.year), "D": t.strftime("%Y%m%d")}[cycle]
+
+
+# ── 키 ───────────────────────────────────────────────
+
+def load_keys(ask_for, reset=False):
+    keys = {} if reset or not KEYS.exists() else json.loads(KEYS.read_text(encoding="utf-8"))
+    for k in ENV:
+        if os.environ.get(ENV[k]):
+            keys[k] = os.environ[ENV[k]].strip()
+    changed = False
+    for k in ask_for:
+        if keys.get(k) or keys.get(k) == "":
+            continue
+        print(f"\n{NAMES[k]}를 붙여넣고 Enter (없으면 그냥 Enter로 건너뜀). 발급: {WHERE[k]}")
+        print("  입력한 글자는 화면에 안 보여요.")
+        keys[k] = getpass.getpass("  키: ").strip()
+        changed = True
+    if changed:
+        KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\n키를 {KEYS}에 저장했어요 (저장소·OneDrive 밖). 비운 곳은 --keys로 다시 넣을 수 있어요.")
+    SECRETS.extend(v for v in keys.values() if v)
+    return keys
+
+
+# ── 한국은행 ECOS ─────────────────────────────────────
+
+def ecos(key):
+    print("\n[한국은행 ECOS]")
+    for job in SOURCES["ecos"]:
+        to = now_period(job["cycle"])
+        base = f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr"
+        tail = f"{job['code']}/{job['cycle']}/{job['from']}/{to}" + (f"/{job['item']}" if job.get("item") else "")
+        rows, start, total = [], 1, None
+        try:
+            while total is None or start <= total:
+                data = json.loads(get(f"{base}/{start}/{start + 9999}/{tail}", wait=0.7))
+                if "RESULT" in data:
+                    code, msg = data["RESULT"].get("CODE"), data["RESULT"].get("MESSAGE")
+                    raise RuntimeError(f"{code} {msg}")
+                body = data["StatisticSearch"]
+                total = int(body["list_total_count"])
+                rows += body["row"]
+                start += 10000
+            path = save_csv(f"ecos_{job['name']}", rows, ["STAT_CODE", "STAT_NAME", "ITEM_CODE1", "ITEM_NAME1", "ITEM_CODE2",
+                            "ITEM_NAME2", "ITEM_CODE3", "ITEM_NAME3", "UNIT_NAME", "TIME", "DATA_VALUE"])
+            record(f"ecos_{job['name']}", job["what"], f"ECOS {tail}", rows, path)
+        except Exception as e:
+            record(f"ecos_{job['name']}", job["what"], f"ECOS {tail}", error=str(e))
+
+
+# ── KOSIS ────────────────────────────────────────────
+
+def kosis_call(key, **p):
+    q = dict(method="getList", apiKey=key, format="json", jsonVD="Y", **p)
+    text = get("https://kosis.kr/openapi/Param/statisticsParameterData.do?" + urllib.parse.urlencode(q), wait=0.35)
+    data = json.loads(text)
+    if isinstance(data, dict):
+        return None, (str(data.get("err")), data.get("errMsg", ""))
+    return data, None
+
+
+def kosis_find(key, word):
+    q = dict(method="getList", apiKey=key, searchNm=word, format="json", jsonVD="Y", resultCount=40)
+    data = json.loads(get("https://kosis.kr/openapi/statisticsSearch.do?" + urllib.parse.urlencode(q), wait=0.35))
+    if isinstance(data, dict):
+        raise RuntimeError(f"{data.get('err')} {data.get('errMsg')}")
+    return data
+
+
+def kosis_table(key, job, start, end, levels):
+    """분류 칸 수(levels)를 늘려 가며, 너무 크면 기간을 반으로 나눠 받는다."""
+    while levels <= 8:
+        objs = {f"objL{i}": "ALL" for i in range(1, levels + 1)}
+        rows, err = kosis_call(key, orgId=job["org"], tblId=job["table"], itmId="ALL", prdSe=job["period"],
+                               startPrdDe=start, endPrdDe=end, **objs)
+        if rows is not None:
+            return rows, levels
+        code, msg = err
+        if code == "20" and levels < 8:          # 필수 분류가 더 있다
+            levels += 1
+            continue
+        if code == "31" and int(end) > int(start):   # 4만 셀 넘음
+            mid = str((int(start) + int(end)) // 2)
+            a, levels = kosis_table(key, job, start, mid, levels)
+            b, levels = kosis_table(key, job, str(int(mid) + 1), end, levels)
+            return a + b, levels
+        if code == "30":
+            return [], levels
+        raise RuntimeError(f"오류 {code} {msg}")
+    raise RuntimeError("분류 칸을 8개까지 늘려도 안 됨")
+
+
+def kosis(key):
+    print("\n[KOSIS]")
+    for job in SOURCES["kosis"]:
+        job = dict(job)
+        src = f"KOSIS {job['table']}"
+        try:
+            try:
+                rows, _ = kosis_table(key, job, job["from"], now_period(job["period"]), 1)
+                if not rows:
+                    raise RuntimeError("오류 30 자료 없음")
+            except RuntimeError as e:
+                if "오류 21" not in str(e) and "오류 30" not in str(e):
+                    raise
+                hits = [h for h in kosis_find(key, job["title"]) if h.get("TBL_ID") == job["table"]]
+                if not hits:
+                    raise RuntimeError(f"{e} (기관 코드 {job['org']}가 틀렸고 검색으로도 표를 못 찾음)")
+                job["org"] = hits[0]["ORG_ID"]
+                rows, _ = kosis_table(key, job, job["from"], now_period(job["period"]), 1)
+            fields = ["ORG_ID", "TBL_ID", "PRD_SE", "PRD_DE"] + [f"C{i}{s}" for i in range(1, 9) for s in ("", "_NM")] + \
+                     ["ITM_ID", "ITM_NM", "UNIT_NM", "DT"]
+            fields = [f for f in fields if any(f in r for r in rows)] or fields[:4]
+            path = save_csv(f"kosis_{job['name']}", rows, fields)
+            record(f"kosis_{job['name']}", job["what"], src, rows, path, org=job["org"])
+        except Exception as e:
+            record(f"kosis_{job['name']}", job["what"], src, error=str(e))
+
+
+# ── 국토교통부 아파트 실거래가 (data.go.kr) ───────────────
+
+APT = {"trade": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
+       "rent": "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"}
+KEEP = {"trade": ["sggCd", "umdNm", "aptNm", "excluUseAr", "dealYear", "dealMonth", "dealDay", "dealAmount", "floor",
+                  "buildYear", "cdealType", "dealingGbn", "slerGbn", "buyerGbn"],
+        "rent": ["sggCd", "umdNm", "aptNm", "excluUseAr", "dealYear", "dealMonth", "dealDay", "deposit", "monthlyRent",
+                 "floor", "buildYear", "contractTerm", "contractType", "preDeposit", "preMonthlyRent"]}
+
+
+def codes_for(code, ym):
+    for old, since, new in SGG_MOVES:
+        if code == old and ym >= since:
+            return new
+    for old, since, new in PREFIX_MOVES:
+        if code.startswith(old) and ym >= since:
+            return [new + code[2:]]
+    return [code]
+
+
+def apt_month(key, kind, code, ym):
+    rows, page = [], 1
+    while True:
+        q = urllib.parse.urlencode(dict(LAWD_CD=code, DEAL_YMD=ym, pageNo=page, numOfRows=1000))
+        text = get(f"{APT[kind]}?serviceKey={urllib.parse.quote(key, safe='')}&{q}", wait=0.05)
+        root = ET.fromstring(text)
+        result = root.findtext(".//resultCode")
+        if result is None:
+            msg = root.findtext(".//returnAuthMsg") or root.findtext(".//errMsg") or text[:200]
+            if "NOT_REGISTERED" in msg:
+                msg += " (활용신청 승인 뒤 키가 퍼지는 데 1~2시간 걸릴 수 있어요)"
+            raise RuntimeError(msg)
+        if result not in ("00", "000"):
+            raise RuntimeError(f"{result} {root.findtext('.//resultMsg')}")
+        items = root.findall(".//item")
+        rows += [{k: (it.findtext(k) or "").strip() for k in KEEP[kind]} for it in items]
+        total = int(root.findtext(".//totalCount") or 0)
+        if len(rows) >= total or not items:
+            return rows
+        page += 1
+
+
+def money(s):
+    try:
+        return float(s.replace(",", ""))
+    except (ValueError, AttributeError):
+        return None
+
+
+def summarize(kind, region, ym, rows):
+    out = {"sgg": region, "name": SIGUNGU.get(region, ""), "ym": ym}
+    if kind == "trade":
+        ok = [r for r in rows if r["cdealType"] != "O"]                    # O = 해제(취소)된 거래
+        price = [money(r["dealAmount"]) for r in ok]
+        per = [p / float(r["excluUseAr"]) for p, r in zip(price, ok) if p and money(r["excluUseAr"])]
+        out.update(n=len(ok), canceled=len(rows) - len(ok),
+                   med_price=statistics.median(price) if price else "", med_per_m2=round(statistics.median(per), 1) if per else "")
+    else:
+        jeonse = [r for r in rows if money(r["monthlyRent"]) == 0]
+        wolse = [r for r in rows if (money(r["monthlyRent"]) or 0) > 0]
+        jd = [money(r["deposit"]) / money(r["excluUseAr"]) for r in jeonse if money(r["deposit"]) and money(r["excluUseAr"])]
+        out.update(jeonse_n=len(jeonse), jeonse_med_dep_per_m2=round(statistics.median(jd), 1) if jd else "",
+                   wolse_n=len(wolse),
+                   wolse_med_dep=statistics.median([money(r["deposit"]) or 0 for r in wolse]) if wolse else "",
+                   wolse_med_rent=statistics.median([money(r["monthlyRent"]) for r in wolse]) if wolse else "",
+                   renew_n=sum(r["contractType"] == "갱신" for r in rows))
+    return out
+
+
+def apt(key, all_korea, months):
+    print("\n[국토교통부 아파트 실거래가]")
+    regions = sorted(SIGUNGU) if all_korea else [c for c in SIGUNGU if c.startswith("11")]
+    t = dt.date.today().replace(day=1)
+    yms = []
+    for _ in range(months):
+        yms.append(t.strftime("%Y%m"))
+        t = (t - dt.timedelta(days=1)).replace(day=1)
+    fresh = set(yms[:3])                                                   # 최근 3달은 신고가 늦게 들어와 다시 받는다
+    RAW.mkdir(parents=True, exist_ok=True)
+    calls = 0
+    for kind in ("trade", "rent"):
+        table, empty = [], []
+        try:
+            for i, region in enumerate(regions):
+                for ym in sorted(yms):
+                    cache = RAW / f"apt_{kind}_{region}_{ym}.json"
+                    if cache.exists() and ym not in fresh:
+                        rows = json.loads(cache.read_text(encoding="utf-8"))
+                    else:
+                        rows = []
+                        for c in codes_for(region, ym):
+                            rows += apt_month(key, kind, c, ym)
+                            calls += 1
+                        cache.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+                    table.append(summarize(kind, region, ym, rows))
+                    if not rows:
+                        empty.append(f"{region}/{ym}")
+                print(f"  {kind} {i + 1}/{len(regions)} {SIGUNGU.get(region, region)}".ljust(50), end="\r")
+            print()
+            path = save_csv(f"apt_{kind}_monthly", table, list(table[0]))
+            record(f"apt_{kind}_monthly", "아파트 " + ("매매" if kind == "trade" else "전월세") + " 실거래 시군구·달 요약 (금액 만원)",
+                   APT[kind].split("/")[-1], table, path, regions="전국" if all_korea else "서울", months=f"{min(yms)}~{max(yms)}",
+                   empty=len(empty), empty_examples=empty[:10])
+        except Exception as e:
+            print()
+            record(f"apt_{kind}_monthly", "아파트 실거래", APT[kind].split("/")[-1], error=str(e))
+    print(f"  이번에 API를 {calls:,}번 불렀어요 (개발계정 하루 10,000번).")
+
+
+# ── 한국부동산원 R-ONE ────────────────────────────────
+
+def rone_rows(key, path, **p):
+    rows, page = [], 1
+    while True:
+        q = urllib.parse.urlencode(dict(KEY=key, Type="json", pIndex=page, pSize=1000, **p))
+        data = json.loads(get(f"https://www.reb.or.kr/r-one/openapi/{path}.do?{q}", wait=0.2))
+        name = path
+        if name not in data:
+            res = data.get("RESULT", data)
+            raise RuntimeError(f"{res.get('CODE')} {res.get('MESSAGE')}")
+        head, body = data[name][0]["head"], data[name][1]["row"]
+        total = int(head[0]["list_total_count"])
+        rows += body
+        if len(rows) >= total or not body:
+            return rows
+        page += 1
+
+
+def rone(key):
+    print("\n[한국부동산원 R-ONE]")
+    try:
+        rows = rone_rows(key, "SttsApiTbl")
+        record("rone_tables", "R-ONE 통계표 목록 (전세지수 표 ID 고르기용)", "R-ONE SttsApiTbl", rows, save_csv("rone_tables", rows))
+    except Exception as e:
+        record("rone_tables", "R-ONE 통계표 목록", "R-ONE SttsApiTbl", error=str(e))
+    for job in SOURCES["rone"]["tables"]:
+        p = {k: job[k] for k in ("STATBL_ID", "DTACYCLE_CD", "ITM_ID", "CLS_ID", "START_WRTTIME") if job.get(k)}
+        try:
+            rows = rone_rows(key, "SttsApiTblData", **p)
+            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", rows, save_csv(f"rone_{job['name']}", rows))
+        except Exception as e:
+            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", error=str(e))
+
+
+# ── 실행 ─────────────────────────────────────────────
+
+def main():
+    global CTX
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    ap = argparse.ArgumentParser(description="공공 API 자료 받기")
+    ap.add_argument("what", nargs="*", help="받을 곳: ecos kosis apt rone (안 쓰면 모두)")
+    ap.add_argument("--all-korea", action="store_true", help="실거래가를 전국으로 (기본 서울)")
+    ap.add_argument("--months", type=int, default=SOURCES["apt"]["months"], help="실거래가 몇 달")
+    ap.add_argument("--find", help="KOSIS 통계표 찾기 (검색어)")
+    ap.add_argument("--keys", action="store_true", help="키 다시 넣기")
+    ap.add_argument("--insecure", action="store_true", help="SSL 인증서 확인 끄기 (오류 날 때만)")
+    a = ap.parse_args()
+    if a.insecure:
+        CTX = ssl._create_unverified_context()
+    what = a.what or ["ecos", "kosis", "apt", "rone"]
+    if set(what) - set(NEED):
+        ap.error(f"모르는 이름: {', '.join(set(what) - set(NEED))} (ecos kosis apt rone 중에서)")
+    keys = load_keys(["kosis"] if a.find else sorted({NEED[w] for w in what}), reset=a.keys)
+    if a.find:
+        for h in kosis_find(keys["kosis"], a.find):
+            print(f"{h.get('ORG_ID')}  {h.get('TBL_ID')}  {h.get('TBL_NM')}  ({h.get('STAT_NM', '')})")
+        return
+    old = OUT / "_manifest.json"
+    if old.exists():
+        manifest.update(json.loads(old.read_text(encoding="utf-8")))
+    for w in what:
+        k = keys.get(NEED[w])
+        if not k:
+            print(f"\n[{w}] 키가 없어 건너뜀 ({NAMES[NEED[w]]})")
+            continue
+        if w == "apt":
+            apt(k, a.all_korea, a.months)
+        else:
+            globals()[w](k)
+    OUT.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    bad = [n for n, m in manifest.items() if "error" in m]
+    print("\n끝. 기록: data/api/_manifest.json" + (f" (실패 {len(bad)}개: {', '.join(bad)})" if bad else ""))
+    print("Claude에게 '받았어'라고 하면 결과를 보고 저장소에 올려요. 키는 올라가지 않아요.")
+
+
+if __name__ == "__main__":
+    main()
