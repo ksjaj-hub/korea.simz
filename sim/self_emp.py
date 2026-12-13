@@ -20,6 +20,17 @@ Policy.selfemp가 "off"면 v18처럼 움직인다(사업소득은 일하는 집�
    닫을 때 대출은 RECOVER만큼 보증금·설비로 갚고 나머지는 은행이 지운다(w.shop_written). 다시 열 때 같은 크기로 새로 빌린다.
 4. 가계: 가게 주인 집이 번 돈(w.earn) 중 사업소득 몫을 가게 이익으로 바꾼다. 그래서 세금·생계급여·소비(일감이 줄어 덜 번 돈, korea.py)가 모두 따라 움직인다.
 5. 연체율: 빌린 가게 중 그 집이 이번 달 원리금을 못 낸 가게의 대출 / 전체 대출.
+6. 가게 주인의 이동 (v35, Policy.shop_move가 "off"가 아니면). 가게 자리 하나에 주인 한 명. 가게가 닫히면 주인은 세 길 중 하나로 간다:
+   - 재창업(RE 26.9%): 지금처럼 GAP달 뒤 다시 연다.
+   - 취업(JOB 41.4%): 임금 일자리를 찾는다. 달마다 찾는 확률은 그달 실업자가 일을 찾는 확률(company.py, 빈자리·경기 반영)과 같다.
+     찾으면 가게 평소 이익의 ALT배를 임금으로 번다(임금 수준 wn을 따라). 찾는 동안은 번 돈이 없고, 실업자로 센다(아래).
+   - 쉼(OUT 31.7%): 일을 안 한다. 번 돈이 없다.
+   취업·쉼으로 빈 자리는 새 주인이 연다(창업). 새 주인 대부분은 직장인이고(78.3%), 나머지(NEC 21.7%)는 '임금 일자리를 못 구해서'
+   여는 사람이다. 그래서 자리가 다시 차는 확률은 달마다 1/GAP × ((1 − NEC) + NEC / 일자리 구하기 쉬운 정도): 일자리가 귀하면 빨리 찬다.
+   집 단위 장부라서 새 주인도 그 자리의 집으로 센다(그 집 번 돈이 다시 가게 이익이 된다). 일하던 전 주인은 그달 그만둔다.
+   - 가게가 많으면 나눠 판다(과밀): 매출 × (평소 열린 가게 수 / 지금 열린 가게 수)^CROWD.
+   - 실업률: 일을 찾는 전 주인이 평소(미리 돌린 정상 상태)보다 많은 만큼 실업자에 더한다(self_emp.jobless). 평소 몫은 이미 실제 실업률에 있다.
+   - 평소에도 전 주인 일부가 임금을 받으므로, 미리 돌린 뒤 매출 규모를 맞출 때 그 임금까지 더해 조사의 사업소득 합이 되게 한다.
 
 출처
 - 자영업자 578.4만 명(고용원 있는 148.1만, 없는 430.3만), 비임금근로자 산업 구성 농림어업 19.2%, 도소매 17.6%, 숙박음식 12.6%
@@ -30,6 +41,11 @@ Policy.selfemp가 "off"면 v18처럼 움직인다(사업소득은 일하는 집�
 - 자영업자 대출 1,095.5조, 개인사업자대출 차주 320.1만 명, 연체율 2.04%(취약 12.68%, 비취약 0.77%) (한국은행 금융안정보고서 2026-06-24, 2026년 1분기 말) A.
   그중 사업자대출 몫 65%는 어림 D(나머지는 가계대출로 이미 가계 빚에 들어 있다)
 - 자영업자 대출 변동금리 몫 65.5% (금융당국·한국은행 추산 보도, 데일리안 2026-08-31) B
+- 폐업 소상공인의 그 뒤: 취업했거나 준비 41.4%, 재창업했거나 준비 26.9%, 경제활동 안 함·쉼 29.3% (중기부 폐업 소상공인 조사, 머니투데이방송
+  2026-09-30) B. 견줄 것: 한국노동패널 1998~2020 폐업 뒤 5년 누적 임금근로 12.07%·재창업 7.43%·실업·비경활 8.33% → 43:27:30
+  (Post-closure Career Paths of Self-Employed Workers, KDI국제정책대학원) B. 나머지 2.4%는 쉼에 넣었다
+- 최근 1년 안에 사업을 시작한 자영업자 30.5만 명, 그중 '임금근로 일자리를 구하기 어려워서' 21.7%(1년 새 +3.8%p) (2026년 8월 비임금근로
+  부가조사, SBS Biz 2026-11-04) A
 """
 import numpy as np
 from base import dice
@@ -66,6 +82,13 @@ H0_F = H0 * 0.80                                 # v27의 평소 폐업 확률 (
 # 새출발기금 (v28, Policy.fresh·fresh_cut, Policy.fragile이 켜져 있을 때만)
 RCUT = 5.2                                       # 중개형(90일 미만 연체): 금리를 낮춰 주는 폭 (%p, 2026년 3월 평균, A)
 P_MID, P_BUY = 0.048, 0.031                      # 연체한 가게가 이번 달 신청해 약정하는 확률: 중개형, 매입형 (C, 1년 약정 약 6.1조, 매입형 52%에 맞춤)
+# 가게 주인의 이동 (v35, Policy.shop_move)
+PATH = np.array([0.269, 0.414, 0.317])           # 닫은 주인이 가는 길: 재창업, 취업, 쉼 (B, 2.4% 모름은 쉼에)
+ALT = 0.8                                        # 취업한 전 주인의 임금 / 가게 평소 이익 (D)
+NEC = 0.217                                      # 새 주인 중 '일자리를 못 구해서' 여는 몫 (A)
+CROWD = 0.5                                      # 열린 가게가 1% 많으면 가게마다 매출이 0.5% 준다 (새 가게가 매출 절반은 새로 만들고 절반은 뺏는다, D)
+HOLD = 10 ** 6                                   # 새 주인을 기다리는 빈 자리 표시 (shop_closed)
+RE, SEEK, WORK, OUT = 1, 2, 3, 4                 # w.shop_path: 닫힌 자리 주인의 상태 (0 = 가게를 연 상태)
 
 
 def on(w):
@@ -80,6 +103,7 @@ def setup(w):
     w.shop_written = 0.0
     w.fresh_mid = w.fresh_buy = w.fresh_off = 0.0                        # 이번 달 새출발기금 약정 (중개형 채무, 매입형 채무, 감면액; 조, v28)
     w.shop_gap = w.shop_extra = 0.0
+    w.shop_seek0, w.shop_new = 0.0, 0                                    # 평소 구직하는 전 주인 수, 이번 달 새로 연 자리 (v35)
     if not on(w):
         return
     q = np.empty(w.n, int)
@@ -120,6 +144,8 @@ def setup(w):
     w.shop_vuln = np.zeros(len(s), bool)                                 # 취약 자영업자 (v27)
     w.shop_rcut = np.zeros(len(s))                                       # 새출발기금 중개형으로 낮춘 금리 (%p, v28)
     w.shop_fresh = np.zeros(len(s), int)                                 # 0 아직, 1 중개형, 2 매입형 (v28)
+    w.shop_path = np.zeros(len(s), int)                                  # 닫힌 자리 주인의 상태 (v35)
+    w.shop_open0 = len(s)
     if fragile(w):
         # 빌린 가게 중 저소득(하위 30%)이거나 빚이 소득의 DTI_HI배 넘는 집에서, 다중채무인 몫(주사위)을 골라 대출의 VULN이 되게 (C)
         rank = np.argsort(np.argsort(w.income, kind="stable"), kind="stable")[s] / w.n
@@ -138,6 +164,59 @@ def setup(w):
 
 def fragile(w):
     return on(w) and w.policy.fragile != "off"
+
+
+def move(w):
+    return on(w) and getattr(w.policy, "shop_move", "off") != "off"
+
+
+def tight(w):
+    """일자리 구하기 쉬운 정도: 그달 실업자가 일을 찾는 확률 / 평소 (company.step이 남긴다). 1 = 평소."""
+    return max(getattr(w, "find_now", w.rule.find) / w.rule.find, 0.1)
+
+
+def jobless(w):
+    """실업자에 더할 수 (모형 집 단위): 일을 찾는 전 주인이 평소보다 많은 만큼 (v35). 끄면 0."""
+    if not move(w):
+        return 0.0
+    return float((w.shop_path == SEEK).sum()) - w.shop_seek0
+
+
+def u_rate(w):
+    """실업률 (%): 회사 실업자 + 늘어난 전 주인 구직자 (v35)."""
+    return (w.jobless.sum() + jobless(w)) / w.works.sum() * 100
+
+
+def wage(w):
+    """취업한 전 주인이 버는 임금 (월, 만원, 가게 자리마다)."""
+    return np.where(w.shop_path == WORK, ALT * np.maximum(w.shop_goal, 0) * getattr(w, "wn", 1.0), 0.0)
+
+
+def moves(w, shut, month, find, t=1.0):
+    """v35: 이번 달 닫은 가게 주인의 길을 정하고, 전 주인의 취업·실직, 빈 자리의 새 주인(창업)을 돌린다. 새 주인이 든 자리는 shop_closed를 0으로 둔다(그 뒤 step이 다시 연 가게로 센다)."""
+    s = w.shop_ids
+    # 전 주인의 일자리: 찾거나 잃는다 (이번 달 닫은 주인은 다음 달부터)
+    u = dice(w.seed, month, 411, s)
+    got = (w.shop_path == SEEK) & (u < find)
+    lost = (w.shop_path == WORK) & (u < w.rule.quit)
+    w.shop_path[got], w.shop_path[lost] = WORK, SEEK
+    # 빈 자리에 새 주인이 든다 (재창업 길은 GAP달 뒤 shop_closed가 0이 되어 연다)
+    wait = (w.shop_path >= SEEK) & (w.shop_closed > 0)
+    fill = wait & (dice(w.seed, month, 412, s) < ((1 - NEC) + NEC / t) / GAP)
+    w.shop_closed[fill] = 0
+    w.shop_new = int(fill.sum())
+    # 이번 달 닫은 가게 주인의 길
+    u = dice(w.seed, month, 410, s)
+    path = np.where(u < PATH[0], RE, np.where(u < PATH[0] + PATH[1], SEEK, OUT))
+    w.shop_path[shut] = path[shut]
+    w.shop_closed[shut & (w.shop_path != RE)] = HOLD
+
+
+def crowd(w, open_):
+    """과밀: 열린 가게가 평소보다 많으면 가게마다 덜 판다 (v35)."""
+    if not move(w):
+        return 1.0
+    return (w.shop_open0 / max(int(open_.sum()), 1)) ** CROWD
 
 
 def relief(w, open_, month, count=True):
@@ -171,6 +250,7 @@ def burn_in(w, months=BURN):
     s = w.shop_ids
     w.shop_z = SIGMA * normal(w.seed, 0, 406, s)
     interest0 = w.shop_loan0 * w.shop_r0 / 1200
+    seek0 = open0 = 0.0
     for m in range(months):
         w.shop_z = RHO * w.shop_z + SIGMA * np.sqrt(1 - RHO ** 2) * normal(w.seed, 1000 + m, 407, s)
         open_ = w.shop_closed == 0
@@ -186,17 +266,28 @@ def burn_in(w, months=BURN):
         else:
             shut = open_ & (dice(w.seed, 1000 + m, 404, s) < H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10))
         w.shop_closed[shut] = GAP + 1
+        if move(w):                                                      # v35: 주인의 길과 새 주인도 미리 돌린다
+            moves(w, shut, 1000 + m, w.rule.find)
         w.shop_closed[w.shop_closed > 0] -= 1
         back = (w.shop_closed == 0) & ~open_
+        w.shop_path[back] = 0
         w.shop_sm[back], w.shop_z[back] = 1.0, 0.0
         w.shop_due[back] = 0
+        if move(w) and m >= months - 36:                                 # 평소 구직자 수, 열린 가게 수 (마지막 3년 평균)
+            seek0 += (w.shop_path == SEEK).sum() / 36
+            open0 += (w.shop_closed == 0).sum() / 36
         w.shop_loan[back], w.shop_rcut[back], w.shop_fresh[back] = w.shop_loan0[back], 0.0, 0   # 새 가게는 새 대출
     open_ = w.shop_closed == 0
     interest = w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200
     gross = w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z)
-    k = (w.shop_biz.sum() / 12 + interest[open_].sum()) / gross[open_].sum()
+    job = w.shop_path == WORK                                            # v35: 취업한 전 주인의 임금(ALT × 평소 이익)도 사업소득 자리에서 나온다
+    k = (w.shop_biz.sum() / 12 + interest[open_].sum() + ALT * interest0[job].sum()) / (gross[open_].sum() + ALT * (w.shop_R0[job] * MARGIN).sum())
     w.shop_R0 = w.shop_R0 * k                                            # 대출은 그대로, 매출 규모만 맞춘다
     w.shop_goal = w.shop_R0 * MARGIN - interest0                         # 운이 보통일 때 열린 가게의 평소 이익 (폐업 판단의 기준, 처음 이자로)
+    w.shop_norm = w.shop_biz.sum() / 12
+    if move(w):
+        w.shop_seek0, w.shop_open0 = seek0, open0
+        w.shop_norm = w.shop_norm - wage(w).sum()                         # 평소 열린 가게 이익 합 = 사업소득 합 − 전 주인 임금 (v35)
 
 
 def normal(seed, month, what, ids):
@@ -245,16 +336,16 @@ def step(w):
     p = getattr(w, "p", 1.0) if w.policy.money != "off" else 1.0
     wn = getattr(w, "wn", 1.0)
     R0 = w.shop_R0
-    sales = R0 * lv * luck * p_gap * (1 + labor.PASS * w.shop_lab * (c - 1) * ramp)   # 오른 인건비의 PASS만큼 값에 얹는다
+    open_ = w.shop_closed == 0
+    sales = R0 * lv * luck * p_gap * (1 + labor.PASS * w.shop_lab * (c - 1) * ramp) * crowd(w, open_)   # 오른 인건비의 PASS만큼 값에 얹는다. 과밀(v35)
     cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * c ** (1 - labor.ELAST * ramp) + RENT)
     rate = w.shop_r0 + VAR * (w.loan_rate - w.shop_r0) - w.policy.shop_aid - w.shop_rcut   # 새출발기금 중개형 인하 (v28)
     interest = w.shop_loan * rate / 1200
     aid = w.shop_loan * w.policy.shop_aid / 1200
-    open_ = w.shop_closed == 0
     profit = np.where(open_, sales - cost - interest, 0.0)
     w.shop_profit = profit
-    # 가게 주인 집이 번 돈 중 사업소득 몫을 가게 이익으로 바꾼다
-    w.earn[s] = w.earn[s] * (1 - w.shop_frac) + profit
+    # 가게 주인 집이 번 돈 중 사업소득 몫을 가게 이익으로 바꾼다. 닫힌 가게의 전 주인이 취업했으면 임금 (v35)
+    w.earn[s] = w.earn[s] * (1 - w.shop_frac) + profit + (wage(w) if move(w) else 0.0)
     # 폐업
     ratio = profit / np.maximum(w.shop_goal, 1e-9)
     w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
@@ -273,8 +364,11 @@ def step(w):
     w.shop_written += float((w.shop_loan[shut] * (1 - RECOVER)).sum())
     w.shop_loan[shut] = 0.0
     w.shop_closed[shut] = GAP + 1
+    if move(w):                                                          # v35: 주인의 길, 전 주인의 취업, 새 주인(창업)
+        moves(w, shut, w.month, getattr(w, "find_now", w.rule.find), tight(w))
     w.shop_closed[w.shop_closed > 0] -= 1
     back = (w.shop_closed == 0) & ~open_                                 # 이번 달 다시 연 가게
+    w.shop_path[back] = 0
     w.shop_loan[back] = w.shop_loan0[back]
     w.shop_rcut[back], w.shop_fresh[back] = 0.0, 0
     w.shop_sm[back] = 1.0
@@ -283,7 +377,7 @@ def step(w):
     w.shut = int(shut.sum())
     n_open = max(int(open_.sum()), 1)
     w.shut_rate = w.shut / n_open * 1200                                 # 연율 폐업률 (%)
-    w.shop_level = float(profit.sum() / (w.shop_biz.sum() / 12) * 100)  # 가게 이익 합 / 평소(조사의 사업소득 합) (%)
+    w.shop_level = float(profit.sum() / w.shop_norm * 100)              # 가게 이익 합 / 평소(조사의 사업소득 합, v35부터 전 주인 임금을 뺀) (%)
     w.shop_late = float(w.shop_loan[w.shop_due > 0].sum() / max(w.shop_loan.sum(), 1e-9) * 100)
     v = w.shop_vuln & (w.shop_loan > 0)
     w.shop_late_v = float(w.shop_loan[v & (w.shop_due > 0)].sum() / max(w.shop_loan[v].sum(), 1e-9) * 100)   # 취약 (v27)

@@ -35,7 +35,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import basket, carbon, commodity, corp, industry, oil, squeeze
+import basket, carbon, commodity, corp, industry, oil, self_emp, squeeze
 from base import OWN
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
@@ -131,7 +131,7 @@ def step(w):
     w.expect += (ADAPT * (w.cpi - CPI0) - w.expect) / 12
     slack = 0.0
     if industry.on(w):                                             # K5부터: 실업률이 평소보다 높으면 임금이 덜 오른다 (임금 필립스 곡선)
-        u = w.jobless.sum() / w.works.sum() * 100
+        u = self_emp.u_rate(w)                                     # 가게 전 주인 구직자도 (v35)
         w.u_norm = u if w.u_norm is None else w.u_norm + 0.03 * (u - w.u_norm)
         slack = PHI * (w.u_norm - u)
     w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
