@@ -349,6 +349,10 @@
           <option value="9.8">9년 8개월 (재입국 없이 한 번에)</option>
         </select>
         <small class="hint">늘리면 숙련된 사람이 덜 떠나 일손이 천천히 늘어요. 나가는 사람의 절반이 기간이 끝나 나간다고 봤어요(가정).</small>
+      </div><div class="ctl" data-k="e8">
+        <label for="e8">계절근로 배정 (E-8, 1년) <span class="val" id="e8V"></span></label>
+        <input type="range" id="e8" min="0" max="200" step="0.1" value="109.1">
+        <small class="hint">농어촌에 5~8개월 일하러 오는 외국인. 2026년 10.9만(농식품부), 2025년엔 배정의 84%가 왔어요. 줄이면 채소·과일 일손이 모자라 국산 농산물 값이 올라요. 농가가 원하는 것보다 많이 주면 더 오지 않아요. 50년 장기 모드에도 이어져요.</small>
       </div></div><div class="pane" role="tabpanel" id="pane-welfare" aria-labelledby="tab-welfare" data-pane="welfare" hidden><div class="ctl" data-k="basic">
         <label for="basic">기초연금 (한 달) <span class="val" id="basicV"></span></label>
         <input type="range" id="basic" min="24.97" max="49.97" step="0.5" value="34.97">
@@ -478,7 +482,12 @@
     <p class="sub">한 해씩 2072년까지 굴립니다. 손대지 않으면 통계청 장래인구추계(2022, 중위), 국회예산정책처 국민연금 전망(2026년 6월: 2069년 소진), 기획재정부 장기재정전망(2025년 9월: 2065년 건강보험·장기요양 적자)을 다시 그립니다. 국가채무는 2030년까지 정부 계획을 따르고 그 뒤를 모형이 셉니다. <b>예측이 아니라 가정한 규칙에서 나온 그림</b>입니다.</p>
     <div class="controls">
       <div><label for="tfr">2040년 합계출산율 <span class="val" id="tfrV"></span></label><input type="range" id="tfr" min="0.6" max="2.0" step="0.05" value="1.05"><small>2026년부터 2040년까지 서서히 바뀝니다. 2025년은 0.65</small></div>
-      <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로</small></div>
+      <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로. 위 실험에서 E-9 쿼터·체류 상한을 바꾸면 그만큼 달라진 외국인 노동자가 여기에 더해져요(아래 '정책 계속'을 켰을 때)</small></div>
+      <div><label for="e74">숙련 외국인 정착 쿼터 (E-7-4, 1년) <span class="val" id="e74V"></span></label><input type="range" id="e74" min="0" max="60" step="1" value="33"><small>E-9로 4년 넘게 일한 사람이 숙련기능인력으로 바꿔 가족과 오래 머무는 길. 2026년 3.3만(법무부), 실제 전환은 한 해 1.3만쯤이라 지금은 천장이 아니에요. 줄이면 정착하는 사람과 가족·아이가 인구에서 빠져요</small></div>
+      <div><label for="stu">새로 오는 유학생 (1년) <span class="val" id="stuV"></span></label><input type="range" id="stu" min="0" max="30" step="0.1" value="11.7"><small>2025년 11.7만 명 입학, 지금 30.7만 명(교육부). 평균 2.6년 머물고 18%가 일해요</small></div>
+      <div><label for="stu_stay">졸업 뒤 한국에 남는 유학생 <span class="val" id="stu_stayV"></span></label><input type="range" id="stu_stay" min="0" max="60" step="1" value="20"><small>학위를 마친 사람 중 취업·거주 비자로 남아 정착하는 몫. 지금 학사·석사는 70% 넘게 완전히 떠나요(법무부). 20%는 어림</small></div>
+      <div><label for="mar">결혼이민 (외국인 배우자와의 혼인, 1년) <span class="val" id="marV"></span></label><input type="range" id="mar" min="0" max="50" step="0.1" value="19.3"><small>2025년 외국인 아내 1.53만·외국인 남편 0.40만 건(국가데이터처). 결혼이민 비자의 소득·한국어 요건으로 바뀌어요. 85%가 오래 머물고, 아내는 같은 나이 여성보다 아이를 1.5배 낳는다고 봐요(어림)</small></div>
+      <div><label for="f5">새로 영주권 받는 사람 (F-5, 1년) <span class="val" id="f5V"></span></label><input type="range" id="f5" min="0" max="60" step="0.1" value="17.8"><small>영주권자 2023년 18.5만 → 2025년 22.1만(법무부), 한 해 약 1.8만 명 늘어요. 문턱을 낮추면 더 많이 받아요. 받는 사람은 이미 오래 산 사람이라, 영주권이 없으면 떠났을 40%만 인구 차이로 셉니다(어림)</small></div>
       <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
       <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
       <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
@@ -488,7 +497,7 @@
       <div><label for="care_share">장기요양 보험료 (건강보험료 대비) <span class="val" id="care_shareV"></span></label><input type="range" id="care_share" min="0.10" max="0.30" step="0.001" value="0.139"><small>2027년 13.90% (소득의 0.9994%)</small></div>
       <div><label for="debt_rate">국채 평균 금리 <span class="val" id="debt_rateV"></span></label><input type="range" id="debt_rate" min="0.01" max="0.06" step="0.0025" value="0.03"><small>2025년 실제 이자 ÷ 국고채 2.6%, 2026년 조달 2.8~3.9%</small></div>
       <div><label for="fill">기금이 바닥난 뒤 모자라는 돈</label><select id="fill"><option value="none">기금 장부에만 둠 (기재부 전망과 같게)</option><option value="debt">나라가 빌려서 메움 (국가채무에 더함)</option></select><small>국민연금·건강보험·장기요양 모두</small></div>
-      <div><label class="check"><input type="checkbox" id="carry" checked> <span>위 24개월 실험의 정책을 50년 계속 (세금·지원금·부가세·법인세 등)</span></label><small id="carryV"></small></div>
+      <div><label class="check"><input type="checkbox" id="carry" checked> <span>위 24개월 실험의 정책을 50년 계속 (세금·지원금·부가세·법인세·외국인 노동자 쿼터 등)</span></label><small id="carryV"></small></div>
     </div>
     <div class="buttons"><button id="longReset" class="ghost">장기 모드 기준값으로</button><small id="longStatus" class="num" aria-live="polite"></small></div>
     <p class="diff" id="longWhat"></p>
@@ -498,7 +507,9 @@
     건강보험은 2025년 결산(수입 102.9조, 지출 102.4조, 준비금 30.2조, A)에서 출발해 나이별 1인당 진료비(65세 미만 162만·65세 이상 576만원, A; 묶음 안 모양은 어림 D) × 인구로 지출이 늘고, 진료비가 임금보다 빨리 느는 정도는 기획재정부의 2065년 수지(GDP의 −2.99%)에 맞춘 값(C)입니다. 장기요양은 2025년 인정자 123.5만·나이별 인정률(B)로 인정자를 세고, 2065년 수지(−1.72%)에 맞췄습니다(C). 두 보험의 준비금 소진(모형 2031·2030년, 기재부 2033·2030년)은 점검용입니다.
     국가채무는 2025년 결산 1,304.5조(49.0%), 2027년 예산 1,519.8조, 2030년 계획 1,734조와 관리재정수지 −2.9%(A)를 따르고, 2031년부터 나이 구조로 늘어나는 기초연금·건보 정부지원·장기요양 정부 몫·공무원·군인연금 적자(B)와 이자가 붙습니다. 지역은 통계청 시도별 장래인구추계(2052년까지, A)의 몫을 씁니다.
     <b>24개월 엔진과 잇기:</b> 위 실험의 2만 2,500집 가구 장부를 가구주 나이 5칸 × 서울·그 밖으로 나눠 해마다 미래 인구 비율로 다시 셉니다. 그렇게 센 건강보험료 바탕과 소득세가 50년 장부의 보험료와 세수가 됩니다. 정책을 계속하면, 24개월 실험의 2년 나라 살림 차이는 2027년 빚에, 둘째 해 차이는 2028년부터 해마다(세금은 임금, 지원금은 물가, 부가세·법인세 등은 GDP를 따라) 더합니다.<br>
-    <b>한계:</b> 2031년 뒤 생산성(1.3%→0.8%)은 가정(D)이고, 그래서 성장률이 기재부(2065년 0.3%)보다 낮아 나라빚 비율이 기관 전망보다 높게 나옵니다(2065년 172%, 기재부 156%). 기재부와 같은 출발점에서 돌리면 차이는 더 큽니다(기재부는 재량지출이 GDP 대비 줄어든다고 봄, 모형은 그대로). 나이별 고용률은 2025년 그대로이고, 외국인도 내국인과 같다고 봅니다. 수급 나이를 올려도 고용이 늘지 않습니다. 건강보험 2026~2028년 적자는 건보공단 전망보다 작습니다(필수의료 투자 같은 정책 지출이 없음). 2052년 뒤 지역 몫은 그대로이고, 결혼·가구 분리는 없습니다. 24개월 실험의 경기 효과(일자리·물가)는 2년 나라 살림에만 들어가고 50년 성장률은 바꾸지 않습니다. 금리·LTV·쿠폰처럼 한 번의 충격인 정책은 2년 누적만 옮깁니다. 국민연금 보험료율 손잡이로 생긴 돈은 연금 기금 몫이라 뺍니다.</p>
+    <b>한계:</b> 2031년 뒤 생산성(1.3%→0.8%)은 가정(D)이고, 그래서 성장률이 기재부(2065년 0.3%)보다 낮아 나라빚 비율이 기관 전망보다 높게 나옵니다(2065년 172%, 기재부 156%). 기재부와 같은 출발점에서 돌리면 차이는 더 큽니다(기재부는 재량지출이 GDP 대비 줄어든다고 봄, 모형은 그대로). 나이별 고용률은 2025년 그대로이고, 외국인도 내국인과 같다고 봅니다. 수급 나이를 올려도 고용이 늘지 않습니다. 건강보험 2026~2028년 적자는 건보공단 전망보다 작습니다(필수의료 투자 같은 정책 지출이 없음). 2052년 뒤 지역 몫은 그대로이고, 결혼·가구 분리는 없습니다. 24개월 실험의 경기 효과(일자리·물가)는 2년 나라 살림에만 들어가고 50년 성장률은 바꾸지 않습니다. 금리·LTV·쿠폰처럼 한 번의 충격인 정책은 2년 누적만 옮깁니다. 국민연금 보험료율 손잡이로 생긴 돈은 연금 기금 몫이라 뺍니다.<br>
+    <b>외국인 노동자(v36):</b> 위 실험의 E-9 쿼터·체류 상한을 바꾸고 '정책 계속'을 켜면, 24개월 엔진과 같은 규칙(쿼터는 천장, 체류를 늘리면 덜 떠남)으로 2072년까지 E-9 노동자 수를 세어 2026년 제도와의 차이만 통계청 인구에 얹습니다(남자 90.9% A, 나이는 20~44세 어림 D, 가족·출산·정착 없음). 일할 나이 인구가 줄면 회사가 E-9를 그만큼 더 찾는다고 봤습니다(가정 D). 그들은 모두 일하고(GDP에 한 명 부가가치를 더함), 국민연금 보험료를 내지만 떠날 때 90%를 반환일시금으로 돌려받고(D), 건강보험료를 내고 젊은 사람 진료비의 60%를 쓰며(D), 2028년부터 소득세·부가세를 냅니다.
+    <b>숙련 정착(E-7-4):</b> 한 해 전환 = 쿼터(2026년 3.3만, A), 회사가 원하는 전환(2023→2024 체류 증가 1.29만/년 C × 일할 나이 인구 부족), 그해 E-9의 6%(D) 중 가장 작은 값. 2026년 제도와 달라진 전환의 85%가 가족 0.5명(D)과 함께 인구에 들어와 내국인처럼 나이 먹고, 아이 낳고, 일하고, 세금·보험료를 냅니다. 그래서 E-9 쿼터를 줄이면 바꿀 사람이 줄어 정착도 줍니다. <b>계절근로·유학생(v39):</b> 계절근로(E-8) 배정은 위 24개월 실험 손잡이를 따릅니다('정책 계속'). 배정의 84.3%(2025년 운영률, A)가 오고, 농어가가 원하는 것(지금 배정의 97%쯤, D) 넘게는 안 와요. 5개월 반씩 머무는 만큼만 인구·일손에 얹고 정착은 없습니다. 유학생은 들어온 사람의 30%가 3년 뒤 학위를 마치고(C), 그중 남는 몫(기준 20%, C)이 가족 0.2명(D)과 함께 정착합니다. 방문취업(H-2)은 2026년 개편으로 재외동포(F-4)에 합쳐지는 중이라 따로 손잡이가 없습니다. 내국인 일자리·임금 효과는 장기 모드에 없습니다.</p>
   </section>
 
 <section class="card wide" id="evidence">
@@ -549,7 +560,7 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, mcap: +$("mcap").value, fresh: +$("fresh").value, fresh_cut: +$("fresh_cut").value, mfloor: +$("mfloor").value, elec: +$("elec").value, gas: +$("gas").value, voucher: +$("voucher").value, ctax: +$("ctax").value, cback: $("cback").value, ets: +$("ets").value, auction: +$("auction").value, div: $("div").value, e9: +$("e9").value, e9_stay: +$("e9_stay").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, mcap: +$("mcap").value, fresh: +$("fresh").value, fresh_cut: +$("fresh_cut").value, mfloor: +$("mfloor").value, elec: +$("elec").value, gas: +$("gas").value, voucher: +$("voucher").value, ctax: +$("ctax").value, cback: $("cback").value, ets: +$("ets").value, auction: +$("auction").value, div: $("div").value, e9: +$("e9").value, e9_stay: +$("e9_stay").value, e8: +$("e8").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, edu_credit: +$("edu_credit").value, edu_voucher: +$("edu_voucher").value, edu_who: $("edu_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -567,6 +578,7 @@
     $("voucherV").textContent = c.voucher === 1 ? "2026년 금액 (기준)" : c.voucher === 0 ? "없앰" : `2026년의 ${c.voucher}배`;
     $("e9V").textContent = c.e9 === 80 ? "8만 명 (기준)" : c.e9 === 0 ? "받지 않음" : `${(c.e9 / 10).toFixed(c.e9 % 10 ? 1 : 0)}만 명`;
     $("e9_stayV").textContent = c.e9_stay === 4.83 ? "(기준)" : "";
+    $("e8V").textContent = c.e8 === 109.1 ? "10.9만 명 (기준)" : c.e8 === 0 ? "받지 않음" : `${(c.e8 / 10).toFixed(1)}만 명`;
     $("ctaxV").textContent = c.ctax ? c.ctax.toLocaleString() + "원" : "없음 (기준)";
     $("etsV").textContent = c.ets === 1 ? "3만원 (기준)" : `${(3 * c.ets).toFixed(1)}만원 (${c.ets}배)`;
     $("auctionV").textContent = c.auction ? `${20 + c.auction}% (${c.auction > 0 ? "+" : "−"}${Math.abs(c.auction)}%p)` : "20% (기준)";
@@ -586,7 +598,7 @@
     $("edu_creditV").textContent = c.edu_credit ? c.edu_credit + "%" : "없음 (기준)";
     $("edu_voucherV").textContent = c.edu_voucher ? c.edu_voucher + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "gas", "voucher", "ctax", "ets", "auction", "mcap", "mfloor", "fresh", "fresh_cut", "shop_aid", "e9", "supply", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid", "edu_credit", "edu_voucher"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "gas", "voucher", "ctax", "ets", "auction", "mcap", "mfloor", "fresh", "fresh_cut", "shop_aid", "e9", "e8", "supply", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid", "edu_credit", "edu_voucher"]) $(id).addEventListener("input", labels);
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
@@ -708,7 +720,7 @@
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
     $("zero").style.display = allZero ? "block" : "none";
     const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.elec && `전기요금 ${c.elec > 0 ? "+" : "−"}${Math.abs(c.elec)}%`, c.gas && `도시가스 요금 ${c.gas > 0 ? "+" : "−"}${Math.abs(c.gas)}%`, c.voucher !== 1 && `에너지바우처 ${c.voucher}배`, c.ctax && `탄소세 톤당 ${c.ctax.toLocaleString()}원` + (c.cback === "equal" ? " (탄소배당)" : ""), c.ets !== 1 && `배출권 값 ${c.ets}배`, c.auction && `발전 유상할당 ${20 + c.auction}%`, c.mcap !== 1 && `빚투 규모 ${c.mcap}배`, c.mfloor !== 1.4 && `담보유지비율 ${Math.round(c.mfloor * 100)}%`, c.fresh !== 1 && `새출발기금 ${c.fresh}배`, c.fresh_cut !== 0.73 && `새출발기금 감면율 ${Math.round(c.fresh_cut * 100)}%`, c.div !== Lab.BASE.div && ({ old: "배당소득세 2025년 법", all: "모든 배당 분리과세" })[c.div], c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.cgt !== Lab.BASE.cgt && "다주택 양도세 중과 유예", c.acq !== 1 && `취득세 ${c.acq}배`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
-      c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`, c.shop_aid && `자영업 대출 이자 지원 ${c.shop_aid}%p`, c.e9 !== Lab.BASE.e9 && `E-9 쿼터 8만 → ${c.e9 ? c.e9 / 10 + "만" : "0"}명`, c.e9_stay !== Lab.BASE.e9_stay && `E-9 체류 상한 ${$("e9_stay").selectedOptions[0].textContent.replace(/ \(.*\)/, "")}`,
+      c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`, c.shop_aid && `자영업 대출 이자 지원 ${c.shop_aid}%p`, c.e9 !== Lab.BASE.e9 && `E-9 쿼터 8만 → ${c.e9 ? c.e9 / 10 + "만" : "0"}명`, c.e9_stay !== Lab.BASE.e9_stay && `E-9 체류 상한 ${$("e9_stay").selectedOptions[0].textContent.replace(/ \(.*\)/, "")}`, c.e8 !== Lab.BASE.e8 && `계절근로 배정 10.9만 → ${c.e8 ? (c.e8 / 10).toFixed(1) + "만" : "0"}명`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.edu_credit && `초중고 학원비 세액공제 ${c.edu_credit}%`, c.edu_voucher && `교육 바우처 학생 1명 월 ${c.edu_voucher}만원 (${$("edu_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
     const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
@@ -752,6 +764,13 @@
         <p class="diff">생산(GDP) 차이 ${rng(r.foreign[1], 2, "%")} · 외국인 한 명이 만드는 부가가치로 셈한 공급 쪽 효과예요.</p>
         <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> 들어오는 사람 = min(쿼터, 회사가 원하는 사람). 2025년 쿼터 13만에 실제 발급 약 5.3만. 외국인 1%p가 늘면 같은 업종 내국인 일자리 +0.1%(KDI 2025), 저임금 내국인 임금 −0.5%(가정, 연구 범위 −2.2~+0.6%), 임금의 40%를 한국에서 쓰고 나머지는 송금(가정).<br><b>한계:</b> 불법 체류, 계절근로(E-8)·방문취업(H-2), 농산물 값 효과, 회사 이익 효과는 넣지 않았어요.</p></details>
       </section>`);
+    if (r.seasonal && c.e8 !== Lab.BASE.e8) $("charts").insertAdjacentHTML("beforeend", `<section class="card rcard" data-result="seasonal" id="r-seasonal">
+        <div class="head"><h3>계절근로와 농산물 값</h3><span class="grade D" title="배정·입국·운영률은 농식품부 자료(A), 일손이 줄 때 농산물이 덜 나오는 정도와 값이 오르는 정도는 가정(D)입니다.">근거 D</span></div>
+        <p class="note">2026년 배정 10.9만(실제 입국 약 9.2만, 한 사람이 5개월 반 머묾)보다 한 해 평균 몇 명 더(덜) 일하고, 국산 농산물 값이 얼마나 바뀌나.</p>
+        <div class="big"><b class="num ${cls(-r.seasonal[1][1])}">${fmt(r.seasonal[1][1], 2)}<small>%</small></b><span class="sub">24개월 뒤 국산 농산물 값<br><span class="num">[${fmt(r.seasonal[1][0], 2)} ~ ${fmt(r.seasonal[1][2], 2)}]</span></span></div>
+        <p class="diff">일손 ${rng(r.seasonal[0], 2, "만 명")} · 소비자물가 ${rng(r.seasonal[3], 3, "%p")} · 생산(GDP) ${rng(r.seasonal[2], 3, "%")}. 식료품을 많이 사는 1분위의 물가가 더 올라요(아래 분위별 소비).</p>
+        <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> 들어오는 사람 = min(배정 × 84.3%(2025년 운영률), 농어가가 원하는 사람). 농림어업 일손 1%가 줄면 국산 농산물 0.6% 덜 나오고(가정, 계절근로는 채소·과수에 몰려 있음), 1% 덜 나오면 값 +1.5%(가정, 수입이 일부 메움). 식료품 중 국산 농산물 몫 30%(가정).<br><b>한계:</b> 철마다 오가는 것을 고르게 폈어요. 품목(배추·사과 등)별 차이, 날씨, 수입 늘리기 같은 대책, 농가 소득과 농가 빚, 이탈·불법 고용은 넣지 않았어요.</p></details>
+      </section>`);
     document.querySelectorAll("#charts .plot").forEach(el => hover(el, r.series[el.dataset.k], METRICS.find(x => x.k === el.dataset.k)));
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
     const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
@@ -760,12 +779,12 @@
   }
 
   $("go").addEventListener("click", () => go(true));
-  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("elec").value = 0; $("gas").value = 0; $("mcap").value = 1; $("mfloor").value = 1.4; $("fresh").value = 1; $("fresh_cut").value = 0.73; $("voucher").value = 1; $("ctax").value = 0; $("cback").value = "none"; $("ets").value = 1; $("auction").value = 0; $("div").value = "2026"; $("shop_aid").value = 0; $("e9").value = 80; $("e9_stay").value = "4.83"; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("cgt").value = "2026"; $("acq").value = 1; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+  const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("elec").value = 0; $("gas").value = 0; $("mcap").value = 1; $("mfloor").value = 1.4; $("fresh").value = 1; $("fresh_cut").value = 0.73; $("voucher").value = 1; $("ctax").value = 0; $("cback").value = "none"; $("ets").value = 1; $("auction").value = 0; $("div").value = "2026"; $("shop_aid").value = 0; $("e9").value = 80; $("e9_stay").value = "4.83"; $("e8").value = 109.1; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("cgt").value = "2026"; $("acq").value = 1; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("edu_credit").value = 0; $("edu_voucher").value = 0; $("edu_who").value = "low50"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)
-  const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
-  const LONG_BASE = { tfr: 1.05, migrate: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
+  const LONG_IDS = ["tfr", "migrate", "e74", "stu", "stu_stay", "mar", "f5", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
+  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, stu: 11.7, stu_stay: 20, mar: 19.3, f5: 17.8, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
   let lastLab = null;                                                  // 마지막 24개월 실험: { c, fiscal(달마다 나라 살림 차이 중앙값) }
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); for (const k of LONG_IDS) if (Math.abs(c[k] - LONG_BASE[k]) < 1e-4) c[k] = LONG_BASE[k];   // 기준값 근처면 정확히 기준값으로
     if (c.tfr === 1.05) c.tfr = null; c.fill = $("fill").value; return c; };
@@ -774,6 +793,11 @@
     const c = readLong(), base = k => Math.abs((c[k] ?? 1.05) - LONG_BASE[k]) < 1e-9;
     $("tfrV").textContent = c.tfr === null ? "1.05 (통계청 중위)" : c.tfr.toFixed(2);
     $("migrateV").textContent = `한 해 약 ${(5.5 * c.migrate).toFixed(1)}만 명` + (c.migrate === 1 ? " (기준)" : ` (${c.migrate}배)`);
+    $("e74V").textContent = (c.e74 ? (c.e74 / 10).toFixed(1) + "만 명" : "받지 않음") + (c.e74 === 33 ? " (2026년)" : "");
+    $("stuV").textContent = (c.stu ? c.stu.toFixed(1) + "만 명" : "받지 않음") + (c.stu === 11.7 ? " (2025년)" : "");
+    $("stu_stayV").textContent = c.stu_stay + "%" + (c.stu_stay === 20 ? " (어림)" : "");
+    $("marV").textContent = (c.mar ? (c.mar / 10).toFixed(2) + "만 건" : "받지 않음") + (c.mar === 19.3 ? " (2025년)" : "");
+    $("f5V").textContent = (c.f5 ? (c.f5 / 10).toFixed(2) + "만 명" : "주지 않음") + (c.f5 === 17.8 ? " (최근 2년 평균)" : "");
     $("nps_rateV").textContent = pct(c.nps_rate) + (base("nps_rate") ? " (현행법)" : "");
     $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
     $("nps_returnV").textContent = pct(c.nps_return) + (base("nps_return") ? " (기준)" : "");
@@ -782,8 +806,9 @@
     $("hi_subV").textContent = pct(c.hi_sub) + (base("hi_sub") ? " (2025년 실제)" : "");
     $("care_shareV").textContent = pct(c.care_share, 2) + (base("care_share") ? " (2027년)" : "");
     $("debt_rateV").textContent = pct(c.debt_rate, 2) + (base("debt_rate") ? " (기준)" : "");
+    const e9 = lastLab && (lastLab.c.e9 !== Lab.BASE.e9 || lastLab.c.e9_stay !== Lab.BASE.e9_stay || lastLab.c.e8 !== Lab.BASE.e8);
     const moved = lastLab && Lab.POLICIES.some(k => k !== "aid_who" && k !== "edu_who" && JSON.stringify(lastLab.c[k]) !== JSON.stringify(Lab.BASE[k]));
-    $("carryV").textContent = !lastLab ? "24개월 실험이 끝나면 이어 붙여요." : moved ? `지금 실험: 2년 나라 살림 ${fmt(lastLab.fiscal[lastLab.fiscal.length - 1], 1)}조` : "지금 실험은 정책을 바꾸지 않았어요 (기준과 같음).";
+    $("carryV").textContent = !lastLab ? "24개월 실험이 끝나면 이어 붙여요." : moved ? `지금 실험: 2년 나라 살림 ${fmt(lastLab.fiscal[lastLab.fiscal.length - 1], 1)}조` + (e9 ? ` · 외국인 노동자 쿼터·배정도 2072년까지` : "") : "지금 실험은 정책을 바꾸지 않았어요 (기준과 같음).";
   }
   function lineChart(years, base, pol, name, unit, zeroLine) {
     const W = 320, H = 170, L = 40, R = 8, T = 8, B = 22, all = [...base, ...pol], lo = Math.min(...all, zeroLine ? 0 : Infinity), hi = Math.max(...all), pad = (hi - lo) * 0.08 || 1;
@@ -814,12 +839,38 @@
         ["건강보험 준비금", "조원, 명목", "hi_res", true], ["장기요양 준비금", "조원, 명목", "ltc_res", true], ["총인구", "만 명", "total"],
         ["65세 이상 비중", "%", "old_share"], ["장기요양 인정자", "만 명", "ltc_who"], ["태어나는 아이", "만 명/년", "births"],
         ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"], ["수도권 인구 몫", "%", "capital_share"]];
+      if (p.e9) {                                                       // v36: 바꾼 것만 그림으로
+        b.e9_now = p.e9_base; b.e74_now = p.e74_base;
+        if (p.e9.some(x => Math.abs(x) > 1e-9)) charts.push(["E-9 외국인 노동자", "만 명, 기준은 2026년 제도", "e9_now"]);
+        if (p.e74.some(x => Math.abs(x) > 1e-9)) charts.push(["E-7-4 숙련 정착 전환", "만 명/년, 기준은 2026년 제도", "e74_now"]);
+        charts.push(["일하는 사람", "만 명, 외국인 노동자 포함", "workers"]);
+      }
       $("longCharts").innerHTML = charts.map(([name, unit, k, z]) => `<section class="card" data-long="${k}"><div class="head"><h3>${name} <small>(${unit})</small></h3></div>
         <div class="legend"><span class="lb">기준(중위·현행법)</span><span class="lp">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
         <p class="diff">2050년 <b class="num">${at(p[k], 2050).toFixed(1)}</b> <span class="sub">(기준 ${at(b[k], 2050).toFixed(1)})</span> · 2072년 <b class="num">${p[k][last].toFixed(1)}</b> <span class="sub">(${b[k][last].toFixed(1)})</span></p></section>`).join("");
       const top = p.sido_2052.slice(0, 3).map(([n, s]) => `${n} ${s.toFixed(1)}%`).join(", "), low = p.sido_2052.slice(-2).map(([n, s]) => `${n} ${s.toFixed(1)}%`).join(", ");
       $("longRegion").innerHTML = `<b>지역:</b> 서울 인구 2025년 ${p.seoul[0].toFixed(0)}만 → 2072년 <b class="num">${p.seoul[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.seoul[last].toFixed(0)}만)</span>. 65세 이상 비중은 2072년 수도권 <b class="num">${p.capital_old[last].toFixed(1)}%</b>, 비수도권 <b class="num">${p.rest_old[last].toFixed(1)}%</b>. 2052년 가장 늙은 시도: ${top} · 가장 젊은 곳: ${low}.`
         + (lab && p.carry.some(x => x) || (lab && p.carry_once) ? ` <b>24개월 정책 계속:</b> 2027년 빚 ${fmt(p.carry_once, 1)}조, 2050년 한 해 살림 ${fmt(at(p.carry, 2050), 1)}조.` : "");
+      if (p.e9) {                                                       // v36: 쿼터·체류 상한을 50년 계속했을 때
+        const [q, st0, q74] = p.e9_c, st = { 3: "3년", 4.83: "4년 10개월", 6.3: "6년 4개월", 9.8: "9년 8개월" }[st0] || st0 + "년", s = x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1), d = (k, y) => at(p[k], y) - at(b[k], y);
+        const moved9 = p.e9.some(x => Math.abs(x) > 1e-9), moved74 = p.e74.some(x => Math.abs(x) > 1e-9);
+        if (moved9 || q !== 80 || st0 !== 4.83) $("longRegion").innerHTML += ` <b>외국인 노동자(E-9 쿼터 ${q ? q / 10 + "만" : "0"}명, 체류 ${st} 계속):</b> 2026년 제도보다 2030년 <b class="num">${s(at(p.e9, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e9, 2050))}만</b>, 2072년 <b class="num">${s(p.e9[last])}만 명</b>, 그들이 만드는 GDP 2050년 ${s(at(p.e9_gdp, 2050))}%.`
+          + (!moved9 && q > 80 ? " 지금은 회사가 쿼터만큼 원하지 않아 더 오지 않아요." : p.e9.slice(0, 26).every(x => Math.abs(x) < 0.05) && q > 80 ? " 일할 나이 인구가 줄어 회사가 더 찾게 되는 2050년대부터 쿼터가 천장이 돼요(가정)." : "");
+        if (moved74 || q74 !== 33) $("longRegion").innerHTML += ` <b>숙련 외국인 정착(E-7-4 쿼터 ${(q74 / 10).toFixed(1)}만 명):</b> ` + (moved74
+          ? `E-9에서 바꿔 오래 머무는 사람이 2026년 제도보다 2030년 <b class="num">${s(at(p.e74, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e74, 2050))}만 명/년</b>${q74 < 33 ? "" : " (E-9가 줄어 바꿀 사람이 준 몫)"}. 이들은 가족과 함께 인구에 들어와 아이도 낳아요.`
+          : q74 > 33 ? "쿼터를 올려도 실제 전환(한 해 1.3만쯤)이 쿼터보다 적어 2072년까지 안 바뀌어요." : "바뀌지 않아요.");
+        if (p.e8) {                                                     // v39: 계절근로·유학생
+          const [e8, stu, stay] = p.visa_c, m8 = p.e8.some(x => Math.abs(x) > 1e-9);
+          if (e8 !== 109.1) $("longRegion").innerHTML += ` <b>계절근로(E-8, 한 해 배정 ${e8 ? (e8 / 10).toFixed(1) + "만 명" : "0"}):</b> ` + (m8 ? `농어촌에서 한 해 동안 일한 사람(5개월 반씩 머묾)이 2030년 <b class="num">${s(at(p.e8, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e8, 2050))}만 명</b>. 철 따라 오가서 정착은 없어요.` : "농어가가 원하는 것보다 많아 바뀌지 않아요.");
+          if (stu !== 11.7 || stay !== 20) $("longRegion").innerHTML += ` <b>유학생(한 해 ${stu}만 명 입학, 졸업생 ${stay}% 정착):</b> 유학생이 2030년 <b class="num">${s(at(p.stu, 2030))}만 명</b>, 남아 정착하는 졸업생이 한 해 <b class="num">${s(at(p.stu_settle, 2040))}만 명</b>(2040년). 남은 졸업생은 가족과 함께 인구에 들어와 일하고 아이도 낳아요.`;
+        }
+        if (p.res_c) {                                                  // v41: 결혼이민·영주권
+          const [mar, f5] = p.res_c, kids = p.births.reduce((a, x, i) => a + x - b.births[i], 0);
+          if (mar !== 19.3) $("longRegion").innerHTML += ` <b>결혼이민(한 해 ${mar ? (mar / 10).toFixed(2) + "만 건" : "0건"}):</b> 오래 머무는 외국인 배우자가 지금 제도보다 한 해 <b class="num">${s(at(p.mar, 2030))}만 명</b>. 이들이 낳는 아이까지 더해 2072년까지 태어나는 아이가 모두 <b class="num">${s(kids)}만 명</b>${f5 !== 17.8 ? "(영주권 효과 포함)" : ""}.`;
+          if (f5 !== 17.8) $("longRegion").innerHTML += ` <b>새 영주권(한 해 ${f5 ? (f5 / 10).toFixed(2) + "만 명" : "0명"}):</b> 영주권 덕에 떠나지 않고 남는 사람이 가족까지 한 해 <b class="num">${s(at(p.f5, 2030))}만 명</b>. 이들은 인구에 들어와 일하고 아이도 낳아요.`;
+        }
+        $("longRegion").innerHTML += ` 모두 합쳐 2072년 인구 <b class="num">${s(p.total[last] - b.total[last])}만</b>, 2050년 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`;
+      }
       $("longStatus").textContent = "";
     } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }
   }

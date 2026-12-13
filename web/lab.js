@@ -2,8 +2,8 @@
 // 정책 세계는 브라우저 안의 파이썬(pyworker.js)이 sim/lab.py의 world()로 계산하고, 기준 세계는 미리 계산한 base_worlds.json을 쓴다.
 // 요약(summarize)은 sim/lab.py의 summarize와 같은 순서로 같은 값을 낸다.
 const Lab = (() => {
-  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, shop_aid: 0, cgt: "2026", acq: 1, elec: 0, gas: 0, voucher: 1, mcap: 1, mfloor: 1.4, fresh: 1, fresh_cut: 0.73, div: "2026", e9: 80, e9_stay: 4.83, edu_credit: 0, edu_voucher: 0, edu_who: "low50", ctax: 0, ets: 1, auction: 0, cback: "none", budget: "save", auto: true, scenario: "none" };
-  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut"];
+  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, shop_aid: 0, cgt: "2026", acq: 1, elec: 0, gas: 0, voucher: 1, mcap: 1, mfloor: 1.4, fresh: 1, fresh_cut: 0.73, div: "2026", e9: 80, e9_stay: 4.83, e8: 109.1, edu_credit: 0, edu_voucher: 0, edu_who: "low50", ctax: 0, ets: 1, auction: 0, cback: "none", budget: "save", auto: true, scenario: "none" };
+  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut"];
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 
   // numpy.quantile(기본 linear)과 같은 값
@@ -27,6 +27,7 @@ const Lab = (() => {
       });
     }
     out.foreign = [0, 1].map(i => band(pol.map(r => (r.foreign || [0, 0])[i])));   // 외국인 노동자 차이(만 명), 생산 차이(GDP %)
+    out.seasonal = [0, 1, 2, 3].map(i => band(pol.map(r => (r.seasonal || [0, 0, 0, 0])[i])));   // 계절근로(v40): 일손(만 명), 농산물 값(%), 생산(GDP %), 물가(%p)
     return out;
   }
   const baseOf = c => ({ ...c, ...Object.fromEntries(POLICIES.map(k => [k, BASE[k]])) });
@@ -70,7 +71,7 @@ const Lab = (() => {
   }
   // 장기 모드(K6·v19): 인구·국민연금·건강보험·장기요양·국가채무·지역 2025~2072. 한 번에 1초도 안 걸려 일꾼 하나에 맡긴다.
   // lab = { c: 24개월 실험의 정책, fiscal: 달마다 나라 살림 차이 중앙값 }을 주면 그 정책을 50년 계속한다
-  const LONG = { tfr: null, migrate: 1, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03, fill: "none" };
+  const LONG = { tfr: null, migrate: 1, e74: 33, e8: 109.1, stu: 11.7, stu_stay: 20, mar: 19.3, f5: 17.8, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03, fill: "none" };
   let longNo = 0;
   async function longrun(c, lab) {
     const w = (await start())[0], id = ++longNo;

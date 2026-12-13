@@ -23,6 +23,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(foreign="off"), None), (("worry", 1.0, 1000), Policy(e9=0, e9_stay=9.8, budget="spend"), None), (None, Policy(e9=20, e9_stay=3, min_wage=1.2, industry="off"), None), (("hope", 0.9, 300), Policy(e9=10, shock=2, auto_rate=False), None),   # 외국인 노동자
          (None, Policy(edu_credit=30, edu_voucher=20, edu_who="half"), None), (("worry", 1.0, 1000), Policy(edu_voucher=30, edu_who="all", budget="spend"), None), (None, Policy(edu="off", edu_credit=15), None),
          (None, Policy(carbon="off", ctax=50000), None), (("worry", 1.0, 1000), Policy(ctax=50000, cback="equal", budget="spend"), None), (None, Policy(ets_x=3, auction=30, shock=1, auto_rate=False), None), (("hope", 0.9, 300), Policy(ctax=-10000, ets_x=0, auction=-20, cback="equal"), None),
+         (None, Policy(squeeze="off", ctax=50000, elec=20), None), (("worry", 1.0, 1000), Policy(ctax=80000, elec=30, gas=30, budget="spend"), None), (None, Policy(elec=-20, gas=-20, ctax=-20000, min_wage=1.2), None), (None, Policy(squeeze="even", ctax=50000, gas=20), None), (None, Policy(industry="off", ctax=50000), None), (None, Policy(mw_profit="off", min_wage=1.2), None), (("worry", 1.0, 1000), Policy(min_wage=1.3, pension=0.15, budget="spend"), None),   # 회사가 떠안은 비용 → 고용·임금 (v34, 업종별 v37)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:

@@ -26,6 +26,9 @@ longrun.py(K6, 인구·국민연금)를 그대로 두고 그 위에 얹는다. �
       한 해 차이는 정책이 계속된다고 보고 2028년부터 해마다 더한다. 그 크기가 해마다 바뀌는 모양은 정책을 바꾼 정적 계산(세금·지원금 차이)을
       위 10칸 가중치로 다시 센 것(세금은 임금, 지원금은 물가를 따름), 부가세·법인세·거래세·유류세·보유세는 명목 GDP를 따른다.
       금리·LTV·DSR·쿠폰·지원금·상황은 한 번의 충격으로 보고 2년 누적만 옮긴다. 국민연금 보험료율 손잡이로 생긴 몫은 연금 기금 돈이라 뺀다.
+7. 외국인 노동자(v36, e9_long.py): 24개월 실험의 E-9 쿼터·체류 상한이 바뀌면 달라진 E-9 노동자 수(ΔF)를 인구에 얹는다.
+   일하는 사람 += ΔF, GDP += ΔF × 한 명 부가가치, 건강보험·장기요양 보험료와 건강보험 지출, 2028년부터 소득세·부가세가 따라 바뀐다.
+   나라빚(조원)은 이 세금만큼만 달라지고, 나라빚 비율은 GDP가 커진(작아진) 만큼도 달라진다. 2026년 제도면 v35와 같다.
 금액은 조원(명목), 인구는 만 명.
 """
 import csv
@@ -33,6 +36,7 @@ import os
 from dataclasses import replace
 import numpy as np
 import longrun as L
+import e9_long as E9L
 
 HERE = L.HERE
 YEARS, START = L.YEARS, L.START
@@ -192,8 +196,8 @@ def hi_rate(y, cap):
     return min(HI_RATE[2027] * (1 + HI_STEP) ** (y - 2027), max(cap, HI_RATE[2027]))
 
 
-def funds(pop, base, wage, c, hi_x=None, ltc_x=None):
-    """건강보험과 장기요양 기금. base: 건강보험료 바탕 지수(2025 = 1)."""
+def funds(pop, base, wage, c, hi_x=None, ltc_x=None, dF=None):
+    """건강보험과 장기요양 기금. base: 건강보험료 바탕 지수(2025 = 1). dF: 정책으로 달라진 E-9 노동자(명, v36)."""
     hi_x = HI_X if hi_x is None else hi_x
     ltc_x = LTC_X if ltc_x is None else ltc_x
     p17 = bands17(pop)
@@ -211,10 +215,14 @@ def funds(pop, base, wage, c, hi_x=None, ltc_x=None):
     share = np.array([LTC_SHARE.get(y, c["care_share"]) for y in YEARS])
     other = (HI_IN0 - HI_PREM0 - HI_SUB0) / HI_PREM0                         # 그 밖 수입(이자·부담금 등) / 보험료
     hi = dict(spend=HI_SPEND0 * need / need[0] * wage * (1 + hi_x) ** t, prem=HI_PREM0 * hr / hr[0] * base * wage)
-    hi["sub"] = hi["prem"] * np.where(YEARS == START, HI_SUB0 / HI_PREM0, c["hi_sub"])
-    hi["inc"] = hi["prem"] * (1 + other) + hi["sub"]
     lt = dict(spend=LTC_SPEND0 * who / who[0] * wage * (1 + ltc_x) ** t)
     lt["prem"] = LTC_PREM0 * (hr * share) / (hr[0] * share[0]) * base * wage
+    if dF is not None and dF.any():                                           # v36: E-9 보험료와 진료비 (20~44세 1인당 진료비 × USE_F)
+        young = sum(v * shape[a // 5] for a, v in E9L.AGE_SHAPE)
+        hp, lp, hs = E9L.health(dF, hr, share, wage, HI_SPEND0 * young / need[0])
+        hi["prem"], lt["prem"], hi["spend"] = hi["prem"] + hp, lt["prem"] + lp, hi["spend"] + hs * (1 + hi_x) ** t
+    hi["sub"] = hi["prem"] * np.where(YEARS == START, HI_SUB0 / HI_PREM0, c["hi_sub"])
+    hi["inc"] = hi["prem"] * (1 + other) + hi["sub"]
     lt["sub"] = LTC_SUB * lt["prem"]
     lt["gov"] = LTC_GOV * lt["spend"]
     lt["inc"] = lt["prem"] + lt["sub"] + lt["gov"]
@@ -305,33 +313,50 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     c = {**L.DEFAULT, **DEFAULT, **(c or {})}
     d = d or L.load()
     R = R or regions_data()
+    if lab and "e9" in lab["c"]:                                              # v36: 24개월 실험의 E-9 쿼터·체류 상한을 50년 계속
+        c["e9"], c["e9_stay"] = float(lab["c"]["e9"]), float(lab["c"].get("e9_stay", E9L.STAY))
+    if lab and "e8" in lab["c"]:                                              # v40: 계절근로 배정도 24개월 실험 손잡이를 따른다
+        c["e8"] = float(lab["c"]["e8"])
     pp = L.people(d, c)
     pn = L.pension(d, c, pp)
-    pop = pp["pop"].sum(axis=1)
+    e9 = E9L.changed(c)
+    dF = pp["e9"]["dF"]
+    pop_all = pp["pop"].sum(axis=1)                                           # 얹은 E-9 포함 (인구·지역 그림)
+    pop = pop_all - pp["e9"]["pop"].sum(axis=1)                                # 내국인 쪽 (고용률·세금·보험 바탕)
     out = L.run(c, d)
     workers, real, gdp, price, wage = economy(pop, c["prod"])
-    reg, table = regions(pop, R)
+    gdp_nat, workers_nat = gdp, workers
+    if e9:
+        ev = pp["e9"]
+        add = E9L.gdp(dF, wage) + ev["dVA"] * wage                            # v39: 계절근로·일하는 유학생 몫
+        workers, real, gdp = workers + (dF + ev["dW"]) / 1e4, real * (gdp + add) / gdp, gdp + add
+    reg, table = regions(pop_all, R)
     if cells is not None:
+        reg = regions(pop, R)[0] if e9 else reg
         f = weights(pop, reg)
         base = f @ cells["hbase"] / cells["hbase"].sum()
         taxes = f @ cells["tax"] / cells["tax"].sum()
     else:
         f = None
-        base = taxes = workers / workers[0]
-    hi, lt, hr = funds(pop, base, wage, c, hi_x, ltc_x)
+        base = taxes = workers_nat / workers_nat[0]
+    hi, lt, hr = funds(pop, base, wage, c, hi_x, ltc_x, dF if e9 else None)
     # 2030년 대비 늘어나는 나이 관련 적자 (조원, 명목)
     tax0 = cells["tax"].sum() if cells is not None else 99.3                   # ABM 2026년 소득세(지방세 포함) 조원
     income_tax = tax0 * taxes * wage                                           # 나이 구조로 다시 센 소득세
-    civil = np.interp(YEARS, [2025, 2065], CIVIL) * gdp
+    civil = np.interp(YEARS, [2025, 2065], CIVIL) * gdp_nat
     gov = np.array(pn["basic"]) + hi["sub"] + lt["sub"] + lt["gov"] - civil - income_tax
     fill = np.zeros(T)
     if c["fill"] == "debt":                                                   # 기금이 바닥난 뒤의 부족분을 나라빚으로
         for res in (np.array(pn["fund"]), hi["res"], lt["res"]):
             fill += np.maximum(0, -res) - np.maximum(0, -np.r_[res[0], res[:-1]])
     i_a = (start[0] if start else ANCHOR) - START
-    extra = gov + fill - (gov[i_a] / gdp[i_a]) * gdp
-    once, flow = carry(lab, cells, f, price, wage, gdp) if lab and cells is not None else (0.0, np.zeros(T))
-    dbt, bal = debt(gdp, extra, c, once, flow, start=start)
+    extra = gov + fill - (gov[i_a] / gdp_nat[i_a]) * gdp_nat
+    if e9:
+        extra = extra - E9L.fiscal(YEARS, dF, wage) - np.where(YEARS >= E9L.FLOW_FROM, pp["e9"]["dTax"] * wage, 0.0)   # E-9 소득세·부가세, v39 계절근로·유학생 부가세 (2028년부터)
+    once, flow = carry(lab, cells, f, price, wage, gdp_nat) if lab and cells is not None else (0.0, np.zeros(T))
+    dbt, bal = debt(gdp_nat, extra, c, once, flow, start=start)               # 빚(조원)은 내국인 쪽 GDP로 굴리고, 비율만 E-9 몫을 더한 GDP로 나눈다
+    if e9:
+        bal = bal * gdp_nat / gdp
     seoul = reg["서울"].sum(1)
     capital = seoul + reg["인천"].sum(1) + reg["경기"].sum(1)
     cap_old = reg["서울"][:, 13:].sum(1) + reg["인천"][:, 13:].sum(1) + reg["경기"][:, 13:].sum(1)
@@ -346,6 +371,17 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
                ltc_res=rnd(lt["res"]), ltc_spend=rnd(lt["spend"]), ltc_who=rnd(lt["who"] / 1e4), ltc_bal_gdp=rnd((lt["inc"] - lt["spend"]) / gdp * 100), ltc_empty=lt["empty"],
                seoul=rnd(seoul / 1e4), capital_share=rnd(capital / total * 100), capital_old=rnd(cap_old / capital * 100),
                rest_old=rnd((old - cap_old) / (total - capital) * 100), sido_2052=sido, carry=rnd(flow), carry_once=float(once))
+    if e9:                                                                     # v36: 정책으로 달라진 E-9 (만 명)와 그 돈 (조원)
+        out.update(e9=rnd(dF / 1e4), e9_now=rnd(pp["e9"]["F"] / 1e4), e9_base=rnd(pp["e9"]["F0"] / 1e4),
+                   e9_nps=rnd(np.array(pn["e9_in"]) - np.array(pn["e9_back"])), e9_tax=rnd(E9L.fiscal(YEARS, dF, wage)),
+                   e9_gdp=rnd((gdp / gdp_nat - 1) * 100), e9_c=[c["e9"], c["e9_stay"], c["e74"]],
+                   e74=rnd(pp["e9"]["dC"] / 1e4), e74_now=rnd(pp["e9"]["C"] / 1e4), e74_base=rnd(pp["e9"]["C0"] / 1e4))   # E-7-4 전환 (만 명/년)
+        v = pp["e9"]["v"]
+        if v is not None:                                                      # v39: 계절근로(인년 차이)·유학생(체류 차이)·남는 졸업생(명/년), 만 명
+            out.update(e8=rnd(v["d8"] / 1e4), stu=rnd(v["stock"] / 1e4), stu_settle=rnd(v["grad"] / 1e4), visa_c=[c["e8"], c["stu"], c["stu_stay"]])
+        r = pp["e9"]["r"]
+        if r is not None:                                                      # v41: 머무는 결혼이민자·영주권 덕에 남는 사람(가족 포함) 차이, 만 명/년
+            out.update(mar=rnd(r["dM"] / 1e4), f5=rnd(r["dP"] / 1e4), res_c=[c["mar"], c["f5"]])
     return out
 
 
