@@ -427,6 +427,17 @@ def rone_rows(key, path, **p):
         page += 1
 
 
+def rone_compact(r):
+    """파일을 줄이려고 같은 뜻의 칸은 빼고 값은 소수 넷째 자리까지."""
+    v = r.get("DTA_VAL")
+    try:
+        v = round(float(v), 4)
+    except (TypeError, ValueError):
+        pass
+    return {"month": r.get("WRTTIME_IDTFR_ID"), "cls_id": r.get("CLS_ID"), "region": r.get("CLS_FULLNM") or r.get("CLS_NM"),
+            "item": r.get("ITM_NM"), "value": v}
+
+
 def rone(key):
     print("\n[한국부동산원 R-ONE]")
     try:
@@ -437,10 +448,9 @@ def rone(key):
     for job in SOURCES["rone"]["tables"]:
         p = {k: job[k] for k in ("STATBL_ID", "DTACYCLE_CD", "ITM_ID", "CLS_ID", "START_WRTTIME") if job.get(k)}
         try:
-            rows = rone_rows(key, "SttsApiTblData", **p)
-            fields = [f for f in ("WRTTIME_IDTFR_ID", "WRTTIME_DESC", "CLS_ID", "CLS_NM", "CLS_FULLNM", "ITM_ID", "ITM_NM",
-                                  "DTA_VAL", "UI_NM") if any(f in r for r in rows)] or None
-            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", rows, save_csv(f"rone_{job['name']}", rows, fields))
+            rows = [rone_compact(r) for r in rone_rows(key, "SttsApiTblData", **p)]
+            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", rows,
+                   save_csv(f"rone_{job['name']}", rows, ["month", "cls_id", "region", "item", "value"]))
         except Exception as e:
             record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", error=str(e))
 
@@ -534,7 +544,6 @@ def opinet(key):
     print("\n[오피넷 주유소 평균가격]")
     path = OUT / "opinet_daily.csv"
     old = list(csv.DictReader(open(path, encoding="utf-8-sig"))) if path.exists() else []
-    seen = {(r["date"], r["area"], r["prodcd"]) for r in old}
     new = []
     try:
         data = json.loads(get("https://www.opinet.co.kr/api/avgAllPrice.do?" + urllib.parse.urlencode({"out": "json", "certkey": key})))
@@ -546,8 +555,10 @@ def opinet(key):
         for x in data["RESULT"]["OIL"]:
             new.append({"date": day, "area": x.get("SIDOCD"), "area_nm": x.get("SIDONM"), "prodcd": x.get("PRODCD"),
                         "prodnm": "", "price": x.get("PRICE")})
-        rows = old + [r for r in new if (r["date"], r["area"], r["prodcd"]) not in seen]
-        rows.sort(key=lambda r: (r["date"], r["area"], r["prodcd"]))
+        keep = {}                                           # 같은 날·지역·제품은 처음 것만 (시도 목록에도 전국 00이 있음)
+        for r in old + new:
+            keep.setdefault((r["date"], r["area"], r["prodcd"]), r)
+        rows = [keep[k] for k in sorted(keep)]
         record("opinet_daily", "주유소 평균가격 (원/리터, 실행한 날마다 쌓임, oil.py)", "오피넷 avgAllPrice·avgSidoPrice",
                rows, save_csv("opinet_daily", rows, ["date", "area", "area_nm", "prodcd", "prodnm", "price"]))
     except Exception as e:
