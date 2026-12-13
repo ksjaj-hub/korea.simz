@@ -18,6 +18,12 @@
 5. 건강보험: 보험료(그해 보험료율 × 임금, 장기요양 몫 포함)가 들어오고, 지출은 20~44세 1인당 진료비 × USE_F (D: 젊은 외국인 노동자는 덜 씀).
 6. 나라 살림: 소득세(임금의 TAX_INC, D)와 한국에서 쓴 돈(SPEND_IN 40%)의 부가세. 2026~2027년은 24개월 실험의 2년 누적이 이미 2027년 빚에
    들어가므로 2028년부터만 더한다.
+7. 숙련 외국인 정착(E-7-4, v36 2단계): 체류 기간이 끝나 나가는 E-9 중 일부가 숙련기능인력(E-7-4)으로 바꿔 오래 머문다.
+   한 해 전환 = min(E-7-4 쿼터, 회사가 원하는 전환, ELIG × 그해 평균 E-9 수). 회사가 원하는 전환 = 1.29만/년
+   (E-7-4 체류 2023년 17,117 → 2024년 29,971명, 법무부 통계월보·노동리뷰 2025-05 A에서 계산 C) × 일할 나이 인구 부족^SHORT_E.
+   2026년 쿼터 3.3만(2025년 3.5만, 법무부 2026-02-10 A)은 지금 천장이 아니다. E-9 쿼터를 줄이면 바꿀 사람이 줄어 정착도 준다.
+   정책과 2026년 제도의 전환 차이(ΔC)의 STAY74 몫이 가족(FAM)과 함께 그해 인구에 들어와 코호트로 굴러간다(나이 먹고, 아이 낳고, 일하고,
+   국민연금·건보·세금은 내국인처럼). E-9처럼 얹기만 하는 게 아니라 정착이라서다.
 금액은 조원(명목), 사람은 명.
 """
 import numpy as np
@@ -38,33 +44,56 @@ TENURE0 = 2.4                                # 2025년 체류 노동자가 이�
 USE_F = 0.6                                  # 20~44세 1인당 진료비 대비 E-9가 쓰는 몫 (D)
 TAX_INC = 0.02                               # 임금 대비 소득세·지방소득세 (D: 월 280만원, 근로소득공제 뒤 실효세율)
 FLOW_FROM = 2028                             # 나라 살림 효과는 이 해부터 (그 전은 24개월 실험 몫)
+E74 = 33.0                                   # 2026년 E-7-4 발급 규모 (천 명/년, 법무부 2026-02-10) A
+WANT74 = 12854.0                             # 회사가 원하는 전환 (명/년): E-7-4 체류 2023년 17,117 → 2024년 29,971 (C)
+ELIG = 0.06                                  # 한 해에 E-7-4로 바꿀 수 있는 E-9의 몫 상한 (D: 4년 넘게 일하고 숙련·한국어·소득 점수를 넘는 사람. 2024년 전환은 E-9의 4.5%)
+STAY74 = 0.85                                # 전환한 사람 중 오래 머무는 몫 (D)
+FAM = 0.5                                    # 전환한 사람 한 명당 함께 사는 가족 (D: 배우자 초청은 소득 요건)
+SHAPE74 = [((0, 30), 0.91 / 1.5 / 10, (1, 30), 0.09 / 1.5 / 10),      # 본인: 30~39세, 남 91% (E-9와 같게)
+           ((1, 25), 0.30 / 1.5 / 15, None, 0),                          # 배우자: 여 25~39세 (D)
+           ((0, 0), 0.10 / 1.5 / 10, (1, 0), 0.10 / 1.5 / 10)]           # 아이: 0~9세 (D)
 
 
 def changed(c):
-    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY
+    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY or c.get("e74", E74) != E74
+
+
+def shape74():
+    """정착 한 명(본인 + 가족 FAM)의 [성, 나이] (합 1 + FAM)."""
+    s = np.zeros((2, 101))
+    for (a, va, b, vb), span in zip(SHAPE74, (10, 15, 10)):
+        s[a[0], a[1]:a[1] + span] += va
+        if b:
+            s[b[0], b[1]:b[1] + span] += vb
+    return s * (1 + FAM) / s.sum()
 
 
 def stocks(years, native_work, c):
-    """해마다 연말 E-9 수(정책 F, 2026년 제도 F0)와 해마다 나간 몫. native_work: 해마다 15~64세 인구(내국인 쪽, 얹기 전)."""
+    """해마다 연말 E-9 수(정책 F, 2026년 제도 F0), 해마다 나간 몫, 해마다 E-7-4 전환 [갈래, 해].
+    native_work: 해마다 15~64세 인구(내국인 쪽, 얹기 전)."""
     T = len(years)
     f = np.tile(F.F_START, (2, 1))                                        # [갈래(0 정책, 1 2026년 제도), 업종]
-    out_f, out_f0, leave = np.zeros(T), np.zeros(T), np.zeros((2, T))
+    out_f, out_f0, leave, conv = np.zeros(T), np.zeros(T), np.zeros((2, T)), np.zeros((2, T))
     out_f[0] = out_f0[0] = F.F_START.sum()
-    q, stay = c.get("e9", E9) * 1000, c.get("e9_stay", STAY)
+    conv[:, 0] = WANT74                                                  # 2025년 (그림용, 차이는 0)
+    q, stay, q74 = c.get("e9", E9) * 1000, c.get("e9_stay", STAY), c.get("e74", E74) * 1000
     for i in range(1, T):
-        want = F.WANT * (native_work[0] / native_work[i]) ** SHORT_E
+        short = (native_work[0] / native_work[i]) ** SHORT_E
+        want = F.WANT * short
         before = f.sum(1)
-        gone = np.zeros(2)
+        gone, held = np.zeros(2), np.zeros(2)
         for m in range(12):
             month = (i - 1) * 12 + m + 1                                  # 2026년 1월 = 1
             qq, ss = (q, stay) if month > F.LAG else (F.Q2026, STAY)
             x = F.X0 * (1 - F.EXPIRE + F.EXPIRE * STAY / max(ss, 0.5))
             gone += np.array([x * f[0].sum(), F.X0 * f[1].sum()])
+            held += f.sum(1) / 12
             f[0] = f[0] * (1 - x) + F.arrivals(want, qq)
             f[1] = f[1] * (1 - F.X0) + F.arrivals(want, F.Q2026)
         leave[:, i] = gone / np.maximum(before, 1)
         out_f[i], out_f0[i] = f[0].sum(), f[1].sum()
-    return out_f, out_f0, leave
+        conv[:, i] = np.minimum(np.minimum([q74, E74 * 1000], WANT74 * short), ELIG * held)
+    return out_f, out_f0, leave, conv
 
 
 def shape():
@@ -77,14 +106,16 @@ def shape():
 
 
 def path(years, native_pop, c):
-    """longrun.people가 부른다. native_pop: [해, 성, 나이] (통계청 중위 쪽 인구). 돌려주는 값: ΔF(명)와 얹을 인구 [해, 성, 나이]."""
+    """longrun.people가 부른다. native_pop: [해, 성, 나이] (통계청 중위 쪽 인구). 돌려주는 값: ΔF(명)와 얹을 인구 [해, 성, 나이],
+    E-7-4 전환 차이 ΔC(명/년)와 코호트에 넣을 정착(본인 + 가족) [해, 성, 나이]."""
     T = len(years)
     if not changed(c):
-        return dict(dF=np.zeros(T), F=None, F0=None, leave=None, pop=np.zeros_like(native_pop))
+        return dict(dF=np.zeros(T), F=None, F0=None, leave=None, pop=np.zeros_like(native_pop), dC=np.zeros(T), settle=None)
     work = native_pop.sum(1)[:, 15:65].sum(1)
-    f, f0, leave = stocks(years, work, c)
-    dF = f - f0
-    return dict(dF=dF, F=f, F0=f0, leave=leave, pop=dF[:, None, None] * shape()[None])
+    f, f0, leave, conv = stocks(years, work, c)
+    dF, dC = f - f0, conv[0] - conv[1]
+    settle = dC[:, None, None] * STAY74 * shape74()[None] if np.abs(dC).max() > 1e-9 else None
+    return dict(dF=dF, F=f, F0=f0, leave=leave, pop=dF[:, None, None] * shape()[None], dC=dC, C=conv[0], C0=conv[1], settle=settle)
 
 
 def pension(e9, rate, wage):

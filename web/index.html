@@ -479,6 +479,7 @@
     <div class="controls">
       <div><label for="tfr">2040년 합계출산율 <span class="val" id="tfrV"></span></label><input type="range" id="tfr" min="0.6" max="2.0" step="0.05" value="1.05"><small>2026년부터 2040년까지 서서히 바뀝니다. 2025년은 0.65</small></div>
       <div><label for="migrate">외국인 순유입 <span class="val" id="migrateV"></span></label><input type="range" id="migrate" min="0" max="3" step="0.25" value="1"><small>들어온 사람 − 나간 사람. 나이 모양은 통계청 가정 그대로. 위 실험에서 E-9 쿼터·체류 상한을 바꾸면 그만큼 달라진 외국인 노동자가 여기에 더해져요(아래 '정책 계속'을 켰을 때)</small></div>
+      <div><label for="e74">숙련 외국인 정착 쿼터 (E-7-4, 1년) <span class="val" id="e74V"></span></label><input type="range" id="e74" min="0" max="60" step="1" value="33"><small>E-9로 4년 넘게 일한 사람이 숙련기능인력으로 바꿔 가족과 오래 머무는 길. 2026년 3.3만(법무부), 실제 전환은 한 해 1.3만쯤이라 지금은 천장이 아니에요. 줄이면 정착하는 사람과 가족·아이가 인구에서 빠져요</small></div>
       <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
       <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
       <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
@@ -499,7 +500,8 @@
     국가채무는 2025년 결산 1,304.5조(49.0%), 2027년 예산 1,519.8조, 2030년 계획 1,734조와 관리재정수지 −2.9%(A)를 따르고, 2031년부터 나이 구조로 늘어나는 기초연금·건보 정부지원·장기요양 정부 몫·공무원·군인연금 적자(B)와 이자가 붙습니다. 지역은 통계청 시도별 장래인구추계(2052년까지, A)의 몫을 씁니다.
     <b>24개월 엔진과 잇기:</b> 위 실험의 2만 2,500집 가구 장부를 가구주 나이 5칸 × 서울·그 밖으로 나눠 해마다 미래 인구 비율로 다시 셉니다. 그렇게 센 건강보험료 바탕과 소득세가 50년 장부의 보험료와 세수가 됩니다. 정책을 계속하면, 24개월 실험의 2년 나라 살림 차이는 2027년 빚에, 둘째 해 차이는 2028년부터 해마다(세금은 임금, 지원금은 물가, 부가세·법인세 등은 GDP를 따라) 더합니다.<br>
     <b>한계:</b> 2031년 뒤 생산성(1.3%→0.8%)은 가정(D)이고, 그래서 성장률이 기재부(2065년 0.3%)보다 낮아 나라빚 비율이 기관 전망보다 높게 나옵니다(2065년 172%, 기재부 156%). 기재부와 같은 출발점에서 돌리면 차이는 더 큽니다(기재부는 재량지출이 GDP 대비 줄어든다고 봄, 모형은 그대로). 나이별 고용률은 2025년 그대로이고, 외국인도 내국인과 같다고 봅니다. 수급 나이를 올려도 고용이 늘지 않습니다. 건강보험 2026~2028년 적자는 건보공단 전망보다 작습니다(필수의료 투자 같은 정책 지출이 없음). 2052년 뒤 지역 몫은 그대로이고, 결혼·가구 분리는 없습니다. 24개월 실험의 경기 효과(일자리·물가)는 2년 나라 살림에만 들어가고 50년 성장률은 바꾸지 않습니다. 금리·LTV·쿠폰처럼 한 번의 충격인 정책은 2년 누적만 옮깁니다. 국민연금 보험료율 손잡이로 생긴 돈은 연금 기금 몫이라 뺍니다.<br>
-    <b>외국인 노동자(v36):</b> 위 실험의 E-9 쿼터·체류 상한을 바꾸고 '정책 계속'을 켜면, 24개월 엔진과 같은 규칙(쿼터는 천장, 체류를 늘리면 덜 떠남)으로 2072년까지 E-9 노동자 수를 세어 2026년 제도와의 차이만 통계청 인구에 얹습니다(남자 90.9% A, 나이는 20~44세 어림 D, 가족·출산·정착 없음). 일할 나이 인구가 줄면 회사가 E-9를 그만큼 더 찾는다고 봤습니다(가정 D). 그들은 모두 일하고(GDP에 한 명 부가가치를 더함), 국민연금 보험료를 내지만 떠날 때 90%를 반환일시금으로 돌려받고(D), 건강보험료를 내고 젊은 사람 진료비의 60%를 쓰며(D), 2028년부터 소득세·부가세를 냅니다. 내국인 일자리·임금 효과와 E-9가 아닌 비자(E-7-4 정착, H-2, E-8)는 장기 모드에 없습니다.</p>
+    <b>외국인 노동자(v36):</b> 위 실험의 E-9 쿼터·체류 상한을 바꾸고 '정책 계속'을 켜면, 24개월 엔진과 같은 규칙(쿼터는 천장, 체류를 늘리면 덜 떠남)으로 2072년까지 E-9 노동자 수를 세어 2026년 제도와의 차이만 통계청 인구에 얹습니다(남자 90.9% A, 나이는 20~44세 어림 D, 가족·출산·정착 없음). 일할 나이 인구가 줄면 회사가 E-9를 그만큼 더 찾는다고 봤습니다(가정 D). 그들은 모두 일하고(GDP에 한 명 부가가치를 더함), 국민연금 보험료를 내지만 떠날 때 90%를 반환일시금으로 돌려받고(D), 건강보험료를 내고 젊은 사람 진료비의 60%를 쓰며(D), 2028년부터 소득세·부가세를 냅니다.
+    <b>숙련 정착(E-7-4):</b> 한 해 전환 = 쿼터(2026년 3.3만, A), 회사가 원하는 전환(2023→2024 체류 증가 1.29만/년 C × 일할 나이 인구 부족), 그해 E-9의 6%(D) 중 가장 작은 값. 2026년 제도와 달라진 전환의 85%가 가족 0.5명(D)과 함께 인구에 들어와 내국인처럼 나이 먹고, 아이 낳고, 일하고, 세금·보험료를 냅니다. 그래서 E-9 쿼터를 줄이면 바꿀 사람이 줄어 정착도 줍니다. 내국인 일자리·임금 효과와 다른 비자(H-2, E-8, 유학생)는 장기 모드에 없습니다.</p>
   </section>
 
 <section class="card wide" id="evidence">
@@ -765,8 +767,8 @@
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("edu_credit").value = 0; $("edu_voucher").value = 0; $("edu_who").value = "low50"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)
-  const LONG_IDS = ["tfr", "migrate", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
-  const LONG_BASE = { tfr: 1.05, migrate: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
+  const LONG_IDS = ["tfr", "migrate", "e74", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
+  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
   let lastLab = null;                                                  // 마지막 24개월 실험: { c, fiscal(달마다 나라 살림 차이 중앙값) }
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); for (const k of LONG_IDS) if (Math.abs(c[k] - LONG_BASE[k]) < 1e-4) c[k] = LONG_BASE[k];   // 기준값 근처면 정확히 기준값으로
     if (c.tfr === 1.05) c.tfr = null; c.fill = $("fill").value; return c; };
@@ -775,6 +777,7 @@
     const c = readLong(), base = k => Math.abs((c[k] ?? 1.05) - LONG_BASE[k]) < 1e-9;
     $("tfrV").textContent = c.tfr === null ? "1.05 (통계청 중위)" : c.tfr.toFixed(2);
     $("migrateV").textContent = `한 해 약 ${(5.5 * c.migrate).toFixed(1)}만 명` + (c.migrate === 1 ? " (기준)" : ` (${c.migrate}배)`);
+    $("e74V").textContent = (c.e74 ? (c.e74 / 10).toFixed(1) + "만 명" : "받지 않음") + (c.e74 === 33 ? " (2026년)" : "");
     $("nps_rateV").textContent = pct(c.nps_rate) + (base("nps_rate") ? " (현행법)" : "");
     $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
     $("nps_returnV").textContent = pct(c.nps_return) + (base("nps_return") ? " (기준)" : "");
@@ -816,7 +819,12 @@
         ["건강보험 준비금", "조원, 명목", "hi_res", true], ["장기요양 준비금", "조원, 명목", "ltc_res", true], ["총인구", "만 명", "total"],
         ["65세 이상 비중", "%", "old_share"], ["장기요양 인정자", "만 명", "ltc_who"], ["태어나는 아이", "만 명/년", "births"],
         ["기초연금 지출", "조원/년, 명목", "basic"], ["부과방식 비용률", "% (급여 ÷ 가입자 소득)", "cost"], ["수도권 인구 몫", "%", "capital_share"]];
-      if (p.e9) { b.e9_now = p.e9_base; charts.push(["E-9 외국인 노동자", "만 명, 기준은 2026년 제도", "e9_now"], ["일하는 사람", "만 명, 외국인 노동자 포함", "workers"]); }   // v36
+      if (p.e9) {                                                       // v36: 바꾼 것만 그림으로
+        b.e9_now = p.e9_base; b.e74_now = p.e74_base;
+        if (p.e9.some(x => Math.abs(x) > 1e-9)) charts.push(["E-9 외국인 노동자", "만 명, 기준은 2026년 제도", "e9_now"]);
+        if (p.e74.some(x => Math.abs(x) > 1e-9)) charts.push(["E-7-4 숙련 정착 전환", "만 명/년, 기준은 2026년 제도", "e74_now"]);
+        charts.push(["일하는 사람", "만 명, 외국인 노동자 포함", "workers"]);
+      }
       $("longCharts").innerHTML = charts.map(([name, unit, k, z]) => `<section class="card" data-long="${k}"><div class="head"><h3>${name} <small>(${unit})</small></h3></div>
         <div class="legend"><span class="lb">기준(중위·현행법)</span><span class="lp">바꾼 가정</span></div>${lineChart(b.year, b[k], p[k], name, unit, z)}
         <p class="diff">2050년 <b class="num">${at(p[k], 2050).toFixed(1)}</b> <span class="sub">(기준 ${at(b[k], 2050).toFixed(1)})</span> · 2072년 <b class="num">${p[k][last].toFixed(1)}</b> <span class="sub">(${b[k][last].toFixed(1)})</span></p></section>`).join("");
@@ -824,10 +832,14 @@
       $("longRegion").innerHTML = `<b>지역:</b> 서울 인구 2025년 ${p.seoul[0].toFixed(0)}만 → 2072년 <b class="num">${p.seoul[last].toFixed(0)}만</b> <span class="sub">(기준 ${b.seoul[last].toFixed(0)}만)</span>. 65세 이상 비중은 2072년 수도권 <b class="num">${p.capital_old[last].toFixed(1)}%</b>, 비수도권 <b class="num">${p.rest_old[last].toFixed(1)}%</b>. 2052년 가장 늙은 시도: ${top} · 가장 젊은 곳: ${low}.`
         + (lab && p.carry.some(x => x) || (lab && p.carry_once) ? ` <b>24개월 정책 계속:</b> 2027년 빚 ${fmt(p.carry_once, 1)}조, 2050년 한 해 살림 ${fmt(at(p.carry, 2050), 1)}조.` : "");
       if (p.e9) {                                                       // v36: 쿼터·체류 상한을 50년 계속했을 때
-        const [q, st0] = p.e9_c, st = { 3: "3년", 4.83: "4년 10개월", 6.3: "6년 4개월", 9.8: "9년 8개월" }[st0] || st0 + "년", s = x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1), d = (k, y) => at(p[k], y) - at(b[k], y);
-        $("longRegion").innerHTML += ` <b>외국인 노동자(E-9 쿼터 ${q ? q / 10 + "만" : "0"}명, 체류 ${st} 계속):</b> 2026년 제도보다 2030년 <b class="num">${s(at(p.e9, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e9, 2050))}만</b>, 2072년 <b class="num">${s(p.e9[last])}만 명</b>.
-          그만큼 2050년 GDP ${s(at(p.e9_gdp, 2050))}%, 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`
-          + (p.e9.slice(0, 26).every(x => Math.abs(x) < 0.05) && q > 80 ? " 일할 나이 인구가 줄어 회사가 더 찾게 되는 2050년대부터 쿼터가 천장이 돼요(가정)." : "");
+        const [q, st0, q74] = p.e9_c, st = { 3: "3년", 4.83: "4년 10개월", 6.3: "6년 4개월", 9.8: "9년 8개월" }[st0] || st0 + "년", s = x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1), d = (k, y) => at(p[k], y) - at(b[k], y);
+        const moved9 = p.e9.some(x => Math.abs(x) > 1e-9), moved74 = p.e74.some(x => Math.abs(x) > 1e-9);
+        if (moved9 || q !== 80 || st0 !== 4.83) $("longRegion").innerHTML += ` <b>외국인 노동자(E-9 쿼터 ${q ? q / 10 + "만" : "0"}명, 체류 ${st} 계속):</b> 2026년 제도보다 2030년 <b class="num">${s(at(p.e9, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e9, 2050))}만</b>, 2072년 <b class="num">${s(p.e9[last])}만 명</b>, 그들이 만드는 GDP 2050년 ${s(at(p.e9_gdp, 2050))}%.`
+          + (!moved9 && q > 80 ? " 지금은 회사가 쿼터만큼 원하지 않아 더 오지 않아요." : p.e9.slice(0, 26).every(x => Math.abs(x) < 0.05) && q > 80 ? " 일할 나이 인구가 줄어 회사가 더 찾게 되는 2050년대부터 쿼터가 천장이 돼요(가정)." : "");
+        $("longRegion").innerHTML += ` <b>숙련 외국인 정착(E-7-4 쿼터 ${(q74 / 10).toFixed(1)}만 명):</b> ` + (moved74
+          ? `E-9에서 바꿔 오래 머무는 사람이 2026년 제도보다 2030년 <b class="num">${s(at(p.e74, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e74, 2050))}만 명/년</b>${q74 < 33 ? "" : " (E-9가 줄어 바꿀 사람이 준 몫)"}. 이들은 가족과 함께 인구에 들어와 아이도 낳아요.`
+          : q74 > 33 ? "쿼터를 올려도 실제 전환(한 해 1.3만쯤)이 쿼터보다 적어 2072년까지 안 바뀌어요." : "바뀌지 않아요.")
+          + ` 모두 합쳐 2072년 인구 <b class="num">${s(p.total[last] - b.total[last])}만</b>, 2050년 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`;
       }
       $("longStatus").textContent = "";
     } catch (e) { $("longStatus").textContent = "계산 실패: " + e.message; }

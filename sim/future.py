@@ -371,7 +371,8 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     if e9:                                                                     # v36: 정책으로 달라진 E-9 (만 명)와 그 돈 (조원)
         out.update(e9=rnd(dF / 1e4), e9_now=rnd(pp["e9"]["F"] / 1e4), e9_base=rnd(pp["e9"]["F0"] / 1e4),
                    e9_nps=rnd(np.array(pn["e9_in"]) - np.array(pn["e9_back"])), e9_tax=rnd(E9L.fiscal(YEARS, dF, wage)),
-                   e9_gdp=rnd((gdp / gdp_nat - 1) * 100), e9_c=[c["e9"], c["e9_stay"]])
+                   e9_gdp=rnd((gdp / gdp_nat - 1) * 100), e9_c=[c["e9"], c["e9_stay"], c["e74"]],
+                   e74=rnd(pp["e9"]["dC"] / 1e4), e74_now=rnd(pp["e9"]["C"] / 1e4), e74_base=rnd(pp["e9"]["C0"] / 1e4))   # E-7-4 전환 (만 명/년)
     return out
 
 
