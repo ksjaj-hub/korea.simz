@@ -40,7 +40,7 @@ REAL_WAGE = (1.3, 0.8)                       # 2031년 실질 임금 상승률 �
 MATURE, TAU = 1.14, 29.5                     # 수급자 1인당 급여/평균 임금의 성숙: (1 + MATURE×(1−e^(−t/TAU))) (C, 예산정책처 경로에 맞춤)
 BASIC0 = 24.1                                # 2025년 기초연금 지출 (조원, A)
 
-DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년) (v36)
+DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY, e74=E9L.E74)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년), e74: E-7-4 숙련 전환 쿼터(천 명/년) (v36)
 
 
 def _read(name):
@@ -95,7 +95,19 @@ def ramp(y, a=2026, b=2040):
 
 
 def people(d, c):
-    """인구를 2025→2072 굴린다. c: tfr(2040년 합계출산율, None이면 중위), migrate(순이동 배수), life(사망률 배수)."""
+    """인구를 2025→2072 굴린다. c: tfr(2040년 합계출산율, None이면 중위), migrate(순이동 배수), life(사망률 배수).
+    v36: e9·e9_stay(E-9 쿼터·체류 상한)를 바꾸면 달라진 E-9를 얹고(코호트 밖), e74(E-7-4 쿼터)나 E-9가 바뀌어 정착하는 숙련 외국인이
+    달라지면 그 사람과 가족을 코호트에 넣어 다시 굴린다(나이 먹고 아이 낳음)."""
+    out = _roll(d, c)
+    out["e9"] = E9L.path(YEARS, out["pop"], c)                # 쿼터·체류 정책으로 달라진 E-9 노동자와 정착 (2026년 제도면 0)
+    if out["e9"]["settle"] is not None:
+        out = {**_roll(d, c, out["e9"]["settle"]), "e9": out["e9"]}
+    out["pop"] = out["pop"] + out["e9"]["pop"]
+    return out
+
+
+def _roll(d, c, inject=None):
+    """코호트 요인법 한 벌. inject: [해, 성, 나이] 그해 들어와 머무는 사람(v36 정착 차이)."""
     base_tfr = d["fert"][2040 - START].sum()
     pop = d["pop"].copy()
     out = dict(pop=[], births=[], deaths=[], age=[])
@@ -118,10 +130,10 @@ def people(d, c):
         nxt[:, 0] = births * np.array([BOYS, 1 - BOYS]) * np.exp(-0.5 * m[:, 0])
         home = d["korean"] * pop                              # 내국인 순이동 (비율)
         nxt += home + d["shape"] * (d["net"][i] - home.sum()) * c["migrate"]   # 외국인 순이동 (전체에 맞춘 나머지, migrate배)
+        if inject is not None:
+            nxt += inject[i + 1]
         pop = np.maximum(nxt, 0)
     out["pop"] = np.array(out["pop"])                         # [해, 성, 나이]
-    out["e9"] = E9L.path(YEARS, out["pop"], c)                # v36: 쿼터·체류 정책으로 달라진 E-9 노동자 (2026년 제도면 0)
-    out["pop"] = out["pop"] + out["e9"]["pop"]
     return out
 
 
