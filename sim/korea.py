@@ -86,7 +86,7 @@ def household(w):
     mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
     want = w.usual * w.wn * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
     if w.policy.prudence != "off":                               # 소비의 경기 반응 (v10)
-        u = w.jobless.sum() / w.works.sum() * 100
+        u = self_emp.u_rate(w)                                   # 일을 찾는 가게 전 주인이 평소보다 많은 만큼도 (v35)
         if w.u_ref is None:
             w.u_ref = u
         w.fear += PREC_LAG * ((u - w.u_ref) - w.fear)            # 실업률이 평소보다 얼마나 높은지 천천히 알아챈다
@@ -120,11 +120,11 @@ def step(w):
     for v in w.outside:
         v.step(w)
     rumor.step(w); stocks.step(w); company.step(w); foreign.work(w); seasonal.work(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); dividend.step(w); household(w); foreign.spend(w); seasonal.spend(w); money.step(w); rate.step(w)
-    w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=w.jobless.sum() / w.works.sum() * 100, rate=w.rate,
+    w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=self_emp.u_rate(w), rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, shop_late_v=getattr(w, "shop_late_v", 0.0), fresh=w.fresh_mid + w.fresh_buy, fw=w.fw_n, fw_out=w.fw_out, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, shop_late_v=getattr(w, "shop_late_v", 0.0), fresh=w.fresh_mid + w.fresh_buy, shop_new=w.shop_new * w.scale, co2=w.co2 / carbon.E.sum() * 100, fw=w.fw_n, fw_out=w.fw_out, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
