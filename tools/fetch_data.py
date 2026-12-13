@@ -472,6 +472,10 @@ def extra_key(keys, what):
         url = keys.get("extra_sites", {}).get(name, "")
         if v and any(h.lower() in (name + " " + url).lower() for h in hints):
             return v
+    if what == "dart":                                      # OpenDART 키는 16진수 40글자 (이름을 다르게 붙였어도 찾음)
+        for v in other_keys(keys).values():
+            if v and len(v) == 40 and all(c in "0123456789abcdefABCDEF" for c in v):
+                return v
     return ""
 
 
