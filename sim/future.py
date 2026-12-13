@@ -379,6 +379,9 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
         v = pp["e9"]["v"]
         if v is not None:                                                      # v39: 계절근로(인년 차이)·유학생(체류 차이)·남는 졸업생(명/년), 만 명
             out.update(e8=rnd(v["d8"] / 1e4), stu=rnd(v["stock"] / 1e4), stu_settle=rnd(v["grad"] / 1e4), visa_c=[c["e8"], c["stu"], c["stu_stay"]])
+        r = pp["e9"]["r"]
+        if r is not None:                                                      # v41: 머무는 결혼이민자·영주권 덕에 남는 사람(가족 포함) 차이, 만 명/년
+            out.update(mar=rnd(r["dM"] / 1e4), f5=rnd(r["dP"] / 1e4), res_c=[c["mar"], c["f5"]])
     return out
 
 
