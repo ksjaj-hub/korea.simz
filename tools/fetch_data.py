@@ -16,12 +16,12 @@ data/api/의 CSV와 _manifest.json만 저장소에 올린다. data/api/raw/(실�
 import argparse
 import csv
 import datetime as dt
-import getpass
 import hashlib
 import json
 import os
 import ssl
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -115,18 +115,59 @@ def now_period(cycle):
 
 # ── 키 ───────────────────────────────────────────────
 
+def clipboard():
+    """윈도우 클립보드 글자. 못 읽으면 빈 글자."""
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"], capture_output=True, timeout=15)
+        for enc in ("utf-8", "cp949"):
+            try:
+                return out.stdout.decode(enc).strip()
+            except UnicodeDecodeError:
+                pass
+    except Exception:
+        pass
+    try:
+        import tkinter
+        t = tkinter.Tk()
+        t.withdraw()
+        text = t.clipboard_get().strip()
+        t.destroy()
+        return text
+    except Exception:
+        return ""
+
+
+def ask_secret():
+    """윈도우 숨김 입력(getpass)은 Ctrl+V가 안 돼서, 복사해 둔 키를 클립보드에서 읽는다."""
+    print("  키를 복사(Ctrl+C)해 두고 여기서 그냥 Enter를 누르세요. 건너뛰려면 s 입력 후 Enter.")
+    typed = input("  > ").strip()
+    if typed.lower() == "s":
+        return ""
+    key = typed or clipboard()
+    if not key:
+        print("  클립보드에서 키를 못 읽었어요. 키를 직접 입력하고 Enter (글자가 화면에 보여요).")
+        key = input("  키: ").strip()
+    if key:
+        print(f"  읽음: {key[:4]}… ({len(key)}글자)")
+    return key
+
+
 def load_keys(ask_for, reset=False):
     keys = {} if reset or not KEYS.exists() else json.loads(KEYS.read_text(encoding="utf-8"))
+    changed = False
+    for k, v in list(keys.items()):                     # 예전 숨김 입력에서 Ctrl+V가 글자(\x16)로 저장된 키는 버린다
+        if isinstance(v, str) and v and (len(v) < 8 or any(ord(c) < 32 for c in v)):
+            print(f"{NAMES.get(k, k)}가 잘못 저장돼 있어 다시 물어요.")
+            keys.pop(k)
+            changed = True
     for k in ENV:
         if os.environ.get(ENV[k]):
             keys[k] = os.environ[ENV[k]].strip()
-    changed = False
     for k in ask_for:
         if keys.get(k) or keys.get(k) == "":
             continue
-        print(f"\n{NAMES[k]}를 붙여넣고 Enter (없으면 그냥 Enter로 건너뜀). 발급: {WHERE[k]}")
-        print("  입력한 글자는 화면에 안 보여요.")
-        keys[k] = getpass.getpass("  키: ").strip()
+        print(f"\n{NAMES[k]} (발급: {WHERE[k]})")
+        keys[k] = ask_secret()
         changed = True
     if changed:
         KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -146,8 +187,7 @@ def add_key():
         if not name:
             break
         url = input("  키를 받은 사이트 주소 (모르면 Enter): ").strip()
-        print("  키를 붙여넣고 Enter. 입력한 글자는 화면에 안 보여요.")
-        extra[name] = getpass.getpass("  키: ").strip()
+        extra[name] = ask_secret()
         keys.setdefault("extra_sites", {})[name] = url
     KEYS.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
     list_keys()
@@ -159,7 +199,8 @@ def list_keys():
     for k in ENV:
         print(f"  {NAMES[k]}: {'있음' if keys.get(k) else '없음'}")
     for name, v in keys.get("extra", {}).items():
-        print(f"  {name}: {'있음' if v else '비어 있음'}  {keys.get('extra_sites', {}).get(name, '')}")
+        bad = v and (len(v) < 8 or any(ord(c) < 32 for c in v))
+        print(f"  {name}: {'잘못 저장됨, 같은 이름으로 다시 넣기' if bad else '있음' if v else '비어 있음'}  {keys.get('extra_sites', {}).get(name, '')}")
     print("이 목록(이름과 주소, 키 값은 빼고)을 Claude에게 알려 주면 그 사이트 자료 받는 코드를 넣어요.")
 
 
@@ -429,6 +470,8 @@ def main():
         ap.error(f"모르는 이름: {', '.join(set(what) - set(NEED))} (ecos kosis apt rone 중에서)")
     keys = load_keys(["kosis"] if a.find else sorted({NEED[w] for w in what}), reset=a.keys)
     if a.find:
+        if not keys.get("kosis"):
+            return print("KOSIS 키가 있어야 찾을 수 있어요.")
         for h in kosis_find(keys["kosis"], a.find):
             print(f"{h.get('ORG_ID')}  {h.get('TBL_ID')}  {h.get('TBL_NM')}  ({h.get('STAT_NM', '')})")
         return
