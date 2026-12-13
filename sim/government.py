@@ -6,15 +6,17 @@ Policy.welfare = "off"이고 spend = "off"이면 v5와 똑같이 움직인다(�
   회사 매출 = 49% 가계 소비 + 19% 정부 소비 + 32% 그 밖(투자·수출, K5 전까지는 고정, D). 정부 소비는 처음 가계 소비의 19/49로 시작한다.
 - 나라 살림: 정책 때문에 세수나 복지 지출이 달라진 만큼을 budget이 정한 대로 처리한다. save는 빚으로(정부 소비는 그대로),
   spend는 다음 달 정부 소비를 그만큼 늘리거나 줄인다. 쌓인 빚(또는 흑자)에는 기준금리만큼 이자가 붙는다.
+- v45: 소득세·보험료·부가세·법인세·거래세 차이는 실제로 국고에 들어오는 달에 센다(tax_flow.py, 열린재정 월별 국세수입).
 """
 import numpy as np
-import basket, carbon, welfare
+import basket, carbon, tax_flow, welfare
 
 FLOOR = np.array([82.1, 134.4, 171.5, 207.8])                    # 생계급여 월 기준 (2026년, 1~4인)
 HOME, GOV = 0.49, 0.19                                           # 명목 GDP 중 민간소비, 정부소비 몫 (2023년, B)
 
 
 def setup(w):
+    tax_flow.setup(w)
     w.people = np.array([1, 2, 3, 4])[w.size]
     w.floor = FLOOR[w.size]
 
@@ -74,14 +76,18 @@ def step(w):
         w.treasury += tax.sum() - help_.sum()
         return
     # 정책 때문에 달라진 나라 살림: 세수 변화 - 복지 지출 변화 - 쿠폰·지원금
-    w.gap = (tax - w.earn * w.tax_rate0).sum() - extra - w.coupon.sum() + getattr(w, "vat_extra", 0.0) - float(np.sum(ev)) - float(np.sum(cb))   # 탄소배당(v31)도. 부가세 변화(K5)는 지난달 소비에서
-    w.gap += getattr(w, "corp_gap", 0.0) + getattr(w, "hold_gap", 0.0) + getattr(w, "stx_gap", 0.0) + getattr(w, "fuel_gap", 0.0) + getattr(w, "shop_gap", 0.0) + getattr(w, "deal_gap", 0.0) + getattr(w, "div_gap", 0.0) + getattr(w, "co2_gap", 0.0)   # 탄소세·경매 수입(v31)도. 배당소득세(v24, 더 걷으면 +)도. 거래세(v22)도. 자영업 이자 지원(v21)도. 유류세(v17)도. 법인세율·보유세 법을 바꿔 달라진 몫(v13·v14, 지난달에 정해진 것). 법인세율을 바꿔 달라진 법인세(v13, 지난달에 정해진 것). 경기로 달라진 몫은 살림에만
+    inc = float((tax - w.earn * w.tax_rate0).sum())             # 정책으로 달라진 소득세·보험료 (이번 달 소득분)
     if p.labor != "off":                                         # 회사가 내는 사회보험료 (K3)
         boss = w.earn * w.wage_frac
         tax = tax + boss * w.employer
-        w.gap += (boss * (w.employer - w.employer0)).sum()
+        inc += float((boss * (w.employer - w.employer0)).sum())
+    corp = (getattr(w, "corp_extra", 0.0), getattr(w, "corp_gap", 0.0))
+    deal_ = (getattr(w, "deal_extra", 0.0), getattr(w, "deal_gap", 0.0))
+    paid, paid_gap = tax_flow.month(w, inc, getattr(w, "vat_extra", 0.0), corp, deal_)   # 이번 달 국고에 들어오는 몫 (v45)
+    w.gap = paid_gap - extra - w.coupon.sum() - float(np.sum(ev)) - float(np.sum(cb))   # 탄소배당(v31)도. 부가세 변화(K5)는 지난달 소비에서
+    w.gap += getattr(w, "hold_gap", 0.0) + getattr(w, "stx_gap", 0.0) + getattr(w, "fuel_gap", 0.0) + getattr(w, "shop_gap", 0.0) + getattr(w, "div_gap", 0.0) + getattr(w, "co2_gap", 0.0)   # 탄소세·경매 수입(v31)도. 배당소득세(v24, 더 걷으면 +)도. 거래세(v22)도. 자영업 이자 지원(v21)도. 유류세(v17)도. 법인세율·보유세 법을 바꿔 달라진 몫(v13·v14, 지난달에 정해진 것). 법인세율을 바꿔 달라진 법인세(v13, 지난달에 정해진 것). 경기로 달라진 몫은 살림에만
     w.treasury += w.treasury * w.rate / 1200                     # 쌓인 빚·흑자의 이자 (기준금리로 단순화, D)
-    w.treasury += tax.sum() - help_.sum() - w.gov - w.flow0 + getattr(w, "vat_extra", 0.0) + getattr(w, "corp_extra", 0.0) + getattr(w, "hold_extra", 0.0) + getattr(w, "stx_extra", 0.0) + getattr(w, "fuel_extra", 0.0) + getattr(w, "shop_extra", 0.0) + getattr(w, "deal_extra", 0.0) + getattr(w, "div_extra", 0.0) + getattr(w, "co2_extra", 0.0)
+    w.treasury += tax.sum() - inc + paid - help_.sum() - w.gov - w.flow0 + getattr(w, "hold_extra", 0.0) + getattr(w, "stx_extra", 0.0) + getattr(w, "fuel_extra", 0.0) + getattr(w, "shop_extra", 0.0) + getattr(w, "div_extra", 0.0) + getattr(w, "co2_extra", 0.0)
     if w.g0:
         w.gov = w.g0 + (w.gap if p.budget == "spend" else 0.0)  # 다음 달 정부 소비
         w.gov_level = w.gov / w.g0

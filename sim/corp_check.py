@@ -30,7 +30,7 @@ if __name__ == "__main__":
     for name, (p, sc) in cases.items():
         b, x = base, logs(p, sc)
         d = x["corp"] - b["corp"]
-        print(f"{name}: 법인세 3월(15번째 달) {d[14]:+.1f}조, 8월(20번째 달) {d[19]:+.1f}조, 2년 합 {d.sum():+.1f}조 "
-              f"(다음 해 법인세 {d[14] / corp.TAX0 * 100:+.1f}%), 2년 나라 살림 {x['fiscal'][-1] - base['fiscal'][-1]:+.1f}조, "
+        print(f"{name}: 법인세 3월(15번째 달) {d[13]:+.1f}조, 8월(20번째 달) {d[18]:+.1f}조, 2년 합 {d.sum():+.1f}조 "
+              f"(다음 해 법인세 {d[13] / corp.TAX0 * 100:+.1f}%), 2년 나라 살림 {x['fiscal'][-1] - base['fiscal'][-1]:+.1f}조, "
               f"생산 1년 {x['output'][11] - b['output'][11]:+.2f}% 2년 {x['output'][-1] - b['output'][-1]:+.2f}%, 실업률 차이 가장 큰 때 {max(x['jobless'] - b['jobless'], key=abs):+.2f}%p")
     print("비교: 세율 1%p 환원 연 4.3조(기재부, 2024년 이익 기준. 지금 과세표준은 2배 넘게 커서 연 10조 남짓이 맞다), 2023년 반도체 불황 뒤 2024년 법인세 −22%(그때는 반도체 몫이 지금보다 작았다)")
