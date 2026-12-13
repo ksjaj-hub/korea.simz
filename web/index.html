@@ -486,6 +486,8 @@
       <div><label for="e74">숙련 외국인 정착 쿼터 (E-7-4, 1년) <span class="val" id="e74V"></span></label><input type="range" id="e74" min="0" max="60" step="1" value="33"><small>E-9로 4년 넘게 일한 사람이 숙련기능인력으로 바꿔 가족과 오래 머무는 길. 2026년 3.3만(법무부), 실제 전환은 한 해 1.3만쯤이라 지금은 천장이 아니에요. 줄이면 정착하는 사람과 가족·아이가 인구에서 빠져요</small></div>
       <div><label for="stu">새로 오는 유학생 (1년) <span class="val" id="stuV"></span></label><input type="range" id="stu" min="0" max="30" step="0.1" value="11.7"><small>2025년 11.7만 명 입학, 지금 30.7만 명(교육부). 평균 2.6년 머물고 18%가 일해요</small></div>
       <div><label for="stu_stay">졸업 뒤 한국에 남는 유학생 <span class="val" id="stu_stayV"></span></label><input type="range" id="stu_stay" min="0" max="60" step="1" value="20"><small>학위를 마친 사람 중 취업·거주 비자로 남아 정착하는 몫. 지금 학사·석사는 70% 넘게 완전히 떠나요(법무부). 20%는 어림</small></div>
+      <div><label for="mar">결혼이민 (외국인 배우자와의 혼인, 1년) <span class="val" id="marV"></span></label><input type="range" id="mar" min="0" max="50" step="0.1" value="19.3"><small>2025년 외국인 아내 1.53만·외국인 남편 0.40만 건(국가데이터처). 결혼이민 비자의 소득·한국어 요건으로 바뀌어요. 85%가 오래 머물고, 아내는 같은 나이 여성보다 아이를 1.5배 낳는다고 봐요(어림)</small></div>
+      <div><label for="f5">새로 영주권 받는 사람 (F-5, 1년) <span class="val" id="f5V"></span></label><input type="range" id="f5" min="0" max="60" step="0.1" value="17.8"><small>영주권자 2023년 18.5만 → 2025년 22.1만(법무부), 한 해 약 1.8만 명 늘어요. 문턱을 낮추면 더 많이 받아요. 받는 사람은 이미 오래 산 사람이라, 영주권이 없으면 떠났을 40%만 인구 차이로 셉니다(어림)</small></div>
       <div><label for="nps_rate">국민연금 보험료율 (최종) <span class="val" id="nps_rateV"></span></label><input type="range" id="nps_rate" min="0.09" max="0.18" step="0.005" value="0.13"><small>2026년 9.5%에서 해마다 0.5%p씩 이 값까지</small></div>
       <div><label for="nps_age">연금 받는 나이 (최종) <span class="val" id="nps_ageV"></span></label><input type="range" id="nps_age" min="65" max="70" step="1" value="65"><small>2033년 65세 뒤 5년마다 1세씩 이 나이까지</small></div>
       <div><label for="nps_return">기금 운용수익률 <span class="val" id="nps_returnV"></span></label><input type="range" id="nps_return" min="0.03" max="0.07" step="0.002" value="0.046"><small>예산정책처 가정 4.6%</small></div>
@@ -781,8 +783,8 @@
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("edu_credit").value = 0; $("edu_voucher").value = 0; $("edu_who").value = "low50"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)
-  const LONG_IDS = ["tfr", "migrate", "e74", "stu", "stu_stay", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
-  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, stu: 11.7, stu_stay: 20, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
+  const LONG_IDS = ["tfr", "migrate", "e74", "stu", "stu_stay", "mar", "f5", "nps_rate", "nps_age", "nps_return", "prod", "hi_cap", "hi_sub", "care_share", "debt_rate"];
+  const LONG_BASE = { tfr: 1.05, migrate: 1, e74: 33, stu: 11.7, stu_stay: 20, mar: 19.3, f5: 17.8, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03 };
   let lastLab = null;                                                  // 마지막 24개월 실험: { c, fiscal(달마다 나라 살림 차이 중앙값) }
   const readLong = () => { const c = Object.fromEntries(LONG_IDS.map(k => [k, +$(k).value])); for (const k of LONG_IDS) if (Math.abs(c[k] - LONG_BASE[k]) < 1e-4) c[k] = LONG_BASE[k];   // 기준값 근처면 정확히 기준값으로
     if (c.tfr === 1.05) c.tfr = null; c.fill = $("fill").value; return c; };
@@ -794,6 +796,8 @@
     $("e74V").textContent = (c.e74 ? (c.e74 / 10).toFixed(1) + "만 명" : "받지 않음") + (c.e74 === 33 ? " (2026년)" : "");
     $("stuV").textContent = (c.stu ? c.stu.toFixed(1) + "만 명" : "받지 않음") + (c.stu === 11.7 ? " (2025년)" : "");
     $("stu_stayV").textContent = c.stu_stay + "%" + (c.stu_stay === 20 ? " (어림)" : "");
+    $("marV").textContent = (c.mar ? (c.mar / 10).toFixed(2) + "만 건" : "받지 않음") + (c.mar === 19.3 ? " (2025년)" : "");
+    $("f5V").textContent = (c.f5 ? (c.f5 / 10).toFixed(2) + "만 명" : "주지 않음") + (c.f5 === 17.8 ? " (최근 2년 평균)" : "");
     $("nps_rateV").textContent = pct(c.nps_rate) + (base("nps_rate") ? " (현행법)" : "");
     $("nps_ageV").textContent = c.nps_age + "세" + (c.nps_age === 65 ? " (현행법)" : "");
     $("nps_returnV").textContent = pct(c.nps_return) + (base("nps_return") ? " (기준)" : "");
@@ -859,6 +863,11 @@
           const [e8, stu, stay] = p.visa_c, m8 = p.e8.some(x => Math.abs(x) > 1e-9);
           if (e8 !== 109.1) $("longRegion").innerHTML += ` <b>계절근로(E-8, 한 해 배정 ${e8 ? (e8 / 10).toFixed(1) + "만 명" : "0"}):</b> ` + (m8 ? `농어촌에서 한 해 동안 일한 사람(5개월 반씩 머묾)이 2030년 <b class="num">${s(at(p.e8, 2030))}만</b>, 2050년 <b class="num">${s(at(p.e8, 2050))}만 명</b>. 철 따라 오가서 정착은 없어요.` : "농어가가 원하는 것보다 많아 바뀌지 않아요.");
           if (stu !== 11.7 || stay !== 20) $("longRegion").innerHTML += ` <b>유학생(한 해 ${stu}만 명 입학, 졸업생 ${stay}% 정착):</b> 유학생이 2030년 <b class="num">${s(at(p.stu, 2030))}만 명</b>, 남아 정착하는 졸업생이 한 해 <b class="num">${s(at(p.stu_settle, 2040))}만 명</b>(2040년). 남은 졸업생은 가족과 함께 인구에 들어와 일하고 아이도 낳아요.`;
+        }
+        if (p.res_c) {                                                  // v41: 결혼이민·영주권
+          const [mar, f5] = p.res_c, kids = p.births.reduce((a, x, i) => a + x - b.births[i], 0);
+          if (mar !== 19.3) $("longRegion").innerHTML += ` <b>결혼이민(한 해 ${mar ? (mar / 10).toFixed(2) + "만 건" : "0건"}):</b> 오래 머무는 외국인 배우자가 지금 제도보다 한 해 <b class="num">${s(at(p.mar, 2030))}만 명</b>. 이들이 낳는 아이까지 더해 2072년까지 태어나는 아이가 모두 <b class="num">${s(kids)}만 명</b>${f5 !== 17.8 ? "(영주권 효과 포함)" : ""}.`;
+          if (f5 !== 17.8) $("longRegion").innerHTML += ` <b>새 영주권(한 해 ${f5 ? (f5 / 10).toFixed(2) + "만 명" : "0명"}):</b> 영주권 덕에 떠나지 않고 남는 사람이 가족까지 한 해 <b class="num">${s(at(p.f5, 2030))}만 명</b>. 이들은 인구에 들어와 일하고 아이도 낳아요.`;
         }
         $("longRegion").innerHTML += ` 모두 합쳐 2072년 인구 <b class="num">${s(p.total[last] - b.total[last])}만</b>, 2050년 국민연금 기금 ${s(d("fund", 2050))}조, 건강보험 준비금 ${s(d("hi_res", 2050))}조, 2072년 나라빚 비율 ${s(d("debt_ratio", 2072))}%p.`;
       }
