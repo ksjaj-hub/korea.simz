@@ -41,6 +41,8 @@ PASS = 0.5                                       # 오른 인건비 중 값에 �
 SHIFT = 0.5                                      # 회사 부담 보험료가 오르면 그중 이만큼은 임금이 덜 올라 일하는 사람이 진다 (D. 칠레 연구(Gruber 1997)는 거의 전부)
 ELAST = 0.3                                      # 노동 수요 탄력성 (B)
 EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
+CORP = 0.56                                      # 인건비 중 회사법인이 내는 몫 (v38). 2021년 전국사업체조사 회사법인 종사자 약 1,144만(+10.3만 = +0.9%에서 거꾸로 셈) /
+                                                 # 임금근로자 약 2,050만(종사자 2,499만 − 개인사업체 주인·가족 어림 450만) (A에서 셈 C). 정부·비영리·개인사업체 몫은 법인세가 없다
 
 
 def setup(w):
@@ -126,6 +128,23 @@ def firms(w):
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
+
+
+def profit(w):
+    """최저임금·회사 부담 보험료로 회사가 떠안은 인건비: 기업 이익 수준에서 빼는 몫 (v38, corp.level이 쓴다. 기준 = 0).
+    회사마다 오른 인건비(w.cost − 1) 중 값에 얹지 못한 몫(1 − PASS × 1년에 걸친 몫, company.step과 같다)을 인건비로 가중해 평균하고,
+    회사 인건비 squeeze.WAGES(1,360조)를 곱해 조/년으로, 그중 회사법인 몫 CORP만 법인세 과세표준(corp.PROFIT0)에서 뺀다.
+    v37까지는 이 돈이 회사 현금(company.step)에서만 빠지고 법인세·주가에는 안 들어갔다. 고용은 이미 ELAST로 줄이므로 손대지 않는다.
+    사람을 줄여 아낀 인건비와, 덜 판 몫은 넣지 않는다(매출로 준 이익은 corp.LEVER가 센다)."""
+    if w.policy.labor == "off" or w.policy.mw_profit == "off":
+        return 0.0
+    c = w.cost - 1
+    if not c.any():
+        return 0.0
+    import corp, money, squeeze
+    ramp = min(w.month, 12) / 12 if money.on(w) else 1.0
+    share = float((w.payroll * c).sum() / w.payroll.sum()) * (1 - PASS * ramp)
+    return CORP * share * squeeze.WAGES / corp.PROFIT0
 
 
 def fit(w):
