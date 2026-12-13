@@ -1,4 +1,4 @@
-"""v36 외국인 노동자(E-9)·숙련 정착(E-7-4)을 장기 모드에 잇기 검사 (10초쯤).
+"""v36 외국인 노동자(E-9)·숙련 정착(E-7-4), v39 계절근로(E-8)·유학생을 장기 모드에 잇기 검사 (15초쯤).
 1. 2026년 제도(쿼터 8만, 체류 4년 10개월)면 장기 모드 숫자가 e9_long을 안 부른 것과 끝자리까지 같은지
 2. 첫 2년이 24개월 엔진(foreign.py)과 같은 흐름인지
 3. 쿼터·체류·E-7-4 실험: 2072년까지 E-9 수, 정착, 인구, 일손, GDP, 국민연금·건보, 나라빚
@@ -21,7 +21,7 @@ at = lambda r, k, y: r[k][y - L.START]
 def same():
     d = L.load()
     a = FU.run({}, d, C)
-    b = FU.run(dict(e9=80.0, e9_stay=4.83, e74=33), d, C)
+    b = FU.run(dict(e9=80.0, e9_stay=4.83, e74=33, e8=109.1, stu=11.7, stu_stay=20), d, C)
     c = FU.run({}, d, C, lab=dict(c=dict(e9=80, e9_stay=4.83), fiscal=[0.0] * 24, homes=H))
     assert a == b, "e9=80, e9_stay=4.83인데 장기 모드가 달라졌다"
     assert {k: v for k, v in c.items() if k not in ("carry", "carry_once")} == {k: v for k, v in a.items() if k not in ("carry", "carry_once")}
@@ -55,7 +55,8 @@ def table():
     print("\n2072년까지 계속 (기준 = 2026년 제도와의 차이). 인구72 = 얹은 E-9 + E-7-4 정착과 가족·아이, GDP는 둘 다 합친 것")
     print(f"{'':<26}{'E-9 2030':>9}{'2050':>7}{'2072':>7}{'전환50':>7}{'인구72(만)':>10}{'일손50(%)':>10}{'GDP50(%)':>9}{'GDP72':>7}{'연금기금50(조)':>13}{'건보준비금50':>11}{'빚비율72(%p)':>12}{'65+72(%p)':>10}")
     for kw in (dict(e9=0), dict(e9=40), dict(e9=130), dict(e9=200), dict(e9_stay=6.3), dict(e9_stay=9.8), dict(e9=200, e9_stay=9.8),
-               dict(e74=0), dict(e74=10), dict(e74=60), dict(e9=0, e74=0)):
+               dict(e74=0), dict(e74=10), dict(e74=60), dict(e9=0, e74=0),
+               dict(e8=0), dict(e8=150), dict(stu=0), dict(stu=20), dict(stu_stay=0), dict(stu_stay=40), dict(stu=20, stu_stay=40)):   # v39
         r = FU.run(kw, cells=C)
         g = lambda y: (at(r, 'gdp', y) / at(b, 'gdp', y) - 1) * 100
         print(f"{str(kw):<26}{at(r, 'e9', 2030):>+9.1f}{at(r, 'e9', 2050):>+7.1f}{r['e9'][-1]:>+7.1f}{at(r, 'e74', 2050):>+7.2f}{r['total'][-1] - b['total'][-1]:>+10.1f}"

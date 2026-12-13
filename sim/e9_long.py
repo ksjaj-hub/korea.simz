@@ -28,6 +28,7 @@
 """
 import numpy as np
 import foreign as F
+import visas as V
 
 YEARS0 = 2025
 E9 = F.Q2026 / 1000                          # 2026년 쿼터 (천 명/년)
@@ -55,7 +56,7 @@ SHAPE74 = [((0, 30), 0.91 / 1.5 / 10, (1, 30), 0.09 / 1.5 / 10),      # 본인: 
 
 
 def changed(c):
-    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY or c.get("e74", E74) != E74
+    return c.get("e9", E9) != E9 or c.get("e9_stay", STAY) != STAY or c.get("e74", E74) != E74 or V.changed(c)   # v39: 계절근로·유학생
 
 
 def shape74():
@@ -115,7 +116,14 @@ def path(years, native_pop, c):
     f, f0, leave, conv = stocks(years, work, c)
     dF, dC = f - f0, conv[0] - conv[1]
     settle = dC[:, None, None] * STAY74 * shape74()[None] if np.abs(dC).max() > 1e-9 else None
-    return dict(dF=dF, F=f, F0=f0, leave=leave, pop=dF[:, None, None] * shape()[None], dC=dC, C=conv[0], C0=conv[1], settle=settle)
+    out = dict(dF=dF, F=f, F0=f0, leave=leave, pop=dF[:, None, None] * shape()[None], dC=dC, C=conv[0], C0=conv[1], settle=settle,
+               dW=np.zeros(T), dVA=np.zeros(T), dTax=np.zeros(T), v=None)
+    if V.changed(c):                                                         # v39: 계절근로·유학생은 E-9와 따로 얹고(일손·생산·부가세), 남는 졸업생은 정착
+        v = V.path(years, (work[0] / work) ** SHORT_E, c)
+        out.update(pop=out["pop"] + v["pop"], dW=v["dW"], dVA=v["dVA"], dTax=v["dTax"], v=v)
+        if v["settle"] is not None:
+            out["settle"] = v["settle"] if settle is None else settle + v["settle"]
+    return out
 
 
 def pension(e9, rate, wage):

@@ -40,7 +40,7 @@ REAL_WAGE = (1.3, 0.8)                       # 2031년 실질 임금 상승률 �
 MATURE, TAU = 1.14, 29.5                     # 수급자 1인당 급여/평균 임금의 성숙: (1 + MATURE×(1−e^(−t/TAU))) (C, 예산정책처 경로에 맞춤)
 BASIC0 = 24.1                                # 2025년 기초연금 지출 (조원, A)
 
-DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY, e74=E9L.E74)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년), e74: E-7-4 숙련 전환 쿼터(천 명/년) (v36)
+DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY, e74=E9L.E74, e8=E9L.V.E8, stu=E9L.V.STU, stu_stay=E9L.V.STU_STAY)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년), e74: E-7-4 숙련 전환 쿼터(천 명/년) (v36), e8: 계절근로 배정(천 명/년)·stu: 신규 유학생(만 명/년)·stu_stay: 졸업생 정착(%) (v39)
 
 
 def _read(name):
