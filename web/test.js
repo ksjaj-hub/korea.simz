@@ -52,7 +52,8 @@ const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: 
   // 3. 장기 모드(K6·v19): 화면의 인구·연금·건보·장기요양·나라빚·지역 경로 = 파이썬 future.run. 24개월 정책 계속(lab)도 같은지
   const fis = Array.from({ length: 24 }, (_, m) => -0.9 * (m + 1));       // 기초연금을 올린 것 같은 가짜 나라 살림 차이 (조원)
   const longs = [[{}, null], [{ tfr: 1.5, migrate: 2, nps_rate: 0.15, nps_age: 67, nps_return: 0.05, prod: 0.5, hi_cap: 0.09, hi_sub: 0.2, care_share: 0.2, debt_rate: 0.04, fill: "debt" }, null],
-    [{}, { c: { basic: 45 }, fiscal: fis }], [{ fill: "debt" }, { c: { vat: 0.12, tax_shift: 0.01, pension: 0.11 }, fiscal: fis.map(x => -x) }]];
+    [{}, { c: { basic: 45 }, fiscal: fis }], [{ fill: "debt" }, { c: { vat: 0.12, tax_shift: 0.01, pension: 0.11 }, fiscal: fis.map(x => -x) }],
+    [{}, { c: { e9: 0 }, fiscal: fis.map(x => 0.02 * x) }], [{ tfr: 0.8 }, { c: { e9: 200, e9_stay: 9.8 }, fiscal: fis.map(x => -0.01 * x) }], [{ e74: 10 }, null]];   // v36: E-9 쿼터·체류 상한 50년 계속
   const longPy = JSON.parse(execFileSync("python3", ["-c", `
 import json, sys, base, longrun, future
 H = base.load(); C = future.micro(H)
@@ -68,6 +69,10 @@ print(json.dumps(out))`], { cwd: sim, input: JSON.stringify(longs), maxBuffer: 1
   assert.strictEqual(longJs[0].base.ltc_empty, 2030, "장기요양 준비금 소진 해가 기재부(2030년)와 다르다");
   near(longJs[0].base.debt_ratio[5], 48.5, "2030년 국가채무 비율(계획 48.5%)");
   assert(longJs[2].policy.debt_ratio[47] > longJs[2].base.debt_ratio[47], "기초연금을 올려 살림이 나빠졌는데 50년 뒤 빚이 늘지 않는다");
+  assert(!("e9" in longJs[0].policy) && !("e9" in longJs[2].policy), "E-9를 안 바꿨는데 장기 모드에 E-9 차이가 있다");
+  assert(longJs[4].policy.e9[47] < -40 && longJs[4].policy.total[47] < longJs[4].base.total[47], "E-9 쿼터 0인데 2072년 외국인 노동자·인구가 줄지 않는다");
+  assert(longJs[5].policy.e9[47] > 0 && longJs[5].policy.e9[10] > 0, "E-9 체류를 늘렸는데 늘지 않는다");
+  assert(longJs[6].policy.e74[25] < 0 && longJs[6].policy.births[47] < longJs[6].base.births[47], "E-7-4 쿼터를 줄였는데 정착·출생이 줄지 않는다");
   console.log("통과: 장기 모드(인구·연금·건강보험·장기요양·국가채무·지역, 24개월 정책 계속)가 파이썬과 같아요");
   assert.deepStrictEqual(errs, []);
   console.log(`통과: 실험실 ${jobs.length}가지 × 시드 30개, 브라우저 안 파이썬의 결과가 파이썬과 같고, 정책이 기준값이면 차이가 정확히 0이에요`);
