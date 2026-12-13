@@ -438,7 +438,9 @@ def rone(key):
         p = {k: job[k] for k in ("STATBL_ID", "DTACYCLE_CD", "ITM_ID", "CLS_ID", "START_WRTTIME") if job.get(k)}
         try:
             rows = rone_rows(key, "SttsApiTblData", **p)
-            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", rows, save_csv(f"rone_{job['name']}", rows))
+            fields = [f for f in ("WRTTIME_IDTFR_ID", "WRTTIME_DESC", "CLS_ID", "CLS_NM", "CLS_FULLNM", "ITM_ID", "ITM_NM",
+                                  "DTA_VAL", "UI_NM") if any(f in r for r in rows)] or None
+            record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", rows, save_csv(f"rone_{job['name']}", rows, fields))
         except Exception as e:
             record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", error=str(e))
 

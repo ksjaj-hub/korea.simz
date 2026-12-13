@@ -1,17 +1,78 @@
 {
   "_note": "받을 자료 목록. 이 파일에는 키가 없다. 키는 PC의 사용자 폴더 .korea_simz_keys.json에만 있다.",
   "ecos": [
-    {"name": "kb_sale", "what": "KB 주택매매가격지수 (한 해 집값 봉인 채점, 백테스트)", "code": "901Y062", "cycle": "M", "from": "198601"},
-    {"name": "kb_jeonse", "what": "KB 주택전세가격지수 (estate.py 전세)", "code": "901Y063", "cycle": "M", "from": "198601"},
-    {"name": "unsold", "what": "미분양 주택 (큰 해 백테스트 후보)", "code": "901Y074", "cycle": "M", "from": "199301"},
-    {"name": "base_rate", "what": "한국은행 기준금리 (variables/rate.py)", "code": "722Y001", "cycle": "M", "from": "199901", "item": "0101000"},
-    {"name": "consume", "what": "실질 민간소비 등 국민계정 (분기 봉인 채점)", "code": "200Y102", "cycle": "Q", "from": "2000Q1"},
-    {"name": "m2", "what": "M2 평잔 (money.py)", "code": "161Y006", "cycle": "M", "from": "198601", "item": "BBHA00"},
-    {"name": "cpi", "what": "소비자물가지수 (money.py, 봉인 채점)", "code": "901Y009", "cycle": "M", "from": "197501", "item": "0"}
+    {
+      "name": "kb_sale",
+      "what": "KB 주택매매가격지수 (한 해 집값 봉인 채점, 백테스트)",
+      "code": "901Y062",
+      "cycle": "M",
+      "from": "198601"
+    },
+    {
+      "name": "kb_jeonse",
+      "what": "KB 주택전세가격지수 (estate.py 전세)",
+      "code": "901Y063",
+      "cycle": "M",
+      "from": "198601"
+    },
+    {
+      "name": "unsold",
+      "what": "미분양 주택 (큰 해 백테스트 후보)",
+      "code": "901Y074",
+      "cycle": "M",
+      "from": "199301"
+    },
+    {
+      "name": "base_rate",
+      "what": "한국은행 기준금리 (variables/rate.py)",
+      "code": "722Y001",
+      "cycle": "M",
+      "from": "199901",
+      "item": "0101000"
+    },
+    {
+      "name": "consume",
+      "what": "실질 민간소비 등 국민계정 (분기 봉인 채점)",
+      "code": "200Y102",
+      "cycle": "Q",
+      "from": "2000Q1"
+    },
+    {
+      "name": "m2",
+      "what": "M2 평잔 (money.py)",
+      "code": "161Y006",
+      "cycle": "M",
+      "from": "198601",
+      "item": "BBHA00"
+    },
+    {
+      "name": "cpi",
+      "what": "소비자물가지수 (money.py, 봉인 채점)",
+      "code": "901Y009",
+      "cycle": "M",
+      "from": "197501",
+      "item": "0"
+    }
   ],
   "kosis": [
-    {"name": "permits", "what": "지역별 주택건설 인허가실적 (variables/pipeline.py)", "org": "116", "table": "DT_MLTM_666", "title": "주택건설 인허가실적", "period": "Y", "from": "1990"},
-    {"name": "sedae", "what": "행정구역별 주민등록세대수 (variables/pipeline.py)", "org": "101", "table": "DT_1B040B3", "title": "주민등록세대수", "period": "Y", "from": "1992"}
+    {
+      "name": "permits",
+      "what": "지역별 주택건설 인허가실적 (variables/pipeline.py)",
+      "org": "116",
+      "table": "DT_MLTM_666",
+      "title": "주택건설 인허가실적",
+      "period": "Y",
+      "from": "1990"
+    },
+    {
+      "name": "sedae",
+      "what": "행정구역별 주민등록세대수 (variables/pipeline.py)",
+      "org": "101",
+      "table": "DT_1B040B3",
+      "title": "주민등록세대수",
+      "period": "Y",
+      "from": "1992"
+    }
   ],
   "apt": {
     "_note": "국토교통부 아파트 실거래가 (data.go.kr). 시군구 x 달마다 한 번 부른다. 개발계정은 하루 10,000번.",
@@ -19,7 +80,26 @@
     "where": "seoul"
   },
   "rone": {
-    "_note": "한국부동산원 R-ONE. 처음에는 통계표 목록만 받는다. 전세지수 표 ID를 고른 뒤 tables에 넣는다.",
-    "tables": []
+    "_note": "한국부동산원 R-ONE. 통계표 목록(rone_tables.csv)에서 고른 표. 표 ID는 2026-12-14 받은 목록에서 골랐다.",
+    "tables": [
+      {
+        "name": "house_sale",
+        "what": "부동산원 주택종합 매매가격지수 월간 (분기 봉인 집값 채점, 지역별)",
+        "STATBL_ID": "A_2024_00016",
+        "DTACYCLE_CD": "MM"
+      },
+      {
+        "name": "house_jeonse",
+        "what": "부동산원 주택종합 전세가격지수 월간 (estate.py 전세, 2003~)",
+        "STATBL_ID": "A_2024_00019",
+        "DTACYCLE_CD": "MM"
+      },
+      {
+        "name": "apt_jeonse",
+        "what": "부동산원 아파트 전세가격지수 월간 (estate.py 전세)",
+        "STATBL_ID": "A_2024_00050",
+        "DTACYCLE_CD": "MM"
+      }
+    ]
   }
 }

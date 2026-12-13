@@ -1,0 +1,108 @@
+{
+ "ecos_kb_sale": {
+  "what": "KB 주택매매가격지수 (한 해 집값 봉인 채점, 백테스트)",
+  "source": "ECOS 901Y062/M/198601/202612",
+  "fetched": "2026-12-14T02:00:39",
+  "rows": 2946,
+  "file": "data/api/ecos_kb_sale.csv",
+  "sha256": "cee5ea05e173fce2"
+ },
+ "ecos_kb_jeonse": {
+  "what": "KB 주택전세가격지수 (estate.py 전세)",
+  "source": "ECOS 901Y063/M/198601/202612",
+  "fetched": "2026-12-14T02:00:41",
+  "rows": 2946,
+  "file": "data/api/ecos_kb_jeonse.csv",
+  "sha256": "c47f8bc88d143b14"
+ },
+ "ecos_unsold": {
+  "what": "미분양 주택 (큰 해 백테스트 후보)",
+  "source": "ECOS 901Y074/M/199301/202612",
+  "fetched": "2026-12-14T02:00:43",
+  "rows": 4450,
+  "file": "data/api/ecos_unsold.csv",
+  "sha256": "557d53a6563d8e56"
+ },
+ "ecos_base_rate": {
+  "what": "한국은행 기준금리 (variables/rate.py)",
+  "source": "ECOS 722Y001/M/199901/202612/0101000",
+  "fetched": "2026-12-14T02:00:44",
+  "rows": 331,
+  "file": "data/api/ecos_base_rate.csv",
+  "sha256": "7eff1a5dcb4be947"
+ },
+ "ecos_consume": {
+  "what": "실질 민간소비 등 국민계정 (분기 봉인 채점)",
+  "source": "ECOS 200Y102/Q/2000Q1/2026Q4",
+  "fetched": "2026-12-14T02:00:46",
+  "rows": 5051,
+  "file": "data/api/ecos_consume.csv",
+  "sha256": "148b3e2acfd7647e"
+ },
+ "ecos_m2": {
+  "what": "M2 평잔 (money.py)",
+  "source": "ECOS 161Y006/M/198601/202612/BBHA00",
+  "fetched": "2026-12-14T02:00:47",
+  "rows": 276,
+  "file": "data/api/ecos_m2.csv",
+  "sha256": "ad1103a969985c07"
+ },
+ "ecos_cpi": {
+  "what": "소비자물가지수 (money.py, 봉인 채점)",
+  "source": "ECOS 901Y009/M/197501/202612/0",
+  "fetched": "2026-12-14T02:00:48",
+  "rows": 623,
+  "file": "data/api/ecos_cpi.csv",
+  "sha256": "6752848f4ba1abe5"
+ },
+ "kosis_permits": {
+  "what": "지역별 주택건설 인허가실적 (variables/pipeline.py)",
+  "source": "KOSIS DT_MLTM_666",
+  "fetched": "2026-12-14T02:00:49",
+  "rows": 681,
+  "file": "data/api/kosis_permits.csv",
+  "sha256": "699dcbeacacd2116",
+  "org": "116"
+ },
+ "kosis_sedae": {
+  "what": "행정구역별 주민등록세대수 (variables/pipeline.py)",
+  "source": "KOSIS DT_1B040B3",
+  "fetched": "2026-12-14T02:00:52",
+  "rows": 9477,
+  "file": "data/api/kosis_sedae.csv",
+  "sha256": "2a38fbd7bae30baa",
+  "org": "101"
+ },
+ "apt_trade_monthly": {
+  "what": "아파트 매매 실거래 시군구·달 요약 (금액 만원)",
+  "source": "getRTMSDataSvcAptTradeDev",
+  "fetched": "2026-12-14T02:04:50",
+  "rows": 600,
+  "file": "data/api/apt_trade_monthly.csv",
+  "sha256": "1fc273616a35e8ed",
+  "regions": "서울",
+  "months": "202501~202612",
+  "empty": 0,
+  "empty_examples": []
+ },
+ "apt_rent_monthly": {
+  "what": "아파트 전월세 실거래 시군구·달 요약 (금액 만원)",
+  "source": "getRTMSDataSvcAptRent",
+  "fetched": "2026-12-14T02:16:52",
+  "rows": 600,
+  "file": "data/api/apt_rent_monthly.csv",
+  "sha256": "738194b03b83f327",
+  "regions": "서울",
+  "months": "202501~202612",
+  "empty": 0,
+  "empty_examples": []
+ },
+ "rone_tables": {
+  "what": "R-ONE 통계표 목록 (전세지수 표 ID 고르기용)",
+  "source": "R-ONE SttsApiTbl",
+  "fetched": "2026-12-14T02:16:53",
+  "rows": 770,
+  "file": "data/api/rone_tables.csv",
+  "sha256": "58f4fec78e717daf"
+ }
+}
