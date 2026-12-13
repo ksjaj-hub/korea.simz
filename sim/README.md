@@ -82,6 +82,8 @@
 | residency.py | v41: 결혼이민(외국인 배우자 혼인 19.3천 건, 85% 머묾, 아내 출산율 1.5배)과 영주권(새 F-5 1.78만, 떠났을 40%만 + 가족 0.3명)을 차이만 코호트로. e9_long.path가 부름 |
 | people/ | 통계청 장래인구추계 2022 중위 가정(성·나이별 인구, 출산율, 사망률, 국제 이동, 변동 요인) |
 | sealed_2027.py, sealed/ | 2027년 1~2분기 봉인 예측(docs/sealed_2027.md)과 그때 쓴 실제 자료. 봉인 뒤에는 다시 돌리지 않고, 2027년 8월쯤 score_2027()로 한 번 채점 |
+| sealed_2027_v33.py, sealed/forecast_v33.json, sealed/consume.csv | v33 봉인(docs/sealed_2027_v33.md): v31까지 모든 변수로 같은 시험지를 다시 봉인. 80% 예측 범위와 엔진 지문·입력 해시를 남긴다. v9 봉인과 함께 채점. `python3 sealed_2027_v33.py check`로 봉인 확인 |
+| sealed_2027_house.py, sealed/house_2027.json, sealed/kb_house.csv | 2027년 한 해 전국 집값 봉인(docs/sealed_2027_house.md): 백테스트와 같은 방법(대출규제·가격수준·분위기, 시드 101~130)으로 2026년 11월에서 출발. 2026년 집값·GDP·가구는 이 스크립트 안에서만 채운다 |
 | welfare_check.py | 제도별 수급자·지출, 지니·5분위 배율·빈곤율을 공식 통계와 비교 |
 | company.py | 대기업과 중소기업, 취업, 실직, 폐업 |
 | school.py | 학생과 학원비 |
