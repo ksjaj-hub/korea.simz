@@ -32,7 +32,7 @@ const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, cou
   { c: { supply: 0.3, jongbu: "2027" }, seeds: 30, months: 24 }, { c: { prop_x: 1.5, gap: "allow", rate: 4.25, auto: false }, seeds: 30, months: 24 },
   { c: { jongbu: "none", supply: -0.5, scenario: "worry" }, seeds: 30, months: 24 },
   { c: { cgt: "relief" }, seeds: 30, months: 24 }, { c: { elec: 10, scenario: "grain_up" }, seeds: 30, months: 24 }, { c: { gas: 20, voucher: 2, budget: "spend" }, seeds: 30, months: 24 }, { c: { voucher: 0, scenario: "oil_up" }, seeds: 30, months: 24 }, { c: { mcap: 1.5, mfloor: 1.6, scenario: "crash" }, seeds: 30, months: 24 }, { c: { mcap: 0.5, budget: "spend" }, seeds: 30, months: 24 }, { c: { fresh: 0, rate: 4.25, auto: false }, seeds: 30, months: 24 }, { c: { fresh: 2, fresh_cut: 0.9, scenario: "worry" }, seeds: 30, months: 24 }, { c: { div: "old", budget: "spend" }, seeds: 30, months: 24 }, { c: { div: "all", scenario: "boom" }, seeds: 30, months: 24 }, { c: { elec: -10, vat: 0.12, budget: "spend", auto: false }, seeds: 30, months: 24 }, { c: { acq: 2, cgt: "relief", budget: "spend", scenario: "worry", auto: false }, seeds: 30, months: 24 },
-  { c: { e9: 40 }, seeds: 30, months: 24 }, { c: { e9: 0, e9_stay: 9.8, budget: "spend", scenario: "export" }, seeds: 30, months: 24 },
+  { c: { e9: 40 }, seeds: 30, months: 24 }, { c: { e8: 0, scenario: "grain_up" }, seeds: 30, months: 24 }, { c: { e8: 150, budget: "spend" }, seeds: 30, months: 24 }, { c: { e9: 0, e9_stay: 9.8, budget: "spend", scenario: "export" }, seeds: 30, months: 24 },
   { c: { edu_credit: 15 }, seeds: 30, months: 24 }, { c: { edu_voucher: 10, edu_who: "half", budget: "spend", scenario: "worry" }, seeds: 30, months: 24 }, { c: { edu_who: "all" }, seeds: 30, months: 24 },
   { c: { ctax: 50000, cback: "equal", elec: -10 }, seeds: 30, months: 24 }, { c: { ets: 2, auction: 20, budget: "spend", scenario: "oil_up" }, seeds: 30, months: 24 }, { c: { cback: "equal" }, seeds: 30, months: 24 }];
 const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: JSON.stringify(jobs), maxBuffer: 1e8 }));
@@ -43,7 +43,7 @@ const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: 
   const js = await p.evaluate(async jobs => { const out = []; for (const j of jobs) out.push(await Lab.experiment(j.c, j.seeds)); return out; }, jobs);
   jobs.forEach((j, g) => {
     near(js[g], labPy[g], `실험실 ${g}`);
-    const still = Object.keys(j.c).every(k => !["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "edu_credit", "edu_voucher", "ctax", "ets", "auction"].includes(k));   // budget·cback만 바꾸면 차이가 없다
+    const still = Object.keys(j.c).every(k => !["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "ctax", "ets", "auction"].includes(k));   // budget·cback만 바꾸면 차이가 없다
     for (const r of [js[g], labPy[g]]) {
       const d = [Object.values(r.series).map(s => s.diff), r.groups];
       assert.strictEqual(zero(d), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 차이가 0이 아니다" : "바뀌었는데 차이가 모두 0이다"}`);

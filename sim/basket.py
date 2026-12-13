@@ -127,8 +127,8 @@ def own(w):
     """집마다 물가 (나라 물가 × 품목 몫 차이). 품목 셋의 값 변화는 나라 물가에 견준 것."""
     if not on(w):
         return w.p
-    import carbon, commodity, oil
-    food = commodity.passed(commodity.GRAIN, w.grain_cpi) / w.bshare_avg[0] if commodity.on(w) else 0.0
+    import carbon, commodity, oil, seasonal
+    food = commodity.passed(commodity.GRAIN, w.grain_cpi) / w.bshare_avg[0] + seasonal.food(w) if commodity.on(w) else 0.0   # 계절근로 몫 (v40)
     fuel = (w.p_oil - 1) / oil.W if oil.on(w) else 0.0
     power = w.policy.elec / 100 * ELEC_IN + w.policy.gas / 100 * GAS_IN
     move = np.array([food, fuel, power]) + carbon.items(w)                     # 탄소 값이 가계에 바로 매긴 몫 (v31)

@@ -315,6 +315,8 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     R = R or regions_data()
     if lab and "e9" in lab["c"]:                                              # v36: 24개월 실험의 E-9 쿼터·체류 상한을 50년 계속
         c["e9"], c["e9_stay"] = float(lab["c"]["e9"]), float(lab["c"].get("e9_stay", E9L.STAY))
+    if lab and "e8" in lab["c"]:                                              # v40: 계절근로 배정도 24개월 실험 손잡이를 따른다
+        c["e8"] = float(lab["c"]["e8"])
     pp = L.people(d, c)
     pn = L.pension(d, c, pp)
     e9 = E9L.changed(c)
