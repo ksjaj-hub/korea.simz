@@ -1,57 +1,63 @@
-"""v34 확인: 회사가 떠안은 비용 → 고용·임금. 실험마다 v34 경로를 껐을 때와 켰을 때를 같은 시드로 비교한다 (코어 4개로 약 2분).
+"""v34·v37 확인: 회사가 떠안은 비용 → 고용·임금. 실험마다 경로를 껐을 때, 모든 회사 같게(v34, squeeze="even"), 업종별(v37)을
+같은 시드로 비교하고, 탄소세 5만원·유가 급등에서 업종마다 일자리가 어떻게 바뀌는지 본다 (코어 4개로 약 5분).
 
 python3 squeeze_check.py
 """
+from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
 from base import load
-import korea, lab, squeeze
+import commodity, industry, korea, lab, oil, squeeze
 
 H = load()
-ON = squeeze.on
 SEEDS = range(1, 21)
 CASES = [("탄소세 5만원", dict(ctax=50000.0)), ("탄소세 5만원 + 탄소배당", dict(ctax=50000.0, cback="equal")),
          ("전기요금 +10%", dict(elec=10.0)), ("유가 급등 (+30%, 상황)", dict(scenario="oil_up")), ("금속 급등 (+30%, 상황)", dict(scenario="metal_up"))]
+MODES = (("  경로 없음 (v33)", "off"), ("  └ 모든 회사 같게 (v34)", "even"), ("  └ 업종별 (v37)", "2026"))
+
+
+def build(c, seed, mode):
+    """lab.world처럼 정책·상황을 넣은 나라 (업종별 일자리를 보려고 직접 돌린다)."""
+    w = korea.build(H, seed, None, None, None)
+    sc = c.get("scenario", "none")
+    if sc in oil.SCENARIOS:
+        w.oil_mood = oil.SCENARIOS[sc]
+    elif sc in commodity.SCENARIOS:
+        commodity.scenario(w, sc)
+    w.policy = replace(w.policy, squeeze=mode, ctax=c.get("ctax", 0.0), cback=c.get("cback", "none"), elec=c.get("elec", 0.0))
+    if c.get("cback", "none") != "none":
+        korea.retax(w)                                            # lab.world처럼 탄소배당은 평소 생활비를 다시 정한다
+    return w
 
 
 def one(args):
-    c, seed, path = args
-    squeeze.on = ON if path else (lambda w: False)               # 끄면 Policy.squeeze="off"와 같다 (일꾼 프로세스를 다시 쓰므로 매번 정한다)
-    r = lab.world(H, seed, {**lab.BASE, **c})
-    s = r["series"]
-    return [np.mean(s["demand"][:12]), np.mean(s["demand"][12:]), np.mean(s["jobless"][:12]), np.mean(s["jobless"][12:])]
-
-
-def diff(c, path, pool):
-    b = np.array(pool.map(one, [({}, s, path) for s in SEEDS]))  # 정책도 상황도 '아무것도 안 바꾼 2026년'과 견준다
-    p = np.array(pool.map(one, [(c, s, path) for s in SEEDS]))
-    return np.median(p - b, 0)
-
-
-def size(c):
-    w = korea.build(H, 1, None, None, None)
-    if "scenario" in c:
-        import commodity, oil
-        if c["scenario"] in oil.SCENARIOS:
-            w.oil_mood = oil.SCENARIOS[c["scenario"]]
-        else:
-            commodity.scenario(w, c["scenario"])
-    else:
-        from dataclasses import replace
-        w.policy = replace(w.policy, ctax=c.get("ctax", 0.0), cback=c.get("cback", "none"), elec=c.get("elec", 0.0))
-    for _ in range(12):
+    c, seed, mode = args
+    w = build(c, seed, mode)
+    for _ in range(24):
         korea.step(w)
-    return squeeze.absorbed(w), w.sq * 100, w.sq_wage * 100, (squeeze.jobs(w) - 1) * 100
+    d, u = [x["demand"] for x in w.log], [x["jobless"] for x in w.log]
+    at = w.firm >= 0
+    jobs = np.bincount(w.sector[w.firm[at]], minlength=7)                # 24번째 달 업종별 일하는 사람
+    return [np.mean(d[:12]), np.mean(d[12:]), np.mean(u[:12]), np.mean(u[12:])], jobs
+
+
+def diff(c, mode, pool):
+    b = pool.map(one, [({}, s, mode) for s in SEEDS])
+    p = pool.map(one, [(c, s, mode) for s in SEEDS])
+    macro = np.median([np.subtract(y[0], x[0]) for x, y in zip(b, p)], 0)
+    sector = np.median([(y[1] - x[1]) / x[1] * 100 for x, y in zip(b, p)], 0)
+    return macro, sector
 
 
 if __name__ == "__main__":
-    print("회사가 떠안은 비용 → 고용·임금 (v34). 기준 세계와의 차이, 시드 20개 중앙값")
-    print(f"{'':<24}{'떠안은 비용':>9}{'임금':>8}{'필요 인원':>8} │ {'소비 1년':>7}{'2년째':>7}{'실업 1년':>8}{'2년째':>7}")
+    print("회사가 떠안은 비용 → 고용·임금. 기준 세계와의 차이, 시드 20개 중앙값 (소비 %, 실업률 %p)")
+    print(f"{'':<26}{'소비 1년':>8}{'2년째':>7}{'실업 1년':>8}{'2년째':>7} │ 24개월 뒤 업종별 일자리 % ({' · '.join(n[:4] for n in industry.NAMES)})")
     with Pool(4) as pool:
         for name, c in CASES:
-            a, s, wage, jobs = size(c)
-            for path in (False, True):
-                d = diff(c, path, pool)
-                head = f"{a:>6.1f}조({s:.2f}%){wage:>+7.3f}%{jobs:>+7.2f}%" if path else " " * 32
-                print(f"{(name if not path else '  └ v34 켬'):<24}{head} │ {d[0]:>+7.2f}{d[1]:>+7.2f}{d[2]:>+8.2f}{d[3]:>+7.2f}")
-    print("떠안은 비용: 12번째 달, 조/년 (회사 인건비 1,360조 대비 %). 임금·필요 인원: 12번째 달 v34가 바꾼 몫")
+            w = build(c, 1, "2026")
+            for _ in range(12):
+                korea.step(w)
+            print(f"{name}: 떠안은 비용 {squeeze.absorbed(w):.1f}조/년 (인건비의 {w.sq * 100:.2f}%), 업종별 s % " + " ".join(f"{x * 100:.2f}" for x in w.sq_k))
+            for label, mode in MODES:
+                m, s = diff(c, mode, pool)
+                print(f"{label:<26}{m[0]:>+8.2f}{m[1]:>+7.2f}{m[2]:>+8.2f}{m[3]:>+7.2f} │ " + " ".join(f"{x:+.2f}" for x in s))
