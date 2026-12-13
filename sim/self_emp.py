@@ -305,9 +305,19 @@ def sales_levels(w):
 
 
 def labor_cost(w):
-    """가게 고용원 인건비 배수 (1 = 2026년 제도): 최저임금이 오른 %의 BIND만큼 임금이 오르고, 회사 부담 보험료 변화도 진다."""
+    """가게 고용원 인건비 배수 (1 = 2026년 제도): 최저임금이 오른 %의 BIND만큼 임금이 오르고, 회사 부담 보험료 변화도 진다.
+    v42(Policy.split): 최저임금으로 나라 전체에서 오른 임금(w.mw_up × 1,360조) 중 개인사업체 몫 labor.SMALL(0.42)을
+    개인사업체 임금 합 labor.BILL_IND로 나눈 비율만큼 오른다(BIND 어림 대신 labor.py의 사람마다 최저임금 계산과 자료로). 회사 부담 보험료는
+    임금에 비례하므로 v21처럼 같은 비율로 진다."""
     if w.policy.labor == "off":
         return 1.0
+    if w.policy.split != "off":
+        import squeeze
+        ins = (1 + getattr(w, "employer", 0.0)) / (1 + getattr(w, "employer0", 0.0))
+        r = getattr(w, "mw_up", 0.0)
+        if r == 0.0:
+            return ins
+        return (1 + labor.SMALL * r * squeeze.WAGES / labor.BILL_IND) * ins
     up = 1 + BIND * max(0.0, w.policy.min_wage / labor.MW_2026 - 1)
     return up * (1 + getattr(w, "employer", 0.0)) / (1 + getattr(w, "employer0", 0.0))
 

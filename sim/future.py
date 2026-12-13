@@ -315,6 +315,8 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     R = R or regions_data()
     if lab and "e9" in lab["c"]:                                              # v36: 24개월 실험의 E-9 쿼터·체류 상한을 50년 계속
         c["e9"], c["e9_stay"] = float(lab["c"]["e9"]), float(lab["c"].get("e9_stay", E9L.STAY))
+    if lab and "e8" in lab["c"]:                                              # v40: 계절근로 배정도 24개월 실험 손잡이를 따른다
+        c["e8"] = float(lab["c"]["e8"])
     pp = L.people(d, c)
     pn = L.pension(d, c, pp)
     e9 = E9L.changed(c)
@@ -325,8 +327,9 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     workers, real, gdp, price, wage = economy(pop, c["prod"])
     gdp_nat, workers_nat = gdp, workers
     if e9:
-        add = E9L.gdp(dF, wage)
-        workers, real, gdp = workers + dF / 1e4, real * (gdp + add) / gdp, gdp + add
+        ev = pp["e9"]
+        add = E9L.gdp(dF, wage) + ev["dVA"] * wage                            # v39: 계절근로·일하는 유학생 몫
+        workers, real, gdp = workers + (dF + ev["dW"]) / 1e4, real * (gdp + add) / gdp, gdp + add
     reg, table = regions(pop_all, R)
     if cells is not None:
         reg = regions(pop, R)[0] if e9 else reg
@@ -349,7 +352,7 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     i_a = (start[0] if start else ANCHOR) - START
     extra = gov + fill - (gov[i_a] / gdp_nat[i_a]) * gdp_nat
     if e9:
-        extra = extra - E9L.fiscal(YEARS, dF, wage)                          # E-9 소득세·부가세 (2028년부터)
+        extra = extra - E9L.fiscal(YEARS, dF, wage) - np.where(YEARS >= E9L.FLOW_FROM, pp["e9"]["dTax"] * wage, 0.0)   # E-9 소득세·부가세, v39 계절근로·유학생 부가세 (2028년부터)
     once, flow = carry(lab, cells, f, price, wage, gdp_nat) if lab and cells is not None else (0.0, np.zeros(T))
     dbt, bal = debt(gdp_nat, extra, c, once, flow, start=start)               # 빚(조원)은 내국인 쪽 GDP로 굴리고, 비율만 E-9 몫을 더한 GDP로 나눈다
     if e9:
@@ -373,6 +376,12 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
                    e9_nps=rnd(np.array(pn["e9_in"]) - np.array(pn["e9_back"])), e9_tax=rnd(E9L.fiscal(YEARS, dF, wage)),
                    e9_gdp=rnd((gdp / gdp_nat - 1) * 100), e9_c=[c["e9"], c["e9_stay"], c["e74"]],
                    e74=rnd(pp["e9"]["dC"] / 1e4), e74_now=rnd(pp["e9"]["C"] / 1e4), e74_base=rnd(pp["e9"]["C0"] / 1e4))   # E-7-4 전환 (만 명/년)
+        v = pp["e9"]["v"]
+        if v is not None:                                                      # v39: 계절근로(인년 차이)·유학생(체류 차이)·남는 졸업생(명/년), 만 명
+            out.update(e8=rnd(v["d8"] / 1e4), stu=rnd(v["stock"] / 1e4), stu_settle=rnd(v["grad"] / 1e4), visa_c=[c["e8"], c["stu"], c["stu_stay"]])
+        r = pp["e9"]["r"]
+        if r is not None:                                                      # v41: 머무는 결혼이민자·영주권 덕에 남는 사람(가족 포함) 차이, 만 명/년
+            out.update(mar=rnd(r["dM"] / 1e4), f5=rnd(r["dP"] / 1e4), res_c=[c["mar"], c["f5"]])
     return out
 
 

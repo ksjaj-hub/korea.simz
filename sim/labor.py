@@ -41,6 +41,14 @@ PASS = 0.5                                       # 오른 인건비 중 값에 �
 SHIFT = 0.5                                      # 회사 부담 보험료가 오르면 그중 이만큼은 임금이 덜 올라 일하는 사람이 진다 (D. 칠레 연구(Gruber 1997)는 거의 전부)
 ELAST = 0.3                                      # 노동 수요 탄력성 (B)
 EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
+CORP_NONIND = 0.71                               # 개인사업체가 아닌 일터(회사법인·회사이외법인·비법인단체) 종사자 중 회사법인 몫 (v42).
+                                                 # 2021년 회사법인 약 1,144만 / (1,144만 + 회사이외법인 약 419만(+15.5만 = +3.7%에서 거꾸로 셈) + 비법인단체 어림 50만) (A에서 셈 C/D)
+SMALL = 116.4 / 276                              # 최저임금이 올라 늘어난 인건비 중 개인사업체(5인 미만 일터로 어림) 몫 (v42). 2024년 최저임금 미만 근로자 276만 중
+                                                 # 5인 미만 116.4만(미만율 29.7%, 근로자 392.3만), 300인 이상 미만율 2.5% (경총 분석, 경제활동인구조사 부가조사 원자료,
+                                                 # 브릿지경제 2025-05-11) A → 0.42 (C). 최저임금 근처 일자리가 작은 가게에 몰려 있어 근로자 몫(17.7%)보다 훨씬 크다
+BILL_IND = 392.3 * 230 * 12 / 1e4                # 개인사업체(5인 미만 일터로 어림) 임금 합 (조/년): 근로자 392.3만(2024, A) × 월 230만(어림 D) ≈ 108조 (v42)
+CORP = 0.56                                      # 인건비 중 회사법인이 내는 몫 (v38, Policy.split="off"일 때). 2021년 전국사업체조사 회사법인 종사자 약 1,144만(+10.3만 = +0.9%에서 거꾸로 셈) /
+                                                 # 임금근로자 약 2,050만(종사자 2,499만 − 개인사업체 주인·가족 어림 450만) (A에서 셈 C). 정부·비영리·개인사업체 몫은 법인세가 없다
 
 
 def setup(w):
@@ -125,7 +133,43 @@ def firms(w):
     w.push = PASS * (np.average(w.cost, weights=w.payroll) - 1)          # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
+    mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
+    w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
+
+
+def raised_share(w):
+    """최저임금·회사 부담 보험료로 오른 인건비 / 회사 인건비 (인건비로 가중한 평균, 기준 = 0). self_emp.labor_cost도 쓴다 (v42)."""
+    if w.policy.labor == "off" or not hasattr(w, "cost"):
+        return 0.0
+    c = w.cost - 1
+    if not c.any():
+        return 0.0
+    return float((w.payroll * c).sum() / w.payroll.sum())
+
+
+def profit(w):
+    """최저임금·회사 부담 보험료로 회사가 떠안은 인건비: 기업 이익 수준에서 빼는 몫 (v38, corp.level이 쓴다. 기준 = 0).
+    v42(Policy.split): 개인사업체가 진 몫(최저임금 몫의 SMALL 0.42, 보험료 몫의 개인사업체 임금 몫)을 빼고 나머지의 회사법인 몫(CORP_NONIND 0.71)만. v38은 전체의 CORP 0.56.
+    회사마다 오른 인건비(w.cost − 1) 중 값에 얹지 못한 몫(1 − PASS × 1년에 걸친 몫, company.step과 같다)을 인건비로 가중해 평균하고,
+    회사 인건비 squeeze.WAGES(1,360조)를 곱해 조/년으로, 그중 회사법인 몫 CORP만 법인세 과세표준(corp.PROFIT0)에서 뺀다.
+    v37까지는 이 돈이 회사 현금(company.step)에서만 빠지고 법인세·주가에는 안 들어갔다. 고용은 이미 ELAST로 줄이므로 손대지 않는다.
+    사람을 줄여 아낀 인건비와, 덜 판 몫은 넣지 않는다(매출로 준 이익은 corp.LEVER가 센다)."""
+    if w.policy.labor == "off" or w.policy.mw_profit == "off":
+        return 0.0
+    c = w.cost - 1
+    if not c.any():
+        return 0.0
+    import corp, money, squeeze
+    ramp = min(w.month, 12) / 12 if money.on(w) else 1.0
+    share = float((w.payroll * c).sum() / w.payroll.sum()) * (1 - PASS * ramp)
+    if w.policy.split == "off":
+        return CORP * share * squeeze.WAGES / corp.PROFIT0
+    # v42: 최저임금 근처 일자리는 개인사업체에 몰려 있다. 최저임금 몫(w.mw_up)의 SMALL(0.42)과 보험료 몫의 개인사업체 임금 몫(BILL_IND / WAGES)은
+    # 개인사업체가 진다(법인세 없음, 모형의 가게는 self_emp.labor_cost로 그 비율만큼 가게 주인 소득에서). 남은 돈 중 회사법인 몫(CORP_NONIND)만 법인세에서 뺀다
+    r = share / (1 - PASS * ramp) if PASS * ramp < 1 else 0.0          # 값에 얹기 전 오른 인건비 몫
+    ind = SMALL * w.mw_up + BILL_IND / squeeze.WAGES * (r - w.mw_up)
+    return CORP_NONIND * (r - ind) * (1 - PASS * ramp) * squeeze.WAGES / corp.PROFIT0
 
 
 def fit(w):

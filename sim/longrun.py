@@ -40,7 +40,7 @@ REAL_WAGE = (1.3, 0.8)                       # 2031년 실질 임금 상승률 �
 MATURE, TAU = 1.14, 29.5                     # 수급자 1인당 급여/평균 임금의 성숙: (1 + MATURE×(1−e^(−t/TAU))) (C, 예산정책처 경로에 맞춤)
 BASIC0 = 24.1                                # 2025년 기초연금 지출 (조원, A)
 
-DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY, e74=E9L.E74)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년), e74: E-7-4 숙련 전환 쿼터(천 명/년) (v36)
+DEFAULT = dict(tfr=None, migrate=1.0, life=1.0, nps_rate=0.13, nps_age=65, nps_return=RETURN, prod=0.0, e9=E9L.E9, e9_stay=E9L.STAY, e74=E9L.E74, e8=E9L.V.E8, stu=E9L.V.STU, stu_stay=E9L.V.STU_STAY, mar=E9L.R.MAR, f5=E9L.R.F5)   # prod: 2031년 뒤 실질 임금(생산성) 상승률에 더하는 %p (v19). e9·e9_stay: E-9 쿼터(천 명/년)·체류 상한(년), e74: E-7-4 숙련 전환 쿼터(천 명/년) (v36), e8: 계절근로 배정(천 명/년)·stu: 신규 유학생(만 명/년)·stu_stay: 졸업생 정착(%) (v39), mar: 외국인 배우자와의 혼인(천 건/년)·f5: 새 영주권(천 명/년) (v41)
 
 
 def _read(name):
@@ -101,22 +101,26 @@ def people(d, c):
     out = _roll(d, c)
     out["e9"] = E9L.path(YEARS, out["pop"], c)                # 쿼터·체류 정책으로 달라진 E-9 노동자와 정착 (2026년 제도면 0)
     if out["e9"]["settle"] is not None:
-        out = {**_roll(d, c, out["e9"]["settle"]), "e9": out["e9"]}
+        out = {**_roll(d, c, out["e9"]["settle"], out["e9"]["wives"]), "e9": out["e9"]}
     out["pop"] = out["pop"] + out["e9"]["pop"]
     return out
 
 
-def _roll(d, c, inject=None):
-    """코호트 요인법 한 벌. inject: [해, 성, 나이] 그해 들어와 머무는 사람(v36 정착 차이)."""
+def _roll(d, c, inject=None, wives=None):
+    """코호트 요인법 한 벌. inject: [해, 성, 나이] 그해 들어와 머무는 사람(v36 정착 차이).
+    wives: [해, 나이] 그중 결혼이민 아내(v41). 따로 나이 먹여 두고 출산율을 E9L.R.FERT_M배로 셈한다."""
     base_tfr = d["fert"][2040 - START].sum()
     pop = d["pop"].copy()
     out = dict(pop=[], births=[], deaths=[], age=[])
+    mig = np.zeros(AGES)                                      # v41: 코호트 안의 결혼이민 아내 차이
     for i, y in enumerate(YEARS):
         f = d["fert"][i]
         if c["tfr"] is not None:
             f = f * (1 + (c["tfr"] / base_tfr - 1) * ramp(y))
         m = d["mort"][i] * (1 + (c["life"] - 1) * ramp(y))
         births = float(f @ pop[1])
+        if wives is not None:
+            births += (E9L.R.FERT_M - 1) * float(f @ mig)
         dead = pop * np.minimum(m, 1.0)                     # 중앙 사망률 × 연앙 인구
         out["pop"].append(pop.copy())
         out["births"].append(births)
@@ -132,6 +136,8 @@ def _roll(d, c, inject=None):
         nxt += home + d["shape"] * (d["net"][i] - home.sum()) * c["migrate"]   # 외국인 순이동 (전체에 맞춘 나머지, migrate배)
         if inject is not None:
             nxt += inject[i + 1]
+        if wives is not None:
+            mig = np.r_[0.0, (mig * (1 - np.minimum(m[1], 1.0)))[:-1]] + wives[i + 1]
         pop = np.maximum(nxt, 0)
     out["pop"] = np.array(out["pop"])                         # [해, 성, 나이]
     return out

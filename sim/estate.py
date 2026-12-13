@@ -175,8 +175,8 @@ def year(w):
     price = w.price.copy()
     pol = taxes(w, w.policy.jongbu, price, yr)
     law26 = taxes(w, "2026", price, yr, False)
-    w.tax_year = pol[0] + pol[1]
-    w.tax_gap = w.tax_year - (law26[0] + law26[1])               # 법을 바꿔 생긴 몫
+    w.hold_year = pol[0] + pol[1]                                 # 보유세 (w.tax_year는 소득세라 이름을 나눔, v32)
+    w.tax_gap = w.hold_year - (law26[0] + law26[1])               # 법을 바꿔 생긴 몫
     w.tax_split = pol, law26
     worth = np.where(w.tenure == OWN, w.value * price[w.region], 0.0) + np.bincount(w.lord[w.lord >= 0], weights=(w.unit_value * price[w.region])[w.lord >= 0], minlength=w.n)
     w.dtau_i = np.divide(w.tax_gap, worth, out=np.zeros(w.n), where=worth > 0)
@@ -185,7 +185,7 @@ def year(w):
         w.dtau[k] = w.tax_gap[one].sum() / max(worth[one].sum(), 1e-9)
         many = (w.region == k) & (w.units > 0)
         w.dtau_add[k] = w.tax_gap[many].sum() / max(worth[many].sum(), 1e-9)
-    w.hold_cut = (w.tax_year - (w.T0[0] + w.T0[1])) / 12
+    w.hold_cut = (w.hold_year - (w.T0[0] + w.T0[1])) / 12
 
 
 def pay(w):
