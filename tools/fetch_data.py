@@ -445,6 +445,147 @@ def rone(key):
             record(f"rone_{job['name']}", job["what"], f"R-ONE {job['STATBL_ID']}", error=str(e))
 
 
+# ── 다른 사이트 키 (add_key.bat으로 넣은 것) ───────────────
+
+EXTRA = {"dart": ("OpenDART", ["dart", "다트", "전자공시", "금감원", "금융감독원"]),
+         "opinet": ("오피넷", ["오피넷", "opinet", "유가", "석유"]),
+         "fiscal": ("열린재정", ["열린재정", "재정", "fiscal"])}
+
+
+def extra_key(keys, what):
+    """add_key로 넣은 키 중 이름에 힌트가 들어간 것."""
+    hints = EXTRA[what][1]
+    for name, v in keys.get("extra", {}).items():
+        url = keys.get("extra_sites", {}).get(name, "")
+        if v and any(h.lower() in (name + " " + url).lower() for h in hints):
+            return v
+    return ""
+
+
+# ── OpenDART (기업 실적) ─────────────────────────────────
+
+DART_ACCOUNTS = {"매출액", "영업이익", "법인세차감전 순이익", "당기순이익", "자산총계", "부채총계", "자본총계"}
+
+
+def dart(key):
+    import io
+    import zipfile
+    print("\n[OpenDART 상장사 실적]")
+    src = "OpenDART fnlttMultiAcnt (사업보고서 주요계정)"
+    try:
+        url = "https://opendart.fss.or.kr/api/corpCode.xml?" + urllib.parse.urlencode({"crtfc_key": key})
+        req = urllib.request.Request(url, headers={"User-Agent": "korea-simz-fetch/1.0"})
+        with urllib.request.urlopen(req, timeout=120, context=CTX) as r:
+            blob = r.read()
+        if not blob.startswith(b"PK"):
+            raise RuntimeError("회사 목록 대신 오류: " + blob[:200].decode("utf-8", "replace"))
+        root = ET.fromstring(zipfile.ZipFile(io.BytesIO(blob)).read("CORPCODE.xml"))
+        listed = {c.findtext("corp_code"): (c.findtext("corp_name"), c.findtext("stock_code").strip())
+                  for c in root.iter("list") if (c.findtext("stock_code") or "").strip()}
+        codes = sorted(listed)
+        print(f"  상장사 {len(codes):,}곳")
+        rows = []
+        for year in range(SOURCES["dart"]["from"], dt.date.today().year):
+            for i in range(0, len(codes), 100):
+                q = urllib.parse.urlencode({"crtfc_key": key, "corp_code": ",".join(codes[i:i + 100]),
+                                            "bsns_year": year, "reprt_code": "11011"})
+                data = json.loads(get("https://opendart.fss.or.kr/api/fnlttMultiAcnt.json?" + q, wait=0.1))
+                if data.get("status") == "013":                 # 자료 없음
+                    continue
+                if data.get("status") != "000":
+                    raise RuntimeError(f"{data.get('status')} {data.get('message')}")
+                for x in data.get("list", []):
+                    if x.get("account_nm") in DART_ACCOUNTS:
+                        rows.append({"year": year, "corp_code": x.get("corp_code"), "name": listed.get(x.get("corp_code"), ("",))[0],
+                                     "stock_code": x.get("stock_code"), "fs": x.get("fs_div"), "account": x.get("account_nm"),
+                                     "amount": (x.get("thstrm_amount") or "").replace(",", "")})
+            print(f"  {year}년 끝 (누적 {len(rows):,}행)".ljust(40), end="\r")
+        print()
+        path = save_csv("dart_accounts", rows, ["year", "corp_code", "name", "stock_code", "fs", "account", "amount"])
+        record("dart_accounts", "상장사 사업보고서 주요계정 (원, CFS 연결·OFS 별도)", src, rows, path)
+        # 해마다 합계: 연결(CFS)이 있으면 연결, 없으면 별도
+        pick = {}
+        for r in rows:
+            k = (r["year"], r["corp_code"], r["account"])
+            if r["fs"] == "CFS" or k not in pick:
+                pick[k] = r
+        tot = {}
+        for (year, code, acc), r in pick.items():
+            try:
+                v = float(r["amount"])
+            except ValueError:
+                continue
+            t = tot.setdefault((year, acc), {"year": year, "account": acc, "firms": 0, "sum_jo": 0.0, "chip_jo": 0.0})
+            t["firms"] += 1
+            t["sum_jo"] += v / 1e12
+            if r["stock_code"] in ("005930", "000660"):         # 삼성전자, SK하이닉스
+                t["chip_jo"] += v / 1e12
+        table = [dict(t, sum_jo=round(t["sum_jo"], 2), chip_jo=round(t["chip_jo"], 2)) for t in sorted(tot.values(), key=lambda t: (t["year"], t["account"]))]
+        record("dart_totals", "상장사 합계 (조원) 와 반도체 2곳 몫 (corp.py 이익 경기)", src, table,
+               save_csv("dart_totals", table, ["year", "account", "firms", "sum_jo", "chip_jo"]))
+    except Exception as e:
+        print()
+        record("dart_accounts", "상장사 주요계정", src, error=str(e))
+
+
+# ── 오피넷 (오늘 기름값, 실행할 때마다 쌓음) ─────────────────
+
+def opinet(key):
+    print("\n[오피넷 주유소 평균가격]")
+    path = OUT / "opinet_daily.csv"
+    old = list(csv.DictReader(open(path, encoding="utf-8-sig"))) if path.exists() else []
+    seen = {(r["date"], r["area"], r["prodcd"]) for r in old}
+    new = []
+    try:
+        data = json.loads(get("https://www.opinet.co.kr/api/avgAllPrice.do?" + urllib.parse.urlencode({"out": "json", "certkey": key})))
+        for x in data["RESULT"]["OIL"]:
+            new.append({"date": x.get("TRADE_DT"), "area": "00", "area_nm": "전국", "prodcd": x.get("PRODCD"),
+                        "prodnm": x.get("PRODNM"), "price": x.get("PRICE")})
+        data = json.loads(get("https://www.opinet.co.kr/api/avgSidoPrice.do?" + urllib.parse.urlencode({"out": "json", "certkey": key})))
+        day = new[0]["date"] if new else dt.date.today().strftime("%Y%m%d")
+        for x in data["RESULT"]["OIL"]:
+            new.append({"date": day, "area": x.get("SIDOCD"), "area_nm": x.get("SIDONM"), "prodcd": x.get("PRODCD"),
+                        "prodnm": "", "price": x.get("PRICE")})
+        rows = old + [r for r in new if (r["date"], r["area"], r["prodcd"]) not in seen]
+        rows.sort(key=lambda r: (r["date"], r["area"], r["prodcd"]))
+        record("opinet_daily", "주유소 평균가격 (원/리터, 실행한 날마다 쌓임, oil.py)", "오피넷 avgAllPrice·avgSidoPrice",
+               rows, save_csv("opinet_daily", rows, ["date", "area", "area_nm", "prodcd", "prodnm", "price"]))
+    except Exception as e:
+        record("opinet_daily", "주유소 평균가격", "오피넷", error=str(e))
+
+
+# ── 열린재정 (국세 월별, 국가채무 월별) ─────────────────────
+
+def fiscal_rows(key, api, **p):
+    rows, page = [], 1
+    while True:
+        q = urllib.parse.urlencode(dict(Key=key, Type="xml", pIndex=page, pSize=1000, **p))
+        root = ET.fromstring(get(f"https://openapi.openfiscaldata.go.kr/{api}?{q}", wait=0.2))
+        code = root.findtext("./head/RESULT/CODE") or root.findtext("./RESULT/CODE") or root.findtext("./CODE")
+        if code == "INFO-200":
+            return rows
+        if code != "INFO-000":
+            msg = root.findtext("./head/RESULT/MESSAGE") or root.findtext("./RESULT/MESSAGE") or root.findtext("./MESSAGE")
+            raise RuntimeError(f"{code} {msg}")
+        got = [{f.tag: (f.text or "").strip() for f in row} for row in root.findall("./row")]
+        rows += got
+        if len(rows) >= int(root.findtext("./head/list_total_count") or 0) or not got:
+            return rows
+        page += 1
+
+
+def fiscal(key):
+    print("\n[열린재정]")
+    for job in SOURCES["fiscal"]:
+        try:
+            rows = []
+            for year in range(job["from"], dt.date.today().year + 1):
+                rows += fiscal_rows(key, job["api"], OJ_YY=year)
+            record(f"fiscal_{job['name']}", job["what"], f"열린재정 {job['api']}", rows, save_csv(f"fiscal_{job['name']}", rows))
+        except Exception as e:
+            record(f"fiscal_{job['name']}", job["what"], f"열린재정 {job['api']}", error=str(e))
+
+
 # ── 실행 ─────────────────────────────────────────────
 
 def main():
@@ -454,7 +595,7 @@ def main():
     except Exception:
         pass
     ap = argparse.ArgumentParser(description="공공 API 자료 받기")
-    ap.add_argument("what", nargs="*", help="받을 곳: ecos kosis apt rone (안 쓰면 모두)")
+    ap.add_argument("what", nargs="*", help="받을 곳: ecos kosis apt rone dart opinet fiscal (안 쓰면 모두)")
     ap.add_argument("--all-korea", action="store_true", help="실거래가를 전국으로 (기본 서울)")
     ap.add_argument("--months", type=int, default=SOURCES["apt"]["months"], help="실거래가 몇 달")
     ap.add_argument("--find", help="KOSIS 통계표 찾기 (검색어)")
@@ -467,10 +608,10 @@ def main():
         CTX = ssl._create_unverified_context()
     if a.add_key or a.list_keys:
         return add_key() if a.add_key else list_keys()
-    what = a.what or ["ecos", "kosis", "apt", "rone"]
-    if set(what) - set(NEED):
-        ap.error(f"모르는 이름: {', '.join(set(what) - set(NEED))} (ecos kosis apt rone 중에서)")
-    keys = load_keys(["kosis"] if a.find else sorted({NEED[w] for w in what}), reset=a.keys)
+    what = a.what or ["ecos", "kosis", "apt", "rone", "dart", "opinet", "fiscal"]
+    if set(what) - set(NEED) - set(EXTRA):
+        ap.error(f"모르는 이름: {', '.join(set(what) - set(NEED) - set(EXTRA))} (ecos kosis apt rone dart opinet fiscal 중에서)")
+    keys = load_keys(["kosis"] if a.find else sorted({NEED[w] for w in what if w in NEED}), reset=a.keys)
     if a.find:
         if not keys.get("kosis"):
             return print("KOSIS 키가 있어야 찾을 수 있어요.")
@@ -481,9 +622,10 @@ def main():
     if old.exists():
         manifest.update(json.loads(old.read_text(encoding="utf-8")))
     for w in what:
-        k = keys.get(NEED[w])
+        k = keys.get(NEED[w]) if w in NEED else extra_key(keys, w)
         if not k:
-            print(f"\n[{w}] 키가 없어 건너뜀 ({NAMES[NEED[w]]})")
+            need = NAMES[NEED[w]] if w in NEED else f"add_key.bat으로 '{EXTRA[w][0]}' 이름으로 넣어 주세요"
+            print(f"\n[{w}] 키가 없어 건너뜀 ({need})")
             continue
         if w == "apt":
             apt(k, a.all_korea, a.months)

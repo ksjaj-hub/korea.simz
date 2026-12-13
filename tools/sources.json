@@ -101,5 +101,23 @@
         "DTACYCLE_CD": "MM"
       }
     ]
-  }
+  },
+  "dart": {
+    "_note": "OpenDART 사업보고서 주요계정, 상장사 전체. 2015년부터 있음. 해마다 약 30번 호출(하루 2만 번 한도).",
+    "from": 2015
+  },
+  "fiscal": [
+    {
+      "name": "national_tax",
+      "what": "국세수입 세목별 월별 (분기 봉인 국세 1~6월 채점, tax.py)",
+      "api": "IncomeTax",
+      "from": 2014
+    },
+    {
+      "name": "debt_month",
+      "what": "월별 국가채무 중앙정부 (future.py 국가채무)",
+      "api": "GovernmentDebtMonth",
+      "from": 2014
+    }
+  ]
 }
