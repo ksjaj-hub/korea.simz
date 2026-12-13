@@ -2,7 +2,7 @@
 import numpy as np
 from base import OLD, dice
 from government import GOV, HOME
-import industry, labor
+import industry, labor, squeeze
 
 BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
 PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
@@ -71,7 +71,7 @@ def step(w):
     seats = w.seats
     extra = 0.0
     if w.policy.labor != "off":                                  # 인건비가 오른 회사는 필요한 사람 수(target)로 1년에 걸쳐 줄인다
-        seats = w.target * w.fw_seat                             # 외국인 노동자가 늘면 함께 일할 내국인 자리도 조금 는다 (foreign.py)
+        seats = w.target * w.fw_seat * squeeze.jobs(w)           # 외국인 노동자가 늘면 함께 일할 내국인 자리도 조금 는다 (foreign.py). 회사가 떠안은 비용만큼 덜 쓴다 (v34)
         filled = np.bincount(w.firm[w.firm >= 0], minlength=len(f))
         extra = (np.maximum(0, filled - seats) / np.maximum(filled, 1) / 12)[at]
     k = r.okun if w.policy.labor != "off" else 1.0               # 오쿤 계수에 맞춘 반응 크기 (labor_check.py)
