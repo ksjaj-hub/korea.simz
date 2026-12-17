@@ -1,6 +1,7 @@
 """백테스트: 매년 실제 한국에서 다시 출발해 1년 뒤 집값을 맞힌다. 변수를 켜고 꺼서 무엇이 도움이 되는지 본다.
 변수 고르기는 2004~2015년으로만 하고, 고른 다음에 시험을 본다."""
 from itertools import combinations
+import sys
 import numpy as np
 from base import Policy, Rule, load
 from korea import run
@@ -13,13 +14,14 @@ homes = load()
 SEOUL_SHARE = float((homes["region"] == 0).mean())
 
 
-def guess(year, names, seeds):
+def guess(year, names, seeds, variables=ALL, sample=None):
     """켠 변수로 1년을 돌린 (전국 집값 변화율, 서울 - 전국 차이). 나라 여러 개의 평균 (%)."""
-    on = [ALL[n] for n in names]
+    sample = homes if sample is None else sample
+    on = [variables[n] for n in names]
     out = []
     for s in seeds:
-        w = run(homes, 12, s, Policy(auto_rate=False), Rule(), year=year, outside=on)
-        begin = run(homes, 0, s, Policy(auto_rate=False), Rule(), year=year, outside=on).price
+        w = run(sample, 12, s, Policy(auto_rate=False), Rule(), year=year, outside=on)
+        begin = run(sample, 0, s, Policy(auto_rate=False), Rule(), year=year, outside=on).price
         out.append(w.price * w.unit / begin - 1)
     seoul, rest = np.mean(out, 0) * 100
     korea = SEOUL_SHARE * seoul + (1 - SEOUL_SHARE) * rest
@@ -34,7 +36,91 @@ def error(a, b):
     return float(np.abs(np.asarray(a) - b).mean())
 
 
+def v32_year(year, historical=False, trades=False, participation=False, buyers=False):
+    """v32에서 이미 고른 조합을 고정한다. 전체 탐색의 변수 목록은 건드리지 않는다."""
+    from variables import pipeline
+    names = ("금리", "대출규제", "가격수준", "분위기", "공급예정")
+    sample = homes
+    if historical:
+        from renewal_risk import loan_homes, normal_demand
+        sample = loan_homes(homes, align=False)
+        sample["search_scale"] = normal_demand(homes, year) / normal_demand(sample, year)
+    variables = {**ALL, "공급예정": pipeline}
+    if trades:
+        from variables import volume
+        variables["거래량"] = volume
+        names += ("거래량",)
+    if participation:
+        from variables import participation as market
+        variables["매수참여"] = market
+        names += ("매수참여",)
+    if buyers:
+        from variables import buyers as purpose
+        variables["매수목적"] = purpose
+        names += ("매수목적",)
+    return guess(year, names, FRESH, variables, sample)
+
+
+def base_term_homes(sample):
+    """기본 자산과 매수 참여율을 보존하고 실제 모형의 보증금 한도에서 대출을 나눈다."""
+    import loans
+    result = loans.split(dict(sample, survey_deposit=run(sample, 0).deposit))
+    del result["survey_deposit"]
+    return dict(result, contract_terms=np.array(True))
+
+
+def init_homes(mode):
+    global homes
+    if mode in ("default", "historical"):
+        return
+    if mode == "base_terms":
+        homes = base_term_homes(homes)
+        return
+    from renewal_risk import survey_homes, loan_homes
+    homes = survey_homes(homes) if mode == "survey" else loan_homes(homes, align=mode in ("aligned", "terms"))
+    if mode == "terms":
+        homes["contract_terms"] = np.array(True)
+
+
+def score_v32(mode="default", trades=False, participation=False, buyers=False):
+    from multiprocessing import Pool
+    years = [*STUDY, *EXAM]
+    from functools import partial
+    calculate = partial(v32_year, historical=mode == "historical", trades=trades, participation=participation, buyers=buyers)
+    with Pool(3, initializer=init_homes, initargs=(mode,)) as pool:
+        pred = []
+        for year, (national, _) in zip(years, pool.imap(calculate, years)):
+            pred.append(national)
+            print(f"{year} 실제 {grew(year):+.6f} 모형 {national:+.6f}", flush=True)
+    real = np.array([grew(y) for y in years])
+    diff = np.abs(pred - real)
+    n = len(STUDY)
+    if participation or buyers:
+        print(f"2021년 제외 21년 {diff[np.array(years) != 2021].mean():.6f}%p")
+    print(f"v32 고정 조합, 시드 101~130. 공부 {diff[:n].mean():.6f}, 시험 {diff[n:].mean():.6f}, 22년 {diff.mean():.6f}%p")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--v32"]:
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--v32", action="store_true")
+        parser.add_argument("--homes", choices=("default", "survey", "split", "aligned", "historical", "terms", "base_terms"), default="default")
+        parser.add_argument("--trades", action="store_true", help="전년 9월까지의 지역별 주택 매매 건수 반영")
+        parser.add_argument("--participation", action="store_true", help="지역별 주택 재고와 개인 매수로 탐색 참여율 조정")
+        parser.add_argument("--buyers", action="store_true", help="생애최초·재진입·갈아타기·투자 구분")
+        args = parser.parse_args()
+        mode = args.homes
+        if args.trades:
+            print("지역별 매매 거래량 적용", flush=True)
+        if mode != "default":
+            print("가구 자료", mode, flush=True)
+        if args.participation:
+            print("지역별 매수 참여율 적용", flush=True)
+        if args.buyers:
+            print("매수 목적 분리", flush=True)
+        score_v32(mode, args.trades, args.participation, args.buyers)
+        sys.exit()
     real = {p: np.array([grew(y) for y in p]) for p in (STUDY, EXAM)}
     sets = [c for k in range(len(ALL) + 1) for c in combinations(ALL, k)]
     from multiprocessing import Pool                             # 조합마다 따로 계산해 코어 여러 개에 나눈다 (결과는 같다)

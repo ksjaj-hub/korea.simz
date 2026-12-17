@@ -32,13 +32,19 @@
 - 공동주택 공시가격 현실화율 69%(2020년 수준 동결) B
 """
 import numpy as np
-from base import OWN, JEONSE, SEOUL, dice
-import deal, stocks
+from base import OWN, JEONSE, RENT, SEOUL, dice
+import deal, stocks, loans
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
 EXTRA = 0.34                # 집주인 1가구당 더 가진 집 (1.34호 - 1, A)
 JR = (0.51, 0.68)           # 전세가율 (서울 A, 그 외 D)
 CV = (4.7, 5.3)             # 전월세전환율 % (A)
+RENT_PART = 0.10            # 새 전세금 중 월세로 바꿀 몫 (추정 D, 한국은행 금융안정보고서 2025.12 그림 Ⅱ-1-10 아파트 가정)
+# 2025년 서울 아파트 갱신, 종전 월세 공란을 0원으로 간주한 추정 D. tools/rent_renewals.py
+RENT_TYPES = ("keep", "cut", "raise")
+RENT_COUNTS = (2887, 941, 1570)
+CUT_SHARE = 0.20            # 감액형 종전 보증금 대비 감액률 중앙값
+RAISE_SHARE = 0.075598      # 증액형 환산 임대료 증가분 중 보증금 증가분의 몫 중앙값 (연 4.7% 가정)
 JB = 1.6                    # 전환율이 오를 때 전세금이 내리는 정도 (C, v14까지 0.8). v43: JB·PASS·JSPEED 27조합 중 전세 백테스트 공부 구간(2004~2015) 오차가 작고
                             # 금리 +2.5%p 실험이 부동산원 주택종합 전세 2022-01→2024-01(서울 −11.4%, 그 외 −10.1%)과 2%p 안에 드는 것 (jeonse_backtest.py grid)
 PASS = 0.25                 # 대출금리 1%p 변화 중 전환율로 가는 몫 (v43, C. v14까지 1. 위 JB 설명)
@@ -77,6 +83,11 @@ def setup(w):
     w.supply_extra, w.built, w.built_step = np.zeros(2), np.zeros(2), np.zeros(2)
     w.hold_extra = w.hold_gap = w.tax_flow = 0.0
     w.reverse = w.stuck = 0.0
+    w.switched = 0                               # 누적 전환 계약 수 (모형 안 건수)
+    w.first_rents = 0.0                          # 전환 계약의 첫 월세 합계 (계약당 한 번)
+    w.rent_stats = np.zeros((3, 3))             # 유형별 계약 수, 보증금 증감 합, 첫 월세 합
+    w.rent_skipped = 0                          # 유지·증액 단독 실험에서 월세가 양수가 될 수 없는 계약
+    w.converted = np.zeros(n, bool)              # 전환된 월세 계약을 지금 가진 가구
     w.dtau = np.zeros(2)                          # 집 한 채 살 때 보유세 차이 (집값 대비, 연)
     w.dtau_add = np.zeros(2)                      # 다주택자가 집을 하나 더 가질 때 보유세 차이 (다주택자 평균, 집값 대비, 연)
     w.dtau_i = np.zeros(n)                        # 집마다 보유세 차이 (집값 대비, 연)
@@ -201,6 +212,63 @@ def pay(w):
     return None, None
 
 
+def seoul_terms(w, t, full):
+    """서울 세 유형 실험. 전세로 갱신할 금액(full) 안에서 보증금과 월세를 나눈다."""
+    method = w.policy.rent_method
+    if w.policy.rent_area != "seoul" or method not in ("mix", *RENT_TYPES):
+        raise ValueError("세 유형 실험은 rent_area=seoul에서 mix, keep, cut, raise 중 하나를 사용합니다")
+    old = w.deposit[t]
+    if method == "mix":
+        pick = dice(w.seed, w.month, 251, t) * sum(RENT_COUNTS)
+        kind = np.searchsorted(np.cumsum(RENT_COUNTS), pick, side="right")
+        # 전세금이 오르지 않으면 보증금을 낮춰야 월세가 생긴다 (추정).
+        kind[full <= old] = 1
+    else:
+        kind = np.full(len(t), RENT_TYPES.index(method))
+    return np.choose(kind, (old, np.minimum(old, full) * (1 - CUT_SHARE),
+                            old + (full - old) * RAISE_SHARE))
+
+
+def convert(w, i, new, cv):
+    """재계약 전세금의 일부를 월세로 바꾸고 정산할 보증금을 낮춘다. 역전세 판정은 이미 끝난 뒤다."""
+    if not 0 <= w.policy.rent_switch <= 1:
+        raise ValueError("rent_switch는 0~1 사이의 확률이어야 합니다")
+    # 기존 시장 전환율과 갱신 때 법정 상한 중 낮은 값 (주택임대차보호법 제7조의2, 시행령 제9조)
+    annual = np.clip(cv, 0, min(10.0, w.rate + 2.0))
+    take = (dice(w.seed, w.month, 250, i) < w.policy.rent_switch) & (new > 0) & (annual[w.region[i]] > 0)
+    if w.policy.rent_area == "seoul":
+        take &= w.region[i] == SEOUL
+    elif w.policy.rent_area != "all":
+        raise ValueError("rent_area는 all 또는 seoul이어야 합니다")
+    t = i[take]
+    if w.policy.rent_method == "fixed":
+        part = new[take] * RENT_PART
+        new[take] -= part
+        deposit = new[take]
+    else:
+        full = new[take]
+        deposit = seoul_terms(w, t, full)
+        # 유지·증액만 선택하면 조건을 만족하지 못한 집은 전세로 갱신한다.
+        ok = (deposit < full) & (w.deposit[t] > 0)
+        w.rent_skipped += int((~ok).sum())
+        deposit, part = deposit[ok], (full - deposit)[ok]
+        t = t[ok]
+        new[np.flatnonzero(take)[ok]] = deposit
+    k = w.region[t]
+    # 가계가 이번 달 지역 월세지수를 한 번 곱하므로 계약 시점의 지수를 먼저 나눈다.
+    rent = part * annual[k] / 1200
+    # 선택한 방식과 무관하게 실제로 정산할 보증금과 종전 보증금의 차이로 분류한다.
+    change = deposit - w.deposit[t]
+    kind = np.select([change < 0, change > 0], [1, 2], default=0)
+    for col, weights in enumerate((None, change, rent)):
+        w.rent_stats[:, col] += np.bincount(kind, weights=weights, minlength=3)
+    w.first_rents += rent.sum()
+    w.rent_usual[t] = rent / w.rent_level[k]
+    w.tenure[t] = RENT
+    w.converted[t] = True
+    w.switched += len(t)
+
+
 def step(w):
     """housing.step 다음, 가계보다 먼저. 전세 재계약과 보유세."""
     w.tax_flow = 0.0
@@ -211,24 +279,37 @@ def step(w):
     cv = np.array(CV) + PASS * (w.loan_rate - w.jl0)
     w.built += w.built_step
     w.J += JSPEED * (rent_goal(w) * (np.array(CV) / cv) ** JB - w.J)
-    # 재계약 (전세, 매달 1/24)
-    i = np.flatnonzero((w.tenure == JEONSE) & (dice(w.seed, w.month, 150, w.ids) < 1 / 24))
+    # 재계약: 계약 실험에서는 만기일에, 기존 방식은 매달 1/24 확률로 갱신.
+    due = w.lease_renewing if hasattr(w, "contract_terms") else dice(w.seed, w.month, 150, w.ids) < 1 / 24
+    i = np.flatnonzero((w.tenure == JEONSE) & due)
     new = w.jbase[i] * w.J[w.region[i]]
-    diff = new - w.deposit[i]
     # 역전세: 새 전세금이 2년 전 계약보다 낮은 재계약의 몫. 모형 금액은 전망대로 오르는 경로에 견준 값이라, 실제 돈으로는
     # 2년 전 계약이 그동안의 물가(TREND)만큼 덜 오른 것으로 보고 비교한다
     w.reverse = float((new * (1 + TREND) ** 2 < w.deposit[i]).mean() * 100) if len(i) else 0.0
+    if w.policy.rent_switch:
+        convert(w, i, new, cv)
+    diff = new - w.deposit[i]
     up = diff > 0
     # 오르면: 세입자가 현금으로, 모자라면 전세대출
     a = i[up]
     stocks.cover(w, a, diff[up])                   # 주식이 있으면 먼저 판다 (v16)
     borrow = np.maximum(0, diff[up] - w.cash[a])
     w.cash[a] += borrow - diff[up]
+    if hasattr(w, "jeonse_loan"):
+        w.jeonse_loan[a] += borrow
     w.debt[a] += borrow
     w.bank_flow += borrow.sum()
     # 내리면: 집주인이 돌려준다
     d = i[~up]
+    if hasattr(w, "renewed"):
+        w.renewed[i] = True
+        w.renewal_loans[a] += borrow
+        w.refunds[d] -= diff[~up]
     w.cash[d] -= diff[~up]
+    if hasattr(w, "jeonse_loan"):
+        if hasattr(w, "renewal_paid"):
+            w.renewal_paid[d] += np.minimum(-diff[~up], w.jeonse_loan[d])
+        loans.settle(w, d, -diff[~up])
     w.deposit[i] = new
     w.deposit_flow -= diff.sum()
     inside = w.lord[i] >= 0
@@ -244,6 +325,8 @@ def step(w):
     if extra is not None:
         stocks.cover(w, None, extra)
         short = np.maximum(0, extra - np.maximum(w.cash, 0))     # 현금이 모자라면 나머지는 빚
+        if hasattr(w, "other_loan"):
+            w.other_loan += short
         w.debt += short
         w.bank_flow += short.sum()
         w.cash += short - extra
@@ -268,6 +351,8 @@ def owe(w, who):
     who = np.unique(np.atleast_1d(who))
     stocks.cover(w, who)
     short = np.maximum(0, -w.cash[who])
+    if hasattr(w, "other_loan"):
+        w.other_loan[who] += short
     w.debt[who] += short
     w.cash[who] += short
     w.bank_flow += short.sum()
@@ -277,6 +362,8 @@ def sell_unit(w, j, t, v, loan):
     """세입자 j가 다주택자 L이 t에게 세 놓은 집을 v에 산다. t는 j가 살던 셋집으로 옮기고 보증금·계약은 그대로 가져간다."""
     L, lj, dt, dj = w.lord[t], w.lord[j], w.deposit[t], w.deposit[j]
     w.cash[j] += dj + loan - v
+    if hasattr(w, "jeonse_loan"):
+        loans.purchase(w, j, dj, loan)
     w.debt[j] += loan
     w.bank_flow += loan
     w.cash[L] += v - dt                          # 판 돈에서 t의 보증금을 돌려준다
@@ -299,6 +386,7 @@ def sell_unit(w, j, t, v, loan):
     w.ubasis[j] = 0.0
     w.deposit[j] = 0.0
     w.tenure[j], w.rent_usual[j], w.first[j] = OWN, 0.0, False
+    w.converted[j] = False
     owe(w, [L] + ([lj] if lj >= 0 and j != t else []))
     w.moved += [j]
     w.trades += 1
@@ -314,13 +402,17 @@ def gap(w, k, seller, worth, stock):
     jr = JR[k]
     mood = np.exp(r.hope * w.hope - r.fear * np.maximum(w.worry, 0) - r.rate * (w.loan_rate - 5.51 + 100 * w.dtau_add[k]))
     inv = np.flatnonzero((w.tenure == OWN) & (w.region == k) & ~w.jobless & (w.late == 0) & (dice(w.seed, w.month, 33, w.ids) < r.gap * mood * w.price[k] ** -r.pull))
+    if hasattr(w, "buy_count"):
+        from variables import buyers
+        inv = inv[~w.bought[inv] & ~np.isin(inv, seller)]
     if len(inv) == 0:
         return 0.0
     power = 0.9 * (w.cash[inv] + stocks.value(w)[inv])
     able = float(np.searchsorted(stock, power / (1 - jr), side="right").sum() / len(stock))
     free = np.ones(len(inv), bool)
     for s, v in zip(seller, worth):
-        dep = min(jr * v, v - min(w.debt[s], v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
+        secured = w.mortgage[s] if hasattr(w, "mortgage") else w.debt[s]
+        dep = min(jr * v, v - min(secured, v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
         ok = np.flatnonzero(free & (power >= v - dep + deal.acq_more(w, v, inv, s)) & (inv != s))   # 취득세를 더 내야 하면 (v22)
         if len(ok) == 0:
             continue
@@ -328,7 +420,7 @@ def gap(w, k, seller, worth, stock):
         free[x] = False
         I = inv[x]
         deal.trade(w, I, s, v, s, 2)             # 거래세 (v22)
-        repay = min(w.debt[s], v)
+        repay = loans.sale(w, s, v)
         w.cash[s] += v - repay - dep
         w.debt[s] -= repay
         w.bank_flow -= repay
@@ -339,10 +431,15 @@ def gap(w, k, seller, worth, stock):
         w.unit_value[s], w.value[s] = w.value[s], 0.0
         w.ubasis[s], w.ugot[s], w.basis[s] = v, w.month, 0.0      # 산 값과 산 달 (v22)
         w.tenure[s], w.deposit[s], w.lord[s] = JEONSE, dep, I
+        if hasattr(w, "contract_terms"):
+            import contracts
+            contracts.new_lease(w, s)
         w.jbase[s] = dep / w.J[k]
         w.deposit_flow -= dep
         w.late[s] = 0
         w.moved += [s]
         w.trades += 1
         w.gap_trades += 1
+        if hasattr(w, "buy_count"):
+            buyers.record(w, I, k, buyers.INVEST, v, 0.)
     return able

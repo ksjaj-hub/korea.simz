@@ -21,6 +21,9 @@
       python3 lab.py edu_credit=15 edu_voucher=10 edu_who=half   (v29: 초중고 학원비 세액공제율 %, 교육 바우처 학생 1명 월 만원, 대상 low50·half·all)
       python3 lab.py ctax=50000 cback=equal ets=2 auction=10   (v31: 탄소세 원/톤, 탄소배당 none·equal, 배출권 값 배수, 발전 유상할당 %p)
       python3 lab.py elec=10 scenario=grain_up   (v23: 전기요금 변화 %. 소득 분위별 소비는 그 집 물가로 나눈 실제 양)
+      python3 lab.py rent_switch=0.078 rent_area=seoul rent_method=mix  (서울 세 유형 혼합, keep 유지·cut 감액·raise 증액 단독 선택 가능)
+      python3 lab.py rent_switch=0.078 rent_area=seoul   (2025년 서울 아파트 자료로 추정, 서울만 적용)
+      python3 lab.py rent_switch=0.2   (전세 재계약의 20%를 보증부 월세로 바꾸는 추정 시나리오)
       (쓰지 않은 값은 기준값. JSON으로 결과를 낸다)
 """
 import json, sys
@@ -31,15 +34,15 @@ from korea import build, crowd, retax, step
 import commodity, estate, industry, oil, seasonal, stocks
 
 BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
-            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=80.0, e9_stay=4.83, e8=109.1, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
+            supply=0.0, rent_switch=0.0, rent_area="all", rent_method="fixed", jongbu="2026", prop_x=1.0, gap="ban", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=80.0, e9_stay=4.83, e8=109.1, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
+POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "rent_switch", "rent_area", "rent_method", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
 REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher", "edu_credit", "edu_voucher", "cback")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
 SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut", "co2")
 ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
 
 
-def world(homes, seed, c, months=24, rule=None):
+def world(homes, seed, c, months=24, rule=None, observe=None):
     """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다. rule은 민감도 분석이 흔드는 행동 규칙."""
     w = build(homes, seed, None, rule, None)
     if not c["auto"]:
@@ -60,21 +63,33 @@ def world(homes, seed, c, months=24, rule=None):
     w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
                        tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
                        aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
-                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"], e9=c["e9"], e9_stay=c["e9_stay"], e8=c["e8"],
+                       supply=c["supply"], rent_switch=c.get("rent_switch", 0.0), rent_area=c.get("rent_area", "all"), rent_method=c.get("rent_method", "fixed"), jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"], e9=c["e9"], e9_stay=c["e9_stay"], e8=c["e8"],
                        edu_credit=c["edu_credit"], edu_voucher=c["edu_voucher"], edu_who=c["edu_who"], ctax=c["ctax"], ets_x=c["ets"], auction=c["auction"], cback=c["cback"])
     if any(c[k] != BASE[k] for k in REBUILD):
         retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
     if any(c[k] != BASE[k] for k in ESTATE):
         estate.reset(w)                                  # 입주 물량과 그해 보유세 (v14)
     tenure, rank = w.tenure.copy(), w.rank.copy()
+    if observe is not None:
+        observe(w)  # 첫 달 전 집단을 고정한다. 화면 기본 실험의 출력은 바꾸지 않는다.
     for _ in range(months):
         step(w)
+        if observe is not None:
+            observe(w)
     worth = w.cash + stocks.value(w) + w.deposit + w.value * w.price[w.region] - w.debt
     groups = [rank == g for g in range(5)] + [tenure == g for g in range(3)]   # 소득 5분위, 점유 형태 3 (시작할 때 기준)
-    return dict(series={k: [float(v) for v in (x[k] for x in w.log)] for k in SERIES},
+    # 전환이 없는 기존 기준 파일에는 0으로만 된 열을 추가하지 않는다.
+    keys = SERIES + ("switched",) if w.policy.rent_switch else SERIES
+    result = dict(series={k: [float(v) for v in (x[k] for x in w.log)] for k in keys},
                 spent=[float(w.spent_real[g].sum()) for g in groups], worth=[float(worth[g].sum()) for g in groups],
                 homes=[int(g.sum()) for g in groups], **({"foreign": [w.fw_n, w.fw_out]} if w.fw_n or w.fw_out else {}),   # 외국인 노동자는 정책을 바꿨을 때만 (기준 세계 파일은 그대로)
                 **({"seasonal": [float(w.s8 / 1e4), float(w.s8_food * 100), float(w.s8_out), float(seasonal.cpi(w) * 100)]} if w.s8 else {}))   # 계절근로(v40): 일손(만 명), 국산 농산물 값(%), 생산(GDP %), 물가(%p)
+    if w.policy.rent_switch:
+        result["first_rents"] = float(w.first_rents)
+        result["contracts"] = w.switched
+        result["rent_stats"] = w.rent_stats.tolist()
+        result["rent_skipped"] = w.rent_skipped * w.scale
+    return result
 
 
 def band(a):
@@ -88,6 +103,18 @@ def summarize(base, pol):
         b = np.array([r["series"][k] for r in base])
         p = np.array([r["series"][k] for r in pol])
         out["series"][k] = {name: [band(x[:, m]) for m in range(b.shape[1])] for name, x in (("base", b), ("policy", p), ("diff", p - b))}
+    if "switched" in pol[0]["series"]:
+        n = sum(r["contracts"] for r in pol)
+        out["mean_first_rent"] = sum(r["first_rents"] for r in pol) / n if n else None
+        out["rent_skipped"] = sum(r["rent_skipped"] for r in pol) / len(pol)
+        out["rent_types"] = {}
+        for key, (count, delta, rent) in zip(estate.RENT_TYPES, np.sum([r["rent_stats"] for r in pol], axis=0)):
+            out["rent_types"][key] = dict(share=float(count / n * 100) if n else None,
+                                          deposit=float(delta / count) if count else None,
+                                          rent=float(rent / count) if count else None)
+        counts = np.array([r["series"]["switched"] for r in pol])
+        path = [band(x) for x in counts.T]
+        out["series"]["switched"] = dict(base=np.zeros((len(path), 3)).tolist(), policy=path, diff=path)
     for name, at in (("quintile", range(0, 5)), ("tenure", range(5, 8))):
         rows = []
         for g in at:
@@ -123,7 +150,7 @@ if __name__ == "__main__":
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")
-        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap", "cgt", "div", "edu_who", "cback") else bool(int(v)) if k == "auto" else float(v)
+        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap", "cgt", "div", "edu_who", "cback", "rent_area", "rent_method") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
         homes = load()

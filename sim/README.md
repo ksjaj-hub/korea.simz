@@ -24,8 +24,16 @@
     python3 price_fit.py # 집값 속도를 2004~2015년 실제 집값으로 확인 (약 10분)
     python3 backtest.py  # 실제 2004~2025년 집값으로 시험 (약 4분)
     python3 jeonse_backtest.py  # 실제 2004~2025년 부동산원 전세지수로 시험 (코어 4개로 약 2분, grid를 붙이면 손잡이 고르기)
+    python3 backtest.py --v32  # 2.44를 기록한 고정 조합, 22년 × 시드 30개, 프로세스 3개
+    python3 ../tools/rent_renewals.py  # 서울 25개 구의 갱신 계약 집계 (저장된 원자료 필요)
+    python3 lab.py rent_switch=0.078 rent_area=seoul  # 서울만 월세 전환, 2025년 자료로 추정
+    python3 lab.py rent_switch=0.078 rent_area=seoul rent_method=mix  # 서울의 보증금 유지·감액·증액을 섞어 실험
     python3 sensitivity.py  # 가정한 규칙 17개 민감도 분석, 모리스 방법 (코어 4개로 약 5분)
     python3 speed.py     # 속도 비교 (mesa는 여기서만 사용)
+
+[전세 갱신 가구 금리 비교](../docs/renewal_risk.md)는 별도 실험이다. 이 폴더에서 `python renewal_risk.py`로 10가지 조건의 비교표를 만든다. [대출 분리 실험](../docs/loans.md)만 갱신하려면 `python renewal_risk.py --loans-only`를 쓴다. 집값은 `python backtest.py --v32 --homes split`(대출 분리), `--homes aligned`(평상시 수요 조정 추가), `--homes historical`(연도별 수요 조정)로 비교한다. 거주 형태와 소득별 금융자산을 맞춘 가구는 이 실험에서만 쓴다. 상단 정책 실험이나 2027년 봉인 파일은 바꾸지 않는다.
+
+서울의 보증금 정산 방식은 `rent_method`로 바꾼다. `fixed`는 기존 10% 방식이며 전국에서도 쓸 수 있다. `mix`는 2025년 서울 아파트 갱신 자료에서 추정한 비중으로 섞는다. `keep`은 유지형, `cut`은 감액형, `raise`는 증액형만 시험한다. 결과의 `rent_types`는 유형별 비중(%), 평균 보증금 증감과 첫 월세(만 원)다. `rent_skipped`는 정산 조건상 전환하지 못한 계약 수의 시드 평균(만 건)이다. [모형 설명](../docs/model_spec.md)과 [비교 결과](../docs/validation_plan.md)를 함께 본다.
 
 ## 파일
 | 파일 | 하는 일 |
@@ -134,6 +142,8 @@
     w = run(load(), 12, policy=Policy(auto_rate=False), year=2021, outside=[ALL["금리"], ALL["공급"]])
 
 ## 백테스트 결과
+변경 전후 비교에는 `--v32`를 쓴다. [저장소 v32 결과](https://github.com/ksjaj-hub/korea.simz/blob/claude/project-thread-0nxhbg/sim/README.md)의 금리·대출규제·가격수준·분위기·공급예정을 고정하고 101~130번 시드로 2004~2025년의 전국 집값 상승률 오차 절댓값을 평균한다. 아래 v21의 2.71과 채점 조합이 다르다. 128개 조합을 다시 골라내는 작업은 하지 않는다. 공급예정은 같은 저장소의 `variables/pipeline.py`를 사용하며, KOSIS 인허가 실적 36개와 주민등록 세대 수 34개를 저장본과 대조했다. 전환은 기본 0%다. 이 검사는 기존 집값 결과가 달라졌는지만 확인한다.
+
 변수를 켰을 때 전국 집값 오차의 변화 (%p, 빼기면 도움)
 
 | 변수 | 공부 2004~2015 | 시험 2016~2025 |
