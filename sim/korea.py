@@ -5,6 +5,7 @@
 """
 import numpy as np
 import basket, carbon, commodity, company, corp, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import loans
 from base import OWN, Policy, Rule, World, dice, load
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -31,6 +32,9 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     for v in outside:
         v.start(w)
     estate.anchor(w)                                             # 월세·전세 목표의 출발점 (v43)
+    if hasattr(w, "contract_terms"):
+        import contracts
+        contracts.setup(w)
     w.rank = np.empty(w.n, int)
     w.rank[np.argsort(w.income, kind="stable")] = np.arange(w.n) * 5 // w.n
     w.pay_usual = payment(w)
@@ -72,6 +76,11 @@ def retax(w):
 
 
 def payment(w):
+    if hasattr(w, "contract_terms"):
+        import contracts
+        return contracts.interest(w) + loans.principal(w)
+    if hasattr(w, "jeonse_loan"):
+        return w.debt * money.loan_rate(w) / 1200 + loans.principal(w)
     return w.debt * (money.loan_rate(w) / 1200 + 1 / 360)        # 이자 + 원금 30년 분할. 물가·금융(K4)을 켜면 고정금리 몫은 처음 금리로
 
 
@@ -79,6 +88,9 @@ def household(w):
     """번 돈에서 빚과 월세를 먼저 내고, 남은 돈으로 학원비와 생활비를 쓴다."""
     money.rescue(w)                                              # 3달 넘게 못 낸 집은 채무조정·개인회생 (v15)
     pay, rent = payment(w), w.rent_usual * w.rent_level[w.region]
+    if hasattr(w, "contract_terms") and hasattr(w, "renewed"):
+        w.billed_principal = loans.principal(w)
+        w.billed_interest = pay - w.billed_principal
     more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
     if w.policy.replan != "off" and w.moved:                     # 집을 사고판 집은 새 원리금을 평소로 삼는다 (v11). v10까지는 산 사람만
         i = np.array(w.moved)                                    # 늘어난 원리금의 절반만큼 덜 쓰고 판 사람은 줄어든 만큼 더 쓰지 않아,
@@ -100,6 +112,9 @@ def household(w):
     want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
+    if w.switched:                                               # 새로 생긴 월세만 모형 안 임대인에게 지급
+        t = w.converted & (w.lord >= 0)
+        np.add.at(w.net, w.lord[t], rent[t])
     stocks.cover(w, None, pay + rent + want - w.net)             # 현금이 모자라면 주식부터 판다 (v16)
     have = w.cash + w.net - pay - rent
     unpaid = np.maximum(0, -have)                                # 못 낸 돈은 빚이 된다
@@ -110,21 +125,30 @@ def household(w):
     w.spent_real += spend / basket.own(w)                        # 그 집 물가로 나눈 실제 양 (v23, 화면의 분위별 소비)
     w.vat_extra = industry.vat_gap(w, spend)                     # 부가세율을 바꿔 더(덜) 걷는 돈 (K5, 정부가 다음 달 센다)
     w.cash = np.maximum(have, 0) - spend
-    w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
+    if hasattr(w, "jeonse_loan"):
+        loans.amortize(w, unpaid)
+    else:
+        w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
     w.last_demand, w.demand = w.demand, spend.sum() / w.p / w.total   # 실제로 산 양 = 쓴 돈 / 물가 (K4를 끄면 물가 1)
     w.normal += 0.03 * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
-    w.flow = (w.net - pay - rent - spend + unpaid).sum()
+    balance = w.net - pay - rent - spend
+    if hasattr(w, "renewed"):
+        w.month_balance = balance  # 원리금·월세 미납은 지출로 잡고 차입과 보증금 정산은 제외
+    w.flow = (balance + unpaid).sum()
 
 
 def step(w):
     w.month += 1
     for v in w.outside:
         v.step(w)
+    if hasattr(w, "contract_terms"):
+        import contracts
+        contracts.step(w)
     rumor.step(w); stocks.step(w); company.step(w); foreign.work(w); seasonal.work(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); dividend.step(w); household(w); foreign.spend(w); seasonal.spend(w); money.step(w); rate.step(w)
     w.log.append(dict(month=w.month, demand=w.demand * 100, jobless=self_emp.u_rate(w), rate=w.rate,
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
-                      output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
+                      output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck, switched=w.switched * w.scale,
                       own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, shop_late_v=getattr(w, "shop_late_v", 0.0), fresh=w.fresh_mid + w.fresh_buy, shop_new=w.shop_new * w.scale, co2=w.co2 / carbon.E.sum() * 100, fw=w.fw_n, fw_out=w.fw_out, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 

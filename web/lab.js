@@ -2,8 +2,8 @@
 // 정책 세계는 브라우저 안의 파이썬(pyworker.js)이 sim/lab.py의 world()로 계산하고, 기준 세계는 미리 계산한 base_worlds.json을 쓴다.
 // 요약(summarize)은 sim/lab.py의 summarize와 같은 순서로 같은 값을 낸다.
 const Lab = (() => {
-  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, shop_aid: 0, cgt: "2026", acq: 1, elec: 0, gas: 0, voucher: 1, mcap: 1, mfloor: 1.4, fresh: 1, fresh_cut: 0.73, div: "2026", e9: 80, e9_stay: 4.83, e8: 109.1, edu_credit: 0, edu_voucher: 0, edu_who: "low50", ctax: 0, ets: 1, auction: 0, cback: "none", budget: "save", auto: true, scenario: "none" };
-  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut", "co2"];
+  const BASE = { rate: 3.25, ltv: 0.40, dsr: 0.40, coupon: 0, tax_shift: 0, pension: 0.095, basic: 34.97, child: 10, aid: 0, aid_who: "all", min_wage: 1.032, vat: 0.10, corp: 0, supply: 0, rent_switch: 0, rent_area: "all", rent_method: "fixed", jongbu: "2026", prop_x: 1, gap: "ban", stx: 0, fuel: 0, shop_aid: 0, cgt: "2026", acq: 1, elec: 0, gas: 0, voucher: 1, mcap: 1, mfloor: 1.4, fresh: 1, fresh_cut: 0.73, div: "2026", e9: 80, e9_stay: 4.83, e8: 109.1, edu_credit: 0, edu_voucher: 0, edu_who: "low50", ctax: 0, ets: 1, auction: 0, cback: "none", budget: "save", auto: true, scenario: "none" };
+  const POLICIES = ["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "rent_switch", "rent_area", "rent_method", "jongbu", "prop_x", "gap", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget"], SERIES = ["seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "own", "kospi", "shop", "shut", "co2"];
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
 
   // numpy.quantile(기본 linear)과 같은 값
@@ -19,6 +19,19 @@ const Lab = (() => {
         diff: Array.from({ length: months }, (_, m) => band(pol.map((r, s) => r.series[k][m] - base[s].series[k][m]))),
       };
     }
+    // 전환을 끈 기준 세계의 누적 전환 건수는 항상 0이다.
+    if (pol[0].series.switched) {
+      const n = pol.reduce((a, r) => a + r.contracts, 0);
+      out.mean_first_rent = n ? pol.reduce((a, r) => a + r.first_rents, 0) / n : null;
+      out.rent_skipped = pol.reduce((a, r) => a + r.rent_skipped, 0) / pol.length;
+      out.rent_types = {};
+      ["keep", "cut", "raise"].forEach((key, i) => {
+        const [count, delta, rent] = [0, 1, 2].map(j => pol.reduce((a, r) => a + r.rent_stats[i][j], 0));
+        out.rent_types[key] = { share: n ? count / n * 100 : null, deposit: count ? delta / count : null, rent: count ? rent / count : null };
+      });
+      const path = pol[0].series.switched.map((_, m) => band(pol.map(r => r.series.switched[m])));
+      out.series.switched = { base: path.map(() => [0, 0, 0]), policy: path, diff: path };
+    }
     for (const [name, from, n] of [["quintile", 0, 5], ["tenure", 5, 3]]) {
       out.groups[name] = Array.from({ length: n }, (_, j) => {
         const g = from + j;
@@ -32,7 +45,7 @@ const Lab = (() => {
   }
   const baseOf = c => ({ ...c, ...Object.fromEntries(POLICIES.map(k => [k, BASE[k]])) });
   // 나라 살림 처리(budget)와 지원금·교육 바우처 대상(aid_who, edu_who)은 다른 정책이 바뀌어야 의미가 있다. 그것만 다르면 기준 세계와 같다
-  const isBase = c => POLICIES.every(k => c[k] === BASE[k] || k === "budget" || (k === "aid_who" && !c.aid) || (k === "edu_who" && !c.edu_voucher) || (k === "cback" && !c.ctax && c.ets === 1 && !c.auction));
+  const isBase = c => POLICIES.every(k => c[k] === BASE[k] || k === "budget" || ((k === "rent_area" || k === "rent_method") && !c.rent_switch) || (k === "aid_who" && !c.aid) || (k === "edu_who" && !c.edu_voucher) || (k === "cback" && !c.ctax && c.ets === 1 && !c.auction));
 
   // 일꾼 여러 개를 띄워 둔다. 처음 한 번 파이썬과 numpy를 내려받는다(약 10MB).
   let pool, bases, jobNo = 0;

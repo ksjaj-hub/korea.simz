@@ -200,6 +200,27 @@
   .more summary::before { content: "+ "; } .more[open] summary::before { content: "− "; }
   .limit { font-size: 12.5px; color: var(--sub); border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
   .more .limit { border: 0; margin-top: 4px; padding-top: 0; }
+  .panel .more { border-color: var(--conLine); }
+  .panel .more summary, .panel .more .limit { color: var(--conSub); }
+  .panel .more summary:hover, .panel .more output { color: var(--conInk); }
+  #seoulRent { margin-top: 8px; padding: 7px 12px; color: var(--conPol); font-size: 13px; }
+  #rentMethods { margin-top: 12px; }
+  #buyerStudy, #renewalStudy { margin: 18px 0; min-width: 0; }
+  .studyChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 12px; margin: 16px 0; }
+  .studyChoices label { display: grid; gap: 5px; font-size: 13px; color: var(--ink); min-width: 0; }
+  .studyChoices select { width: 100%; min-width: 0; padding: 9px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: 13px; }
+  #studyOutput { font-variant-numeric: tabular-nums; }
+  #studyOutput strong { font-size: 1.4em; }
+  #studyOutput td, #studyOutput th { white-space: normal; }
+  #studyOutput td:last-child { font-weight: 600; }
+  #buyerStudy details, #renewalStudy details { font-size: 13px; margin-top: 12px; }
+  #rentRule { font-size: 12.5px; color: var(--conSub); }
+  #rentTypes { margin-top: 14px; font-variant-numeric: tabular-nums; }
+  #rentTypes caption { text-align: left; font-weight: 600; }
+  #rentTypes .mix { display: flex; height: 7px; overflow: hidden; border-radius: 4px; margin: 8px 0; }
+  #rentTypes i { background: var(--type); }
+  #rentTypes td:first-child i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  #rentExample { width: 100%; margin: 6px 0; border: 1px solid var(--conLine); border-radius: 8px; padding: 8px 12px; color: var(--conInk); background: var(--conSoft); font: inherit; }
   td .sub, td small { display: block; font-size: 12px; color: var(--sub); }
 
   /* 표, 장기 모드 */
@@ -221,7 +242,7 @@
 <body>
 <header class="top">
   <div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 34 C 14 34, 16 20, 20 20 S 26 8, 34 6" class="lg-p"/><path d="M6 34 C 14 34, 16 22, 20 22 S 27 26, 34 27" class="lg-b"/><circle cx="6" cy="34" r="3" class="lg-o"/></svg><div><h1>정책 실험실</h1><p>두 개의 한국을 나란히 굴려 봅니다</p></div></div>
-  <nav class="jump" aria-label="바로 가기"><a href="#results">결과</a><a href="#who">누가 이득</a><a href="#long">50년 뒤</a><a href="#evidence">근거</a></nav>
+  <nav class="jump" aria-label="바로 가기"><a href="#results">결과</a><a href="#who">누가 이득</a><a href="#renewalStudy">전세 갱신</a><a href="#long">50년 뒤</a><a href="#evidence">근거</a></nav>
 </header>
 <main class="app">
  <div class="lab">
@@ -396,6 +417,35 @@
         <label for="supply">2027년 아파트 입주 물량 <span class="val" id="supplyV"></span></label>
         <input type="range" id="supply" min="-0.5" max="1" step="0.1" value="0">
         <small class="hint">예정 물량(전국 21.6만, 서울 1.7만 가구, 한국부동산원·부동산R114)보다 더(덜) 지으면. 남는 집만큼 집값이 내리고, 쌓인 만큼 월세·전세가 내려갑니다(1%에 2%, 가정).</small>
+      </div><div class="ctl" data-k="rent_switch">
+        <label for="rent_switch">전세 재계약 중 월세로 전환 <span class="val" id="rent_switchV"></span></label>
+        <input type="range" id="rent_switch" min="0" max="1" step="0.001" value="0">
+        <label for="rent_area">전환 대상</label>
+        <select id="rent_area"><option value="all">전국</option><option value="seoul">서울만</option></select>
+        <div id="rentMethods" hidden>
+          <label for="rent_method">보증금 정산 방식</label>
+          <select id="rent_method">
+            <option value="fixed">기존 방식 · 새 전세금의 10% 전환</option>
+            <option value="mix">세 유형 혼합 · 서울 2025년 추정</option>
+            <option value="keep">유지형만 · 보증금 그대로</option>
+            <option value="cut">감액형만 · 보증금 일부 반환</option>
+            <option value="raise">증액형만 · 보증금 추가 납부</option>
+          </select>
+        </div>
+        <p id="rentRule"></p>
+        <button type="button" class="ghost" id="seoulRent">서울 7.8% · 세 유형 혼합 적용</button>
+        <details class="more"><summary>7.8%는 어떻게 구했나요?</summary>
+          <p class="limit">국토교통부 서울 아파트 갱신 자료에서 이전 보증금이 있고 이전 월세가 0원 또는 빈칸인 계약 중 월세가 생긴 비율입니다. 2025년 전체는 5,398건 / 69,170건(7.80%)입니다. 1~10월끼리 비교하면 2025년 6.44%, 2026년 7.79%입니다.</p>
+          <p class="limit">2025년에 이전 월세가 0원으로 명시된 계약은 4건뿐입니다. 빈칸을 전세로 본 추정치를 서울의 모든 주택에 적용하므로 실제 확률과 다를 수 있습니다.</p>
+          <p class="limit">2025년 전환 추정 계약은 유지 2,887건, 감액 941건, 증액 1,570건입니다. 증액형의 866건이 12월에 몰렸습니다. 1~10월 증액 비중은 2025년 17.7%, 2026년 13.7%입니다.</p>
+          <p class="limit">연 4.7%로 월세를 보증금으로 환산했습니다. 증액형에서 인상분 중 보증금으로 낸 몫의 중앙값은 2025년 7.56%, 2026년 1~10월 34.59%입니다. 모형은 2025년 값을 쓰므로 증액형 금액은 특히 불확실합니다.</p>
+        </details>
+        <details class="more"><summary>보증금에 따른 첫 월세 비교</summary>
+          <label for="rentExample">갱신 전세금 (만 원)</label>
+          <input type="number" id="rentExample" min="0" step="any" value="40000">
+          <p class="limit"><output id="rentExampleV" for="rentExample"></output></p>
+          <p class="limit">서울 예시로 전세금의 10%에 연 4.7%를 적용합니다. 4억 원은 2025년 서울 아파트 추정 전환 계약의 종전 보증금 중앙값입니다. 여기 입력한 금액은 가계 자산이나 실험 결과를 바꾸지 않습니다.</p>
+        </details>
       </div><div class="ctl" data-k="jongbu">
         <label for="jongbu">종합부동산세 법</label>
         <select id="jongbu">
@@ -472,10 +522,122 @@
     <div class="head"><h2>누가 이득을 보고 손해를 보나</h2><span class="grade D">근거 등급 D</span></div>
     <p class="sub">24개월 동안 산 양(쓴 돈을 그 집 물가로 나눈 실질 소비, v23부터. 식료품·차 기름·연료비 몫이 분위마다 달라 물가도 다릅니다)의 변화와 24개월 뒤 순자산(현금 + 보증금 + 집값 − 빚)의 변화. 처음 상태로 나눈 집단이고, 시드별 차이의 중앙값과 [80% 범위]입니다.</p>
     <div class="tablewrap"><table id="groups"></table></div>
+    <p id="rentNote" class="note" hidden>순자산 계산에서 임대 주택과 돌려줄 보증금이 빠집니다. 집주인의 보증금 반환이 손실처럼 보일 수 있습니다.</p>
     <p class="limit">한계: 보증금 비율(전세 70%, 월세 25%)과 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 쿠폰 소비성향과 품목 몫(가계동향조사)은 1·5분위만 실제 값(A)이고 2~4분위는 둘을 이은 어림입니다. 쓰는 돈(명목)은 분위별 물가와 상관없이 정해집니다(가정). 다주택자, 전세를 낀 투자, 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
   </section>
  </div>
+
+<section class="card wide" id="buyerStudy" aria-labelledby="buyerTitle">
+  <div class="head"><h2 id="buyerTitle">누가 집을 살까?</h2><span class="grade D">추정 D</span></div>
+  <p class="sub">대출별 금리와 만기를 적용한 1년 실험이에요. 기준금리 3.25%, 서울 일반 대출 한도는 집값의 40%, 생애최초는 70%로 두고 한 조건씩 바꿨어요. 위 정책 손잡이와 별도로 계산했어요.</p>
+  <div class="studyChoices">
+    <label>비교할 조건<select id="buyerPolicy">
+      <option value="base">기준 정책</option>
+      <option value="first">생애최초 우대 제외</option>
+      <option value="invest">서울 전세 끼고 투자 허용</option>
+      <option value="rate">기준금리 4.25%로 인상</option>
+    </select></label>
+    <label>매수 지역<select id="buyerArea">
+      <option value="0">서울</option><option value="1">서울 외</option>
+    </select></label>
+  </div>
+  <div id="buyerOutput" aria-live="polite">비교표를 불러오고 있어요.</div>
+  <p class="sub">거래는 모형에서 30회 실험한 연간 평균 건수예요. 차이는 기준 정책 대비 건수예요. 매매가와 새 주택담보대출은 거래당 평균(만 원)이며 대출 없는 거래도 포함해요. 거래가 없으면 —로 표시해요.</p>
+  <details class="more"><summary>매수 목적과 계산의 한계</summary>
+    <p>생애최초는 처음 집을 사는 세입자, 재진입은 예전에 집을 소유했던 세입자예요. 갈아타기는 한 채를 판 뒤 같은 달 같은 지역에서 다른 집을 산 가구예요. 투자는 집주인이 기존 집을 유지하면서 매도자의 전세보증금과 자기 돈으로 한 채 더 사는 경우예요.</p>
+    <p>매수 한도는 30년간 원금을 똑같이 갚을 때 첫해 평균 원리금으로 계산했어요. 전세대출은 보증금에서 먼저 갚고, 갈아타기는 이전 집의 담보대출을 갚은 뒤 남은 돈을 써요.</p>
+    <p>실거주 거래 후 남은 집만 투자자가 살 수 있어요. 그래서 금리를 올리면 실거주 매수가 줄고 서울 밖 투자 거래가 오히려 늘기도 해요. 실제 투자 행동을 확인한 결과로 해석하기는 어려워요.</p>
+    <p>생애최초 여부와 갈아타기 의향은 추정이에요. 서울 외는 일반 한도와 생애최초 한도가 모두 70%예요. 개인별 실제 매수 목적과 지역 내 일부 규제는 구분할 수 없어요.</p>
+  </details>
+</section>
+<script src="buyer_report.js" defer></script>
+
+<section class="card wide" id="renewalStudy" aria-labelledby="studyTitle">
+  <div class="head"><h2 id="studyTitle">금리가 1%p 오르면 몇 가구가 적자가 될까?</h2><span class="grade D">추정 D</span></div>
+  <p class="sub">독립 비교 실험 · 기준금리 3.25%와 4.25%를 각각 24개월간 유지했어요. 아래 표는 미리 계산한 결과로, 위 정책 손잡이와 별개예요.</p>
+  <p class="limit">22년 집값 상승률의 평균 절대 오차는 기존 가구 2.44%p, 조사 기준 가구 2.89%p, 대출 분리와 평상시 매수 수요 조정을 함께 적용하면 2.56%p예요. 기존 기본값을 유지합니다.</p>
+  <details class="more">
+    <summary>지역별 거래량을 넣으면 집값 오차가 줄어들까?</summary>
+    <p>한국부동산원 주택 매매 신고 물량을 서울과 서울 외 지역으로 나눴어요. 두 지역에서 각각 전년 9월까지 12개월 합계를 그 직전 12개월과 비교해 집값 상승 기대를 조정했어요. 단위는 동·호입니다.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>집계 기간</th><th>서울</th><th>서울 외</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">2018.10~2019.09</th><td>112,876</td><td>612,226</td></tr>
+        <tr><th scope="row">2019.10~2020.09</th><td>194,470</td><td>1,028,248</td></tr>
+        <tr><th scope="row">2020.10~2021.09</th><td>141,393</td><td>1,027,363</td></tr>
+        <tr><th scope="row">2021.10~2022.09</th><td>69,548</td><td>544,469</td></tr>
+      </tbody>
+    </table></div>
+    <p>기존 가구에 거래량만 반영하면 2004~2025년 전국 집값 상승률의 평균 절대 오차가 2.44%p에서 2.23%p로 줄어요. 급등한 2021년을 빼면 오차가 2.23%p에서 2.25%p로 커져요.</p>
+    <p>거래량과 대출별 금리·만기를 함께 넣으면 기본 가구에서 2.28%p, 자산 배분과 매수 수요까지 조정한 조사 가구에서 2.52%p예요. 기본 가구에서도 2021년을 빼면 2.25%p예요. 아래 금리 비교표는 조사 가구를 쓰고 거래량은 적용하지 않았어요.</p>
+  </details>
+  <details class="more" id="regionalDemand">
+    <summary>서울과 서울 밖에서 얼마나 많은 가구가 집을 보러 갈까?</summary>
+    <p>2025년을 모의한 예시예요. 개인이 1년간 매수한 주택 수를 지역의 주택 수로 나눈 값을 매수 회전율이라고 해요. 법인과 기타 단체가 매수한 주택은 뺐어요.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>지역별 지표</th><th>서울</th><th>서울 외</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">주택 수</th><td>3,839,800</td><td>18,397,100</td></tr>
+        <tr><th scope="row">개인 매수</th><td>83,297</td><td>519,130</td></tr>
+        <tr><th scope="row">매수 회전율</th><td>2.17%</td><td>2.82%</td></tr>
+        <tr><th scope="row">기존 월 참여율</th><td>4.62%</td><td>1.11%</td></tr>
+        <tr><th scope="row">조정 후 추정</th><td>4.52%</td><td>1.08%</td></tr>
+      </tbody>
+    </table></div>
+    <p>한국부동산원 2023년 10월~2024년 9월 개인 매수와 당시 공표된 국토교통부 2022년 주택 수를 사용했어요. 주택 수는 매물과 빈집을 포함한 전체 주택이에요.</p>
+    <p>매달 집을 보러 가는 세입자 비율이 매수 회전율만큼 상대적으로 낮아진다고 가정했어요. 한 사람이 여러 채를 살 수도 있어 실제 참여 가구 수는 알 수 없어요. 금리와 가격에 따른 변화는 그다음에 적용해요.</p>
+    <p>2004~2025년 전국 집값 상승률을 검증했어요. 평균 절대 오차는 작을수록 좋아요. 두 번째 열은 급등한 2021년을 제외한 결과예요.</p>
+    <div class="tablewrap"><table id="regionalScores">
+      <thead><tr><th>기본 가구</th><th>2021년 제외</th><th>전체</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">기본</th><td>2.2275%p</td><td>2.4407%p</td></tr>
+        <tr><th scope="row">참여율 조정</th><td>2.2007%p</td><td>2.4261%p</td></tr>
+        <tr><th scope="row">거래량 반영</th><td>2.2517%p</td><td>2.2257%p</td></tr>
+        <tr><th scope="row">두 조건 함께</th><td>2.2269%p</td><td>2.2175%p</td></tr>
+      </tbody>
+    </table></div>
+    <p>2021년을 빼고 참여율만 조정하면 기본보다 9년은 가까워지고 8년은 멀어져요. 자료가 부족한 2004~2007년은 그대로예요. 과거 검증용 실험이라 위 정책 손잡이와 아래 금리 비교표의 기본값은 유지했어요.</p>
+  </details>
+  <div class="studyChoices">
+    <label>가구 자료와 월세 전환
+      <select id="studyMethod">
+        <option value="legacy">기존 가구 · 전환 없음</option>
+        <option value="survey" selected>조사 기준 가구 · 전환 없음</option>
+        <option value="split">조사 기준 · 대출 분리</option>
+        <option value="aligned">대출 분리 · 평상시 매수 수요 조정</option>
+        <option value="aligned_mix">대출 분리 · 수요 조정 · 서울 7.8% 혼합</option>
+        <option value="terms">대출별 고정·변동금리와 만기</option>
+        <option value="terms_mix">대출별 금리·만기 · 서울 7.8% 혼합</option>
+        <option value="fixed">조사 기준 · 서울 7.8% · 기존 방식</option>
+        <option value="mix">조사 기준 · 서울 7.8% · 세 유형 혼합</option>
+        <option value="keep">조사 기준 · 서울 7.8% · 유지형</option>
+        <option value="cut">조사 기준 · 서울 7.8% · 감액형</option>
+        <option value="raise">조사 기준 · 서울 7.8% · 증액형</option>
+      </select>
+    </label>
+    <label>비교할 가구
+      <select id="studyGroup">
+        <option value="low">전국 · 소득 하위 20% · 전세 갱신</option>
+        <option value="other">전국 · 소득 하위 20% · 갱신 이력 없음</option>
+        <option value="all">전국 · 전세 갱신 전체</option>
+        <option value="seoul">서울 · 전세 갱신 전체</option>
+        <option value="lowSeoul">서울 · 소득 하위 20% · 전세 갱신</option>
+        <option value="landlord">전국 · 임대 주택을 가진 집주인</option>
+      </select>
+    </label>
+  </div>
+  <div id="studyOutput" aria-live="polite">비교표를 불러오는 중입니다.</div>
+  <details class="more"><summary>가구를 고르고 적자를 계산한 방법</summary>
+    <p>처음 전세로 살던 가구 중 기준금리 3.25%에서 해당 월까지 한 번이라도 갱신한 집을 골라, 같은 가구와 같은 난수로 금리를 바꿔 비교했어요. 갱신 이력이 없는 집에는 이사하거나 매수한 가구도 들어가요. 집주인은 시작할 때 임대 주택이 있는 가구예요.</p>
+    <p>월 잔액은 세후 소득과 지원금 등에서 원리금, 월세, 실제 소비, 보유세 변동분을 뺀 값이에요. 새 적자는 같은 달 3.25%에서 잔액이 0 이상이고 4.25%에서 음수인 집이에요. 적자 해소는 반대예요. 적자여도 저축으로 납부하면 연체가 아니에요.</p>
+    <p>보증금 반환과 갱신 대출은 일시금이라 월 잔액에서 제외했어요. 이 비교표의 순자산에는 임대 주택을 더하고 돌려줄 보증금을 뺐어요. 대출 분리를 선택하면 돌려받은 보증금으로 전세대출부터 갚는다고 가정해요. 매수 때는 남은 빚으로 새 대출 한도를 계산해요. 갱신·매수 상환액은 따로 집계해요.</p>
+    <p>대출 분리 실험은 조사 표 3-8의 거주 형태별 담보·신용대출 비중을 사용해요. 자가의 담보대출은 주택담보대출로, 전세의 담보대출은 보증금 한도에서 전세대출로 추정해요. 구분이 어려운 대출은 기타에 포함해요. 개별 가구의 실제 대출 용도와 상환액은 알 수 없어요.</p>
+    <p>수요 조정은 기본 금리와 대출 규제에서 세입자가 살 수 있는 집의 비율을 기준으로, 서울과 서울 밖의 평상시 매수 수요를 기존 모형에 맞춰요. ‘대출 분리’와 ‘수요 조정’은 월세 전환을 끄고, ‘서울 7.8% 혼합’만 전환을 켜요.</p>
+    <p>조사 기준은 <a href="https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=200690&amp;nttId=11067396">2026년 가계금융복지조사 표 2-7</a>의 거주 형태별 평균과 소득별 비중을 적용했어요. 전국 전세 가구 평균 보증금은 기존 1억 1,029만 원, 조사 기준 2억 2,564만 원이에요. 개별 가구에 나누는 방식과 서울 월세 전환 확률은 추정이에요.</p>
+  </details>
+</section>
+<script src="renewal_risk.js" defer></script>
 
 <section class="card wide" id="long" aria-label="장기 모드">
     <div class="head"><h2>50년 뒤: 인구·연금·건강보험·나라빚 <small>(장기 모드, 2025~2072년)</small></h2><span class="grade C" title="인구는 통계청 장래인구추계 가정(A)을 그대로 쓰고, 연금·건강보험·장기요양 지출이 늘어나는 속도는 국회예산정책처·기획재정부 전망에 맞춘 값(C)입니다. 2031년 뒤 생산성은 가정(D)입니다.">근거 등급 C</span></div>
@@ -544,6 +706,9 @@
       limit: "증권거래세(농특세 포함 0.20%)는 거래대금(코스피 5,000 언저리 1년 9,000조, 주가 1%에 1.3%, C)에 매기고 주가 변화로 달라진 몫도 셉니다(v16). 배당소득세·양도세는 없습니다. 보유세는 2026년 종부세 고지 실적(개인 주택분 1.33조, 66.9만명)에 맞춘 공시가격(C)으로 계산합니다. 취득세·양도세는 없습니다. 생계급여 받는 집이 실제보다 적게 나옵니다(69만 vs 134만 가구)." },
     { k: "jeonse", name: "서울 전세금 수준", unit: "%", note: "시작 = 100", grade: "C", why: "월세 수준 × (처음 전환율 / 지금 전환율)^1.6. 전환율(서울 4.7%, 국토교통부)은 대출금리 변화의 0.25만큼 따라갑니다. 두 값은 부동산원 전세지수로 2004~2025년을 해마다 맞혀 보고, 금리 +2.5%p에 서울 전세가 2년 약 −11%(2022~23년 실제 −11.4%)가 되게 고른 값(C)입니다. 전세 계약의 1/24이 매달 다시 계약합니다.",
       limit: "계약갱신청구권(5% 상한)과 전세대출 규제, 전세사기는 없습니다. 월세 보증금은 그대로입니다." },
+    { k: "switched", name: "월세 전환 건수", unit: "만 건", note: "누적 · 전세에서 보증부 월세로 바뀐 계약", grade: "D",
+      why: "매달 전세 가구의 약 1/24이 재계약합니다. 첫 월세는 새 전세금에서 새 보증금을 빼고 시장 전환율과 법정 상한 중 낮은 연이율을 곱해 12로 나눕니다. 기존 방식은 한국은행의 아파트 실험처럼 10%를 전환합니다. 세 유형은 2025년 서울 아파트 갱신 자료로 추정했습니다.",
+      limit: "종전 월세 공란을 0원으로 간주한 추정입니다. 월세에서 전세로 돌아오는 경우는 제외합니다. 모형의 전세금이 작아 월세 부담을 과소평가할 수 있습니다." },
     { k: "own", name: "자가율", unit: "%p", note: "%, 자기 집에 사는 가구", grade: "D", why: "다주택자가 세 놓은 집을 팔면 오르고 갭투자로 사면 내립니다. 서울 밖이 제자리이도록 갭투자 마음(Rule.gap)을 맞췄고(C), 서울은 갭투자가 막혀 조금씩 오릅니다.",
       limit: "법인·공공임대는 모형 밖 집주인으로 봅니다. 새로 지은 집이 실제로 늘지는 않습니다(값에만 반영)." },
     { k: "demand", name: "소비", unit: "%p", note: "평소 = 100", grade: "D", why: "걱정할 때 최대 20% 줄이는 규칙이 가정입니다. 쿠폰의 새 소비 비율만 한국은행 추정(A)입니다.",
@@ -562,7 +727,7 @@
   const tiny = (x, d) => x !== 0 && Math.abs(x) < 0.5 * 10 ** -d;          // 0은 아니지만 반올림하면 0
   const fmt = (x, d = 2) => x === 0 ? (0).toFixed(d) : tiny(x, d) ? "≈0" : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(d);
   const cls = x => tiny(x, 2) ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
-  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, mcap: +$("mcap").value, fresh: +$("fresh").value, fresh_cut: +$("fresh_cut").value, mfloor: +$("mfloor").value, elec: +$("elec").value, gas: +$("gas").value, voucher: +$("voucher").value, ctax: +$("ctax").value, cback: $("cback").value, ets: +$("ets").value, auction: +$("auction").value, div: $("div").value, e9: +$("e9").value, e9_stay: +$("e9_stay").value, e8: +$("e8").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
+  const read = () => ({ rate: +$("rate").value, ltv: +$("ltv").value, dsr: +$("dsr").value, vat: +$("vat").value, corp: +$("corp").value, stx: +$("stx").value, fuel: +$("fuel").value, mcap: +$("mcap").value, fresh: +$("fresh").value, fresh_cut: +$("fresh_cut").value, mfloor: +$("mfloor").value, elec: +$("elec").value, gas: +$("gas").value, voucher: +$("voucher").value, ctax: +$("ctax").value, cback: $("cback").value, ets: +$("ets").value, auction: +$("auction").value, div: $("div").value, e9: +$("e9").value, e9_stay: +$("e9_stay").value, e8: +$("e8").value, shop_aid: +$("shop_aid").value, supply: +$("supply").value, rent_switch: +$("rent_switch").value, rent_area: +$("rent_switch").value ? $("rent_area").value : "all", rent_method: +$("rent_switch").value && $("rent_area").value === "seoul" ? $("rent_method").value : "fixed", jongbu: $("jongbu").value, prop_x: +$("prop_x").value, gap: $("gap").value, cgt: $("cgt").value, acq: +$("acq").value, coupon: +$("coupon").value, tax_shift: +$("tax_shift").value, pension: +$("pension").value,
     min_wage: +$("min_wage").value, basic: +$("basic").value, child: +$("child").value, aid: +$("aid").value, aid_who: $("aid_who").value, edu_credit: +$("edu_credit").value, edu_voucher: +$("edu_voucher").value, edu_who: $("edu_who").value, budget: $("budget").value, auto: $("auto").checked, scenario: $("scenario").value });
   function labels() {
     const c = read();
@@ -586,6 +751,7 @@
     $("auctionV").textContent = c.auction ? `${20 + c.auction}% (${c.auction > 0 ? "+" : "−"}${Math.abs(c.auction)}%p)` : "20% (기준)";
     $("shop_aidV").textContent = c.shop_aid ? c.shop_aid.toFixed(1) + "%p" : "없음 (기준)";
     $("corpV").textContent = c.corp ? (c.corp > 0 ? "+" : "−") + Math.abs(c.corp) + "%p" : "그대로 (기준)";
+    $("rent_switchV").textContent = c.rent_switch ? Math.round(c.rent_switch * 1000) / 10 + "%" : "0% (기준)";
     $("supplyV").textContent = Math.abs(c.supply) < 1e-9 ? "예정대로 (기준)" : (c.supply > 0 ? "+" : "−") + Math.round(Math.abs(c.supply) * 100) + "%";
     $("prop_xV").textContent = c.prop_x.toFixed(1) + "배" + (Math.abs(c.prop_x - 1) < 1e-9 ? " (기준)" : "");
     $("acqV").textContent = c.acq.toFixed(2) + "배" + (Math.abs(c.acq - 1) < 1e-9 ? " (기준)" : "");
@@ -600,8 +766,39 @@
     $("edu_creditV").textContent = c.edu_credit ? c.edu_credit + "%" : "없음 (기준)";
     $("edu_voucherV").textContent = c.edu_voucher ? c.edu_voucher + "만원" : "없음 (기준)";
   }
-  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "gas", "voucher", "ctax", "ets", "auction", "mcap", "mfloor", "fresh", "fresh_cut", "shop_aid", "e9", "e8", "supply", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid", "edu_credit", "edu_voucher"]) $(id).addEventListener("input", labels);
+  for (const id of ["rate", "ltv", "dsr", "vat", "corp", "stx", "fuel", "elec", "gas", "voucher", "ctax", "ets", "auction", "mcap", "mfloor", "fresh", "fresh_cut", "shop_aid", "e9", "e8", "supply", "rent_switch", "prop_x", "acq", "coupon", "tax_shift", "pension", "min_wage", "basic", "child", "aid", "edu_credit", "edu_voucher"]) $(id).addEventListener("input", labels);
   // ── 새 화면: 탭, 바뀐 손잡이 표시, 상황 칩, 빠른 실험 ──
+  function rentExample() {
+    const deposit = $("rentExample").valueAsNumber;
+    $("rentExampleV").textContent = Number.isFinite(deposit) && deposit >= 0
+      ? `보증금 ${(deposit * 0.9).toLocaleString("ko-KR")}만 원, 첫 월세 ${(deposit * 0.1 * 4.7 / 1200).toFixed(2)}만 원`
+      : "0 이상의 금액을 입력하세요.";
+  }
+  $("rentExample").addEventListener("input", rentExample);
+  rentExample();
+  const rentRules = {
+    fixed: "새 전세금의 90%를 보증금으로 남깁니다. 서울에서는 세 유형도 선택할 수 있습니다.",
+    mix: "유지 53.5%, 감액 17.4%, 증액 29.1%로 유형을 뽑습니다. 전세금이 오르지 않으면 감액형으로 바뀌어 실제 비중은 달라집니다.",
+    keep: "종전 보증금을 유지하고 전세금 인상분을 월세로 냅니다. 인상분이 없으면 전세로 남습니다.",
+    cut: "종전 보증금과 새 전세금 중 낮은 금액의 80%를 남기고 차액을 돌려받습니다.",
+    raise: "전세금 인상분의 약 7.56%를 보증금에 더하고 나머지는 월세로 냅니다. 인상분이 없으면 전세로 남습니다."
+  };
+  function rentControls() {
+    const seoul = $("rent_area").value === "seoul";
+    $("rentMethods").hidden = !seoul;
+    if (!seoul) $("rent_method").value = "fixed";
+    $("rentRule").textContent = rentRules[$("rent_method").value];
+  }
+  $("rent_area").addEventListener("change", rentControls);
+  $("rent_method").addEventListener("change", rentControls);
+  rentControls();
+  $("seoulRent").addEventListener("click", () => {
+    $("rent_area").value = "seoul";
+    $("rent_switch").value = "0.078";
+    $("rent_method").value = "mix";
+    rentControls();
+    labels(); mark();
+  });
   const same = (a, b) => typeof a === "number" ? Math.abs(a - b) < 1e-9 : a === b;
   let shown = null;                                                    // 결과를 그린 손잡이 값
   const fresh = () => { shown = snap; mark(); };
@@ -695,14 +892,14 @@
 </svg>`;
   }
   // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
-  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, own: 1, demand: 1, kospi: 10, cpi: 0.5, shop: 5, shut: 1, co2: 2 };
+  const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, switched: 100, own: 1, demand: 1, kospi: 10, cpi: 0.5, shop: 5, shut: 1, co2: 2 };
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
-  const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
+  const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "조" ? "조원" : m.unit);
   // 그래프 짚어 보기: 손가락·마우스·화살표 키로 달을 고르면 두 세계 값과 차이를 보여 준다
   function hover(el, s, m) {
     const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xh"), n = s.base.length, W = 320, L = 38, R = 8;
-    const u = m.unit === "%" ? "" : m.unit === "조" ? "조" : "";
+    const u = m.unit === "만 건" || m.unit === "조" ? m.unit : "";
     const show = i => {
       i = Math.max(0, Math.min(n - 1, i)); el.dataset.i = i;
       const x = L + (W - L - R) * i / (n - 1); xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.style.visibility = "visible";
@@ -718,10 +915,28 @@
   }
   const rng = (b, d = 2, u = "") => `<b class="num ${cls(b[1])}">${fmt(b[1], d)}${u}</b> <span class="sub num">[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]</span>`;
 
+  function rentTable(r) {
+    const types = [["keep", "유지", "var(--sub)"], ["cut", "감액", "var(--pol)"], ["raise", "증액", "var(--base)"]];
+    const rows = types.map(([key, label, color]) => {
+      const {share, deposit, rent} = r.rent_types[key];
+      return `<tr data-type="${key}"><td><i style="--type:${color}"></i>${label}</td>
+        <td>${share == null ? "—" : share.toFixed(1) + "%"}</td>
+        <td>${deposit == null ? "—" : fmt(deposit, 1)}</td>
+        <td>${rent == null ? "—" : rent.toFixed(2)}</td></tr>`;
+    }).join("");
+    const bar = types.map(([key, , color]) => `<i style="--type:${color};width:${r.rent_types[key].share || 0}%"></i>`).join("");
+    const skipped = r.rent_skipped ? ` 조건이 맞지 않아 전세로 남은 계약은 실험당 평균 ${r.rent_skipped.toFixed(2)}만 건입니다.` : "";
+    return `<div id="rentTypes"><div class="mix" aria-hidden="true">${bar}</div>
+      <table><caption>24개월 전환 계약 · 보증금 기준</caption>
+      <thead><tr><th>유형</th><th>비중</th><th>보증금 증감</th><th>첫 월세</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <p class="note">모든 시드의 전환 계약을 합쳤습니다. 금액은 계약당 평균(만 원)입니다. 보증금이 줄면 세입자가 돌려받습니다.${skipped}</p></div>`;
+  }
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
-    $("zero").style.display = allZero ? "block" : "none";
+    $("zero").style.display = allZero && !c.rent_switch ? "block" : "none";
     const changed = [c.rate !== Lab.BASE.rate && `기준금리 ${Lab.BASE.rate}% → ${c.rate}%`, c.ltv !== Lab.BASE.ltv && `서울 LTV 40% → ${Math.round(c.ltv * 100)}%`, c.dsr !== Lab.BASE.dsr && `DSR 40% → ${Math.round(c.dsr * 100)}%`, c.vat !== Lab.BASE.vat && `부가세 10% → ${Math.round(c.vat * 100)}%`, c.corp && `법인세율 ${c.corp > 0 ? "+" : "−"}${Math.abs(c.corp)}%p`, c.stx && `증권거래세 0.20% → ${(0.2 + c.stx).toFixed(2)}%`, c.fuel && `유류세 인하 ${c.fuel > 0 ? "+" : "−"}${Math.abs(c.fuel)}%p`, c.elec && `전기요금 ${c.elec > 0 ? "+" : "−"}${Math.abs(c.elec)}%`, c.gas && `도시가스 요금 ${c.gas > 0 ? "+" : "−"}${Math.abs(c.gas)}%`, c.voucher !== 1 && `에너지바우처 ${c.voucher}배`, c.ctax && `탄소세 톤당 ${c.ctax.toLocaleString()}원` + (c.cback === "equal" ? " (탄소배당)" : ""), c.ets !== 1 && `배출권 값 ${c.ets}배`, c.auction && `발전 유상할당 ${20 + c.auction}%`, c.mcap !== 1 && `빚투 규모 ${c.mcap}배`, c.mfloor !== 1.4 && `담보유지비율 ${Math.round(c.mfloor * 100)}%`, c.fresh !== 1 && `새출발기금 ${c.fresh}배`, c.fresh_cut !== 0.73 && `새출발기금 감면율 ${Math.round(c.fresh_cut * 100)}%`, c.div !== Lab.BASE.div && ({ old: "배당소득세 2025년 법", all: "모든 배당 분리과세" })[c.div], c.supply && `입주 물량 ${c.supply > 0 ? "+" : "−"}${Math.round(Math.abs(c.supply) * 100)}%`, c.jongbu !== Lab.BASE.jongbu && ({ "2027": "종부세 개정법", none: "종부세 없앰" })[c.jongbu], c.prop_x !== 1 && `재산세 ${c.prop_x}배`, c.gap !== Lab.BASE.gap && "서울 갭투자 허용", c.cgt !== Lab.BASE.cgt && "다주택 양도세 중과 유예", c.acq !== 1 && `취득세 ${c.acq}배`, c.coupon && `불황 쿠폰 1인당 ${c.coupon}만원`, c.tax_shift && `소득세율 ${c.tax_shift > 0 ? "+" : "−"}${Math.abs(c.tax_shift * 100).toFixed(1)}%p`, c.pension !== Lab.BASE.pension && `국민연금 9.5% → ${(c.pension * 100).toFixed(1)}%`,
+      c.rent_switch && (c.rent_area === "seoul" ? "서울" : "전국") + " 전세 재계약 중 월세로 전환 " + Math.round(c.rent_switch * 1000) / 10 + "% · " + ({fixed:"기존 방식", mix:"세 유형 혼합", keep:"유지형", cut:"감액형", raise:"증액형"})[c.rent_method],
       c.min_wage !== Lab.BASE.min_wage && `최저임금 10,320원 → ${Math.round(c.min_wage * 10000).toLocaleString()}원`, c.shop_aid && `자영업 대출 이자 지원 ${c.shop_aid}%p`, c.e9 !== Lab.BASE.e9 && `E-9 쿼터 8만 → ${c.e9 ? c.e9 / 10 + "만" : "0"}명`, c.e9_stay !== Lab.BASE.e9_stay && `E-9 체류 상한 ${$("e9_stay").selectedOptions[0].textContent.replace(/ \(.*\)/, "")}`, c.e8 !== Lab.BASE.e8 && `계절근로 배정 10.9만 → ${c.e8 ? (c.e8 / 10).toFixed(1) + "만" : "0"}명`,
       c.basic !== Lab.BASE.basic && `기초연금 34.97만 → ${c.basic}만원`, c.child !== Lab.BASE.child && `아동수당 10만 → ${c.child}만원`,
       c.aid && `지원금 1인당 ${c.aid}만원 (${$("aid_who").selectedOptions[0].textContent})`, c.edu_credit && `초중고 학원비 세액공제 ${c.edu_credit}%`, c.edu_voucher && `교육 바우처 학생 1명 월 ${c.edu_voucher}만원 (${$("edu_who").selectedOptions[0].textContent})`, c.budget !== Lab.BASE.budget && `세수·지출 차이는 정부 소비로`].filter(Boolean);
@@ -729,26 +944,26 @@
     $("changed").innerHTML = changed.length ? changed.map(t => `<span class="pill">${esc(t)}</span>`).join("") : `<span class="pill ghost">바꾼 정책 없음 (기준 세계 그대로)</span>`;
     $("what").textContent = `두 세계 공통: ${({ worry: "경기 소문", export: "수출 급감", won: "원화 약세", chip: "반도체 불황", boom: "주가 급등", crash: "주가 급락", oil_up: "유가 급등", oil_down: "유가 급락", grain_up: "곡물 급등", metal_up: "금속 급등" })[c.scenario] || "평소"}, 중앙은행 자동 조정 ${c.auto ? "켬" : "끔"} · 시드 ${n}개. 큰 숫자는 같은 시드끼리 뺀 차이의 중앙값, [ ]는 80% 범위.`;
     fresh();
-    const unit = m => m.unit === "%" ? "%" : m.unit === "조" ? "조" : "%p";
+    const metrics = METRICS.filter(m => m.k !== "switched" || c.rent_switch);
     const last = k => r.series[k].diff[r.series[k].diff.length - 1];
-    const rows = METRICS.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / (SCALE[m.k] || 1) }));
+    const rows = metrics.map(m => ({ m, d: last(m.k), w: Math.abs(last(m.k)[1]) / (SCALE[m.k] || 1) }));
     const top = rows.reduce((a, b) => b.w > a.w ? b : a);
     const what = changed.length ? `「${esc(changed[0])}」${changed.length > 1 ? ` 외 ${changed.length - 1}가지` : ""}` : "";
     const idle = r.foreign && r.foreign[0].every(v => v === 0) && c.e9 > Lab.BASE.e9 && changed.length === 1 + (c.budget !== Lab.BASE.budget);   // 쿼터만 올렸는데 더 오는 사람이 없을 때 (브라우저 numpy와 기준 세계 파일의 끝자리 차이 때문에 allZero로는 못 본다)
     $("headline").innerHTML = idle ? `쿼터를 올려도 <span class="nb">회사들이 원하는 외국인 노동자가</span> <span class="nb">(1년 약 5.3만 명) 쿼터보다 적어서</span> <span class="nb">실제로 더 오지 않아요.</span>`
-      : allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
+      : allZero && c.rent_switch ? "이번 실험에서는 월세로 전환된 계약이 없어요." : allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
       : top.w < 0.05 ? `${what} 정책으로는 <span class="nb">24개월 동안</span> <span class="nb">큰 차이가 나지 않아요.</span>`
       : `${what} 정책으로 <span class="nb">24개월 뒤</span> <span class="nb">${sayName(top.m)}</span> <span class="nb">기준 세계보다</span> <span class="nb"><em class="num">${sayAmt(top.m, top.d[1])}</em> ${top.m.k === "fiscal" ? (top.d[1] > 0 ? "나아져요." : "나빠져요.") : top.d[1] > 0 ? "높아요." : "낮아요."}</span>`;
     $("fork").innerHTML = rows.map(({ m, d, w }) => {
       const sc = SCALE[m.k] || 1, at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
-      return `<a class="frow${w < 0.02 ? " quiet" : ""}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${unit(m)}, 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
+      return `<a class="frow${w < 0.02 ? " quiet" : ""}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${m.unit}, 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
         <span class="fname">${m.name.replace(/ \(.*\)/, "")}</span>
         <span class="ftrack" aria-hidden="true"><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
-        <b class="fval num">${fmt(d[1], 2)}<small>${unit(m)}</small></b></a>`;
+        <b class="fval num">${fmt(d[1], 2)}<small>${m.unit}</small></b></a>`;
     }).join("");
     document.body.classList.remove("ran"); void document.body.offsetWidth; document.body.classList.add("ran");
-    $("charts").innerHTML = METRICS.map(m => {
-      const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1], u = unit(m);
+    $("charts").innerHTML = metrics.map(m => {
+      const s = r.series[m.k], d12 = s.diff[11], d24 = s.diff[s.diff.length - 1], u = m.unit;
       return `<section class="card rcard" data-result="${m.k}" id="r-${m.k}">
         <div class="head"><h3>${m.name}</h3><span class="grade ${m.grade}" title="${m.why}">근거 ${m.grade}</span></div>
         <p class="note">${m.note}</p>
@@ -778,10 +993,19 @@
     const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
     $("groups").innerHTML = `<tr><th>소득 5분위</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
       <tr><th>점유 형태</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
+    $("rentNote").hidden = !c.rent_switch;
+    if (c.rent_switch) {
+      const scope = c.rent_area === "seoul" ? "서울" : "전국";
+      const avg = r.mean_first_rent == null ? "전환 없음" : "계약당 첫 월세 평균 " + r.mean_first_rent.toFixed(1) + "만 원";
+      const ref = c.rent_area === "seoul" ? " 2025년 서울 아파트 추정 전환 계약은 평균 33.5만 원입니다. 서울 전체 주택 모형과 대상이 다릅니다." : "";
+      $("r-switched").querySelector(".note").textContent = scope + " 누적 · " + avg + ref;
+      $("r-switched").querySelector(".more").insertAdjacentHTML("beforebegin", rentTable(r));
+    }
   }
 
   $("go").addEventListener("click", () => go(true));
   const setBase = () => { $("scenario").value = "none"; $("rate").value = Lab.BASE.rate; $("ltv").value = Lab.BASE.ltv; $("dsr").value = Lab.BASE.dsr; $("vat").value = Lab.BASE.vat; $("corp").value = 0; $("stx").value = 0; $("fuel").value = 0; $("elec").value = 0; $("gas").value = 0; $("mcap").value = 1; $("mfloor").value = 1.4; $("fresh").value = 1; $("fresh_cut").value = 0.73; $("voucher").value = 1; $("ctax").value = 0; $("cback").value = "none"; $("ets").value = 1; $("auction").value = 0; $("div").value = "2026"; $("shop_aid").value = 0; $("e9").value = 80; $("e9_stay").value = "4.83"; $("e8").value = 109.1; $("supply").value = 0; $("jongbu").value = "2026"; $("prop_x").value = 1; $("gap").value = "ban"; $("cgt").value = "2026"; $("acq").value = 1; $("coupon").value = 0; $("tax_shift").value = 0; $("pension").value = Lab.BASE.pension;
+    $("rent_switch").value = 0; $("rent_area").value = "all"; rentControls(); $("rentExample").value = $("rentExample").defaultValue; rentExample();
     $("min_wage").value = Lab.BASE.min_wage; $("basic").value = Lab.BASE.basic; $("child").value = Lab.BASE.child; $("aid").value = 0; $("aid_who").value = "all"; $("edu_credit").value = 0; $("edu_voucher").value = 0; $("edu_who").value = "low50"; $("budget").value = "save"; };
   $("reset").addEventListener("click", () => { setBase(); labels(); mark(); go(true); });
   // 장기 모드(K6·v19)

@@ -105,6 +105,9 @@ class Policy:
     paid: str = "2026"       # 세금이 국고에 들어오는 달(v45, tax_flow.py): "2026" 원천징수는 다음 달, 부가세는 분기 다음 달, 법인세는 3~5월·8~9월로 나눠. "off" 생긴 달에 바로
     dart: str = "2026"       # 다트 실적으로 맞춘 기업 이익·법인세(v44, corp.py 5~8·squeeze.UTIL): "2026" 반도체 몫 0.55·레버리지 3.2·불황 배수 0.3, 대기업집단은 상반기 실적으로 8월에 중간예납, 확정신고 3~5월, 공기업(한전·가스공사)이 떠안는 에너지 값은 고용·임금에서 뺌. "off" v45처럼
     budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
+    rent_switch: float = 0.0  # 전세 재계약 중 보증부 월세로 바꿀 확률 (0~1, 추정 시나리오)
+    rent_area: str = "all"   # all 전국, seoul 서울만
+    rent_method: str = "fixed"  # fixed 기존 10%, 서울 전용 mix 혼합, keep 유지, cut 감액, raise 증액
 
 
 @dataclass

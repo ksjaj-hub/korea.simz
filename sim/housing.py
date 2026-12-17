@@ -1,6 +1,6 @@
 """집: 사고팔면 주인과 세입자가 서로 자리를 바꾼다. 그래서 집의 수는 절대 변하지 않는다."""
 import numpy as np
-import deal, estate, stocks
+import deal, estate, stocks, loans
 from base import OWN, RENT, SEOUL, dice
 
 # 2025년도 주거실태조사(국토교통부, 2026-11-17 발표). 서울은 서울 값, 그 외는 광역시 등 값을 빌려 씀
@@ -16,7 +16,11 @@ def setup(w):
         own = (w.tenure == OWN) & (w.region == k)
         w.value[own] = real[own] * PIR[k] / np.median(real[own] / w.income[own])
     share = np.array([0, w.rule.jeonse, 0.25])[w.tenure]                   # 통계의 금융자산에는 보증금이 들어 있어 떼어낸다 (비율은 가정)
-    w.deposit, w.cash = w.fin * share, w.fin * (1 - share)
+    if hasattr(w, "survey_deposit"):  # 별도 금리 비교 실험만 사용한다
+        w.deposit = w.survey_deposit.copy()
+        w.cash = w.fin - w.deposit
+    else:
+        w.deposit, w.cash = w.fin * share, w.fin * (1 - share)
     w.price, w.price_move, w.rent_level = np.ones(2), np.zeros(2), np.ones(2)
     w.rent_usual = np.where(w.tenure == RENT, w.income / 12 * np.array(RIR)[w.region], 0)
     w.late = np.zeros(w.n, int)                                  # 돈을 못 낸 지 몇 달째
@@ -28,16 +32,14 @@ def setup(w):
 
 def loan_limit(w, income, debt, worth, k, first):
     """LTV, 금액 상한, DSR 중 가장 작은 만큼만 빌려준다. 생애최초는 LTV가 더 높을 수 있다."""
-    i = (w.loan_rate + w.policy.stress[k]) / 1200
-    by_income = income / 12 * w.policy.dsr[k] * (1 - (1 + i) ** -360) / i - debt
+    by_income = loans.income_limit(w, income, debt, k)
     cap = np.select([worth <= 150000, worth <= 250000], [60000, 40000], 20000) if k == SEOUL and w.policy.cap else np.inf
     return np.maximum(0, np.minimum(np.minimum(worth * np.where(first, max(w.policy.ltv[k], w.policy.first[k]), w.policy.ltv[k]), cap), by_income))
 
 
 def reach(w, power, income, debt, k, first):
     """가진 돈(power)과 빌릴 수 있는 돈으로 살 수 있는 가장 비싼 집 값. loan_limit과 같은 LTV, 금액 상한, DSR을 쓴다 (v12)."""
-    i = (w.loan_rate + w.policy.stress[k]) / 1200
-    by_income = np.maximum(0, income / 12 * w.policy.dsr[k] * (1 - (1 + i) ** -360) / i - debt)
+    by_income = np.maximum(0, loans.income_limit(w, income, debt, k))
     ltv = np.where(first, max(w.policy.ltv[k], w.policy.first[k]), w.policy.ltv[k])
     top = np.minimum(power / (1 - ltv), power + by_income)
     if not (k == SEOUL and w.policy.cap):
@@ -48,8 +50,18 @@ def reach(w, power, income, debt, k, first):
     return np.maximum(t1, np.maximum(np.where(t2 > 150000, t2, 0), np.where(t3 > 250000, t3, 0)))
 
 
+def purchase_budget(w, buyer, k):
+    power = 0.9 * (w.cash[buyer] + stocks.value(w)[buyer]) + w.deposit[buyer]
+    if hasattr(w, "jeonse_loan"):
+        return power - w.jeonse_loan[buyer], loans.buyer_debt(w, buyer, k)
+    return power, w.debt[buyer]
+
+
 def step(w):
     r, w.trades, w.forced = w.rule, 0, 0
+    by_purpose = hasattr(w, "buy_count")
+    if by_purpose:
+        from variables import buyers
     w.moved = []                                                 # 이번 달 집을 사고판 집 (v11)
     w.bank_flow = w.deposit_flow = 0.0
     w.gap_trades = w.unit_sales = 0
@@ -59,7 +71,10 @@ def step(w):
         own = (w.tenure == OWN) & (w.region == k)
         # 사려는 세입자: 기대가 크고, 이자가 싸고, 집값이 싸면 많아진다. 보유세 차이(집값 대비)는 금리처럼 본다 (v14)
         mood = np.exp(r.hope * w.hope - r.fear * np.maximum(w.worry, 0) - r.rate * (w.loan_rate - 5.51 + 100 * w.dtau[k]))
-        buyer = np.flatnonzero((w.tenure != OWN) & (w.region == k) & ~w.jobless & (dice(w.seed, w.month, 30, w.ids) < r.buy[k] * mood * w.price[k] ** -r.pull))
+        buy = r.buy[k] * w.search_scale[k] if hasattr(w, "search_scale") else r.buy[k]
+        if by_purpose:
+            movers = []
+        buyer = np.flatnonzero((w.tenure != OWN) & (w.region == k) & ~w.jobless & (dice(w.seed, w.month, 30, w.ids) < buy * mood * w.price[k] ** -r.pull))
         broke = own & (w.late >= 3)
         seller = np.flatnonzero(own & (broke | (dice(w.seed, w.month, 31, w.ids) < r.sell * np.exp(-r.hope * w.hope) * w.price[k] ** r.push * tax * w.lock_own)))   # 양도세 동결효과 (v22, 기준이면 1)
         w.forced += int(broke.sum())
@@ -76,31 +91,38 @@ def step(w):
         # 비싼 집부터 살 돈이 되는 사람과 짝짓는다
         order = np.argsort(-worth, kind="stable")
         seller, worth, kind = seller[order], worth[order], kind[order]
-        power = 0.9 * (w.cash[buyer] + stocks.value(w)[buyer]) + w.deposit[buyer]   # 주식도 팔아서 보탠다 (v16)
+        power, debt = purchase_budget(w, buyer, k)
         free = np.ones(len(buyer), bool)
         stock = np.sort(w.value[own]) * w.price[k]
         if w.policy.afford != "off":                                 # v12: 사려는 사람마다 지금 있는 집 중 몇 %를 살 수 있는지 더한다
-            top = reach(w, power, w.income[buyer], w.debt[buyer], k, w.first[buyer])
+            top = reach(w, power, w.income[buyer], debt, k, w.first[buyer])
             if deal.on(w) and w.policy.acq_x != 1.0:                 # 취득세가 늘면 그만큼 싼 집만 살 수 있다 (v22)
                 top = top / (1 + (w.policy.acq_x - 1) * deal.acq(deal.real(w, top, k), 1, w.adj[buyer], False) / np.maximum(top, 1))
             able = float(np.searchsorted(stock, top, side="right").sum() / len(stock))
         else:                                                        # v11까지: '보통 첫 집'(아래에서 30%) 값을 낼 수 있는 사람 수
             typical = np.quantile(w.value[own], r.typical) * w.price[k]
-            able = int((power + loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), typical), k, w.first[buyer]) >= typical).sum())
+            able = int((power + loan_limit(w, w.income[buyer], debt, np.full(len(buyer), typical), k, w.first[buyer]) >= typical).sum())
         sold = np.zeros(len(seller), bool)
         for x, (s, v) in enumerate(zip(seller, worth)):
-            loan = loan_limit(w, w.income[buyer], w.debt[buyer], np.full(len(buyer), v), k, w.first[buyer])
+            loan = loan_limit(w, w.income[buyer], debt, np.full(len(buyer), v), k, w.first[buyer])
             fit = free & (power + loan >= v + deal.acq_more(w, v, buyer, s))   # 취득세를 더 내야 하면 (v22, 기준이면 0)
             if kind[x]:
                 if w.lord[s] < 0:                                # 이번 달 그 세입자가 이미 집을 사서 나갔다
                     continue
                 fit &= buyer != w.lord[s]
+            elif by_purpose:
+                fit &= w.lord[buyer] != s
             ok = np.flatnonzero(fit)
             if len(ok) == 0:
                 continue
             j = ok[np.argmin(power[ok] + loan[ok])]              # 겨우 살 수 있는 사람부터
             free[j] = False
             sold[x] = True
+            if by_purpose:
+                purpose = buyers.FIRST if w.first[buyer[j]] else buyers.RETURN
+                buyers.record(w, buyer[j], k, purpose, v, max(0., v - power[j]))
+                if not kind[x] and not broke[s] and not w.jobless[s] and not w.units[s]:
+                    movers.append(s)
             if kind[x]:
                 deal.trade(w, buyer[j], w.lord[s], v, s, 1)      # 거래세 (v22, 2026년 법과의 차이만 낸다)
                 estate.sell_unit(w, buyer[j], s, v, max(0.0, v - power[j]))
@@ -108,6 +130,8 @@ def step(w):
                 deal.trade(w, buyer[j], s, v, s, 0)
                 swap(w, buyer[j], s, v, max(0.0, v - power[j]))
             stocks.cover(w, buyer[j])                            # 모자란 돈은 바로 주식을 판다 (v16)
+        if by_purpose:
+            able += buyers.replace_home(w, k, movers, seller, worth, kind, sold)
         able += estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
         move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra - w.supply_extra[k]), -0.03, 0.03)
         w.price_move[k] = move
@@ -118,12 +142,14 @@ def step(w):
 
 def swap(w, b, s, v, loan):
     """b가 s의 집을 v에 산다. s는 b가 살던 셋집으로 간다."""
-    repay = min(w.debt[s], v)
+    repay = loans.sale(w, s, v)
     left = v - repay
     new_deposit = min(w.deposit[b], left + w.cash[s])
     w.deposit_flow += w.deposit[b] - new_deposit
     w.bank_flow += loan - repay
     w.cash[b] += w.deposit[b] + loan - v
+    if hasattr(w, "jeonse_loan"):
+        loans.purchase(w, b, w.deposit[b], loan)
     w.debt[b] += loan
     w.cash[s] += left - new_deposit
     w.debt[s] -= repay
@@ -138,10 +164,14 @@ def swap(w, b, s, v, loan):
     w.unit_value[s], w.unit_value[b] = w.unit_value[b], 0.0
     w.ubasis[s], w.ubasis[b], w.ugot[s] = w.ubasis[b], 0.0, w.ugot[b]
     w.adj[s], w.adj[b] = w.adj[b], w.adj[s]                      # 집과 함께 옮긴다 (v22)
+    if hasattr(w, "contract_terms"):
+        import contracts
+        contracts.new_lease(w, s)
     w.jbase[s] = new_deposit / w.J[w.region[s]]
     w.deposit[b], w.deposit[s] = 0.0, new_deposit
     w.tenure[b], w.tenure[s] = OWN, w.tenure[b]
     w.rent_usual[s], w.rent_usual[b] = w.rent_usual[b], 0.0
+    w.converted[s], w.converted[b] = w.converted[b], False
     w.late[s] = 0
     w.moved += [b, s]
     w.trades += 1

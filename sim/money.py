@@ -35,7 +35,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import basket, carbon, commodity, corp, industry, oil, self_emp, squeeze
+import basket, carbon, commodity, corp, industry, loans, oil, self_emp, squeeze
 from base import OWN
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
@@ -94,6 +94,9 @@ def rate_part(w):
     """원리금 중 기준금리가 처음과 달라져 더(덜) 내는 이자 (집마다, 이번 달). 가계는 늘든 줄든 그 절반만큼 덜(더) 쓴다."""
     if not on(w):
         return 0.0
+    if hasattr(w, "contract_terms"):
+        import contracts
+        return contracts.rate_part(w)
     return w.debt * (1 - FIXED) * (w.loan_rate - w.loan0) / 1200
 
 
@@ -162,9 +165,17 @@ def rescue(w, start=False):
     spare = np.maximum(0, net - rent - LIVING * welfare.MEDIAN[w.size[who]])
     keep = np.minimum(w.debt[who], PLAN * spare)
     w.written += float((w.debt[who] - keep).sum())
+    if hasattr(w, "jeonse_loan"):
+        loans.restructure(w, who, keep)
     w.debt[who] = keep
     w.late[who] = 0
-    w.pay_usual[who] = w.debt[who] * (loan_rate(w) / 1200 + 1 / 360)   # 새 원리금을 평소로 삼는다
+    if hasattr(w, "contract_terms"):
+        import contracts
+        w.pay_usual[who] = contracts.interest(w, who) + loans.principal(w, who)
+    elif hasattr(w, "jeonse_loan"):
+        w.pay_usual[who] = keep * loan_rate(w) / 1200 + loans.principal(w, who)
+    else:
+        w.pay_usual[who] = w.debt[who] * (loan_rate(w) / 1200 + 1 / 360)   # 새 원리금을 평소로 삼는다
     if start:
         w.written = 0.0
         w.rescued_start = len(who)
