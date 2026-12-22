@@ -10,9 +10,11 @@ Policy.welfare = "off"이고 spend = "off"이면 v5와 똑같이 움직인다(�
 """
 import numpy as np
 import basket, carbon, tax_flow, welfare
+from base import pick
 
 FLOOR = np.array([82.1, 134.4, 171.5, 207.8])                    # 생계급여 월 기준 (2026년, 1~4인)
 HOME, GOV = 0.49, 0.19                                           # 명목 GDP 중 민간소비, 정부소비 몫 (2023년, B)
+SLUMP, SLUMP_V45 = 0.005, 0.02                                   # 불황 쿠폰이 나오는 문턱: 소비가 평소보다 이만큼 넘게 줄 때 (D). v48부터 소비가 덜 흔들려 2%로는 쿠폰이 한 번도 안 나온다
 
 
 def setup(w):
@@ -63,7 +65,7 @@ def step(w):
         help_ = help_ + w.grant + w.other + top
         w.top = top
     w.coupon = np.zeros(w.n)
-    if p.coupon and w.month % 3 == 0 and w.demand < w.normal - 0.02:
+    if p.coupon and w.month % 3 == 0 and w.demand < w.normal - pick(w, SLUMP, SLUMP_V45):
         w.coupon = p.coupon * w.people
     w.coupon = w.coupon + aid(w)
     help_ = help_ + w.coupon

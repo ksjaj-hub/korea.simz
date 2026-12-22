@@ -25,13 +25,15 @@
 - 2025년 수입 6,317억 달러, 비에너지 수입 5,135억 달러(에너지 1,182억 달러), 석유제품 수출 455억 달러 (산업통상부 2025년 연간 수출입동향, 뉴시스 2026-01-01) A
 """
 import numpy as np
+from base import pick
 
 PASS = 0.015             # 유가 1%에 소비자물가 +0.015%p (B, KDI 0.011~0.020의 가운데)
 LAG = 1 / 3              # 물가가 유가를 따라가는 몫 (달마다, 석 달쯤, D)
 FOLLOW = 1 / 3           # 유가가 상황의 목표를 따라가는 몫 (달마다, D)
-W = 0.055                # 소비자물가 중 석유류 몫. KDI의 물가 효과 / 석유류 값 효과 = 0.11 / 2.00 (C)
+W, W_V45 = 0.0375, 0.055     # 소비자물가 중 석유류 몫 (v48, A: 2025년 기준 가중치 1,000 중 37.5, 국가데이터처 2026-12-18). v45까지 0.055 = KDI의 물가 효과 / 석유류 값 효과 = 0.11 / 2.00 (C)
+RETAIL = PASS / W_V45    # 유가 1%에 주유소 값 +0.27% (B, KDI 0.20~0.27). W를 바꿔도 주유소 값은 그대로다 (v48)
 PUMP = (122 / 15 / 1853.4, 145 / 25 / 1840.7)   # 인하율 1%p에 주유소 값이 내리는 몫 (휘발유, 경유) A
-MIX = (0.6, 0.4)         # 석유류 소비·유류세 중 휘발유, 경유 몫 (D)
+MIX, MIX_V45 = (0.68, 0.32), (0.6, 0.4)      # 석유류 소비·유류세 중 휘발유, 경유 몫 (v48, A: 가중치 휘발유 22.3, 경유 10.3. v45까지 6 대 4 D)
 CUT0 = (0.15, 0.25)      # 기준 인하율 (휘발유, 경유) A
 FUEL10 = 1.5             # 인하 10%p에 1년 세수 (조) (B, 1.2~1.8의 가운데)
 FX0 = 1470               # 원/달러 (2026년 12월 언저리, D)
@@ -58,7 +60,12 @@ def cuts(p):
 
 def pump(w):
     """유류세 인하율을 바꿔 주유소 값이 오르는(내리는) 몫 (기준 = 0)."""
-    return sum(m * k * (c0 - c) * 100 for m, k, c, c0 in zip(MIX, PUMP, cuts(w.policy), CUT0))
+    return sum(m * k * (c0 - c) * 100 for m, k, c, c0 in zip(pick(w, MIX, MIX_V45), PUMP, cuts(w.policy), CUT0))
+
+
+def retail(w):
+    """유가와 유류세로 주유소 값이 오른(내린) 몫 (기준 = 0). basket.own이 쓴다. v45까지는 물가에 들어간 몫을 W로 나눠 거꾸로 셌다."""
+    return pick(w, RETAIL * (w.oil_slow - 1) + pump(w), (w.p_oil - 1) / W_V45)
 
 
 def profit(w):
@@ -77,7 +84,7 @@ def step(w):
         return
     w.oil += FOLLOW * (w.oil_mood - w.oil)
     w.oil_slow += LAG * (w.oil - w.oil_slow)
-    w.p_oil = 1 + PASS * (w.oil_slow - 1) + W * pump(w)
+    w.p_oil = 1 + PASS * (w.oil_slow - 1) + pick(w, W, W_V45) * pump(w)
     if w.policy.fuel_cut:
-        d = sum(m * (c - c0) for m, c, c0 in zip(MIX, cuts(w.policy), CUT0))   # 늘어난 평균 인하율
+        d = sum(m * (c - c0) for m, c, c0 in zip(pick(w, MIX, MIX_V45), cuts(w.policy), CUT0))   # 늘어난 평균 인하율
         w.fuel_extra = w.fuel_gap = -FUEL10 * d * 10 / 12 * 1e4 / w.scale    # 이번 달 세수 차이 (모형 금액)

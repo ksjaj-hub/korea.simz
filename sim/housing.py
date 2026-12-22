@@ -120,8 +120,7 @@ def swap(w, b, s, v, loan):
     """b가 s의 집을 v에 산다. s는 b가 살던 셋집으로 간다."""
     repay = min(w.debt[s], v)
     left = v - repay
-    # 같은 달에 세입자에게 보증금을 돌려주느라 현금이 모자란 집주인이 집을 팔면 새 보증금이 음수가 됐다. 0에서 멈추고, 모자란 돈은 그달에 빚이 된다 (v46)
-    new_deposit = min(w.deposit[b], max(0.0, left + w.cash[s]))
+    new_deposit = min(w.deposit[b], max(0.0, left + w.cash[s]))  # 보증금을 돌려주느라 현금이 마이너스인 집주인이 팔 때 새 보증금이 음수가 되던 것을 막는다 (v48)
     w.deposit_flow += w.deposit[b] - new_deposit
     w.bank_flow += loan - repay
     w.cash[b] += w.deposit[b] + loan - v

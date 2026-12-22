@@ -5,19 +5,24 @@
 """
 import numpy as np
 import basket, carbon, commodity, company, corp, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
-from base import OWN, JEONSE, Policy, Rule, World, dice, load
+from base import OWN, JEONSE, RULE_V45, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
 PREC = 0.5          # 실업률이 평소보다 1%p 높으면 모두 0.5% 덜 쓴다(예비적 저축, D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
 PREC_LAG = 1 / 3    # 실업률 변화를 알아채는 속도 (달마다 3분의 1, D)
-MPC_Y = 0.5         # 일하는 사람이 일감이 줄어 덜 번 돈 중 덜 쓰는 몫 (D, 이자 경로와 같은 0.5) (v10)
+MPC_Y, MPC_Y_V45 = 0.25, 0.5   # 일하는 사람이 일감이 줄어 덜 번 돈 중 덜 쓰는 몫 (v48, B): 잠깐 준 소득은 9.8%, 오래가는 소득은 47.6%가 소비로 간다(Ahn·Chee·Kim 2021). 일감 감소는 그 사이. v45까지 0.5 (D)
+ADJUST = 0.48       # 세금·보험료·지원금이 바뀌거나 물가가 임금보다 더 오를 때, 평소 생활비를 새 실질소득에 맞추는 몫 (v48, B, 폭 0.42~0.8).
+                    # 한국 가구는 오래가는 소득 변화의 47.6%만 소비에 옮긴다(Ahn·Chee·Kim 2021, 노동패널). v45까지는 전부(1, D)
+HOLD_CUT = 0.25     # 더 낼 보유세 중 덜 쓰는 몫 (v48, B−, 폭 0~0.48). 보유세가 늘어도 고령 가구 소비는 그대로고 저축이 줄었다(송헌재 2024). v45까지 전부(1, D)
+LOST, LOST_V45 = 0.9, 0.8      # 일자리를 잃은 집의 소비 / 평소 (v48, B−, 폭 0.87~0.93). 노동패널에서 실직 뒤 8~11% 준다(장원영 2017). v45까지 0.8 (D)
 # 쿠폰 중 새 소비가 되는 몫(한계소비성향), 소득 1~5분위. 한국은행 이슈노트 제2026-13호(2026-06-10): 전체 0.20,
 # 하위 20% 0.25, 상위 20% 0.17. 2~4분위는 원문에 없어 두 끝을 곧게 이은 어림이다.
 MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
 
 
 def build(homes, seed, policy, rule, word, year=None, outside=()):
-    w = World(seed, policy or Policy(), rule or Rule())
+    policy = policy or Policy()
+    w = World(seed, policy, rule or (Rule(**RULE_V45) if policy.numbers == "off" else Rule()))
     for k, v in homes.items():
         setattr(w, k, v.copy())
     w.n = len(w.income)
@@ -39,7 +44,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.usual = habit(w)
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
-    w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, 0.8, 1), 1) + w.fee_usual).sum() / w.total
+    w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, pick(w, LOST, LOST_V45), 1), 1) + w.fee_usual).sum() / w.total
     w.debt0, w.pay0 = w.debt.sum(), w.pay.sum()                 # 가계신용 격차의 기준 (money.py)
     w.u_ref, w.fear = None, 0.0                                  # 소비의 경기 반응 (v10)
     basket.setup(w)                                              # 분위마다 품목 몫 (v23)
@@ -59,7 +64,8 @@ def habit(w):
 
 def retax(w):
     """첫 달 전에 세금, 복지, 최저임금 정책을 바꿨을 때: 세금·보험료와 지원금을 다시 계산하고, 오래 갈 변화로 보고 평소 생활비도
-    바로 새 소득에 맞춘다(가정 D). 전체 소비의 기준(w.total, w.normal)은 그대로 두어 소비가 달라진 만큼 회사 매출이 달라진다."""
+    바로 새 소득에 맞추되, 달라진 폭의 ADJUST(0.48)만큼만 옮긴다(v48. v45까지는 전부). 나머지는 저축이 달라진다.
+    전체 소비의 기준(w.total, w.normal)은 그대로 두어 소비가 달라진 만큼 회사 매출이 달라진다."""
     labor.wages(w)
     if w.policy.welfare != "off":
         welfare.reset(w)
@@ -68,7 +74,8 @@ def retax(w):
         w.pay = w.income + getattr(w, "wage_extra", 0)
     labor.firms(w); tax.setup(w)
     education.reset(w)                                           # 학원비 세액공제·교육 바우처 (v29)
-    w.usual = habit(w)
+    new = habit(w)
+    w.usual = pick(w, w.usual + ADJUST * (new - w.usual), new)
 
 
 def payment(w):
@@ -84,8 +91,9 @@ def household(w):
         i = np.array(w.moved)                                    # 늘어난 원리금의 절반만큼 덜 쓰고 판 사람은 줄어든 만큼 더 쓰지 않아,
         w.pay_usual[i] = (pay - more)[i]                         # 아무 일 없어도 소비가 2년에 1.7% 줄었다. 전세를 월세로 돌린 집주인도 같다 (v46)
     richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
-    mood = 1 - np.where(w.worry > 0, w.rule.cut, 0.1) * w.worry + richer
-    want = w.usual * w.wn * mood * np.where(w.jobless, 0.8, 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
+    mood = 1 - np.where(w.worry > 0, w.rule.cut, w.rule.cut / 2) * w.worry + richer
+    save = (w.p / w.wn) ** pick(w, 1 - ADJUST, 0.0)              # 물가가 임금보다 더 오르면 그 폭의 ADJUST만큼만 실제로 덜 산다. 나머지는 저축을 줄여 메운다 (v48)
+    want = w.usual * w.wn * save * mood * np.where(w.jobless, pick(w, LOST, LOST_V45), 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
     if w.policy.prudence != "off":                               # 소비의 경기 반응 (v10)
         u = self_emp.u_rate(w)                                   # 일을 찾는 가게 전 주인이 평소보다 많은 만큼도 (v35)
         if w.u_ref is None:
@@ -93,9 +101,9 @@ def household(w):
         w.fear += PREC_LAG * ((u - w.u_ref) - w.fear)            # 실업률이 평소보다 얼마나 높은지 천천히 알아챈다
         w.u_ref += 0.03 * (u - w.u_ref)                          # 평소 수준도 천천히 따라간다
         short = np.where(w.jobless, 0, w.pay / 12 * w.wn - w.earn)   # 일하는 사람이 일감이 줄어 덜 번 돈
-        want = want * (1 - PREC / 100 * w.fear) - MPC_Y * short
-    if estate.on(w):                                             # 그해 더(덜) 낼 보유세만큼 덜(더) 쓴다 (v14)
-        want = want - w.hold_cut
+        want = want * (1 - PREC / 100 * w.fear) - pick(w, MPC_Y, MPC_Y_V45) * short
+    if estate.on(w):                                             # 그해 더(덜) 낼 보유세의 HOLD_CUT만큼 덜(더) 쓴다 (v14, v48)
+        want = want - pick(w, HOLD_CUT, 1.0) * w.hold_cut
     want = want + stocks.wealth(w)                               # 주가 평가이익의 일부를 쓴다 (v16)
     want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
