@@ -8,7 +8,7 @@ Policy.selfemp가 "off"면 v18처럼 움직인다(사업소득은 일하는 집�
    집의 소득 구성(세금·복지·임금)은 하나도 안 바꾼다. 그래서 기준 세계는 v18과 거의 같다.
 2. 가게: 산업(비임금근로자 산업 구성), 평소 월 매출 R0, 대출(자영업자의 55%가 빌림)을 정한다.
    이익 = 매출 − 재료·그 밖 비용 − 인건비 − 월세 − 이자.
-   - 매출 = R0 × 그 산업의 매출 수준(가계 소비·정부·투자·수출, industry.py) × 물가 중 경기 몫(p_gap) × (1 + 오른 인건비 중 값에 얹은 몫)
+   - 매출 = R0 × 그 산업의 매출 수준(가계 소비·정부·투자·수출, industry.py) × 물가 중 경기 몫(p_gap) × (1 + 오른 인건비 중 값을 올려 되찾은 몫)
    - 재료·그 밖 비용 = 매출 몫 MAT × 실제 판 양 × 물가 전체(w.p, 유가·수입물가·인건비 전가 포함)
    - 인건비 = 매출 몫 LAB × 임금 수준 × 최저임금으로 오른 소규모 회사 인건비 배수(labor.py)^(1 − 탄력성×1년에 걸친 몫). 사람을 줄여 일부를 되찾는다
    - 월세 = 매출 몫 RENT. 명목으로 고정 (D)
@@ -342,8 +342,10 @@ def step(w):
     wn = getattr(w, "wn", 1.0)
     R0 = w.shop_R0
     open_ = w.shop_closed == 0
-    sales = R0 * lv * luck * p_gap * (1 + labor.back(w) * w.shop_lab * (c - 1) * ramp) * crowd(w, open_)   # 오른 인건비의 BACK만큼 값을 올려 되찾는다. 과밀(v35)
-    cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * c ** (1 - labor.ELAST * ramp) + RENT)
+    paid = c ** (1 - labor.ELAST * ramp)                                 # 사람을 줄인 뒤 실제로 내는 인건비 배수
+    more = pick(w, paid, c, 49) - 1                                      # 되찾는 몫 BACK은 실제로 더 낸 인건비에 건다 (v49. v48까지는 사람을 줄이기 전 값에 걸었다)
+    sales = R0 * lv * luck * p_gap * (1 + labor.back(w) * w.shop_lab * more * ramp) * crowd(w, open_)   # 과밀(v35)
+    cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * paid + RENT)
     rate = w.shop_r0 + VAR * (w.loan_rate - w.shop_r0) - w.policy.shop_aid - w.shop_rcut   # 새출발기금 중개형 인하 (v28)
     interest = w.shop_loan * rate / 1200
     aid = w.shop_loan * w.policy.shop_aid / 1200

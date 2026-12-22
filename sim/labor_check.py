@@ -51,8 +51,12 @@ def near(seed, mw=1.201):
             step(w)
             income = income + w.net
         got.append((income, w.spent))
-    me = ((w.hourly >= 0.9 * labor.MW_2026) & (w.hourly <= 1.1 * labor.MW_2026)).any(0)
-    return [float(x[me].mean() - x[~me].mean()) for x in (100 * np.log(b / a) for a, b in zip(*got))]
+    me, out = ((w.hourly >= 0.9 * labor.MW_2026) & (w.hourly <= 1.1 * labor.MW_2026)).any(0), []
+    for a, b in zip(*got):
+        ok = (a > 0) & (b > 0)                                   # 가게가 크게 밑져 1년 소득이 0보다 적은 집은 로그를 못 내니 뺀다
+        x = 100 * np.log(b[ok] / a[ok])
+        out.append(float(x[me[ok]].mean() - x[~me[ok]].mean()))
+    return out
 
 
 def okun(k, seeds=range(1, 13), cut=0.02):
