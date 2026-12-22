@@ -4,7 +4,7 @@
 1. 다주택자: 집주인 중 MULTI(26%)가 세 놓는 집을 더 가진다. 세입자 중 집주인 수의 EXTRA(34%)만큼은 모형 안 다주택자의 집에 산다
    (나머지 세입자의 집주인은 공공임대·법인 등 모형 밖). 다주택자는 세입자의 보증금만큼 돌려줄 빚(w.lease)이 있다.
    다주택자는 세 놓은 집을 팔 수 있고(그 집 세입자는 산 사람이 살던 셋집으로 옮긴다), 돈 있는 집주인은 집을 사서 판 사람에게
-   전세를 줄 수 있다(갭투자: 판 사람이 그 집에 전세로 남고, 산 사람은 집값 - 전세금만 현금으로 낸다). 서울은 10·15 대책의
+   전세를 줄 수 있다(갭투자: 판 사람이 그 집에 전세로 남고, 산 사람은 집값 - 전세금만 현금으로 낸다. v46부터 싼 집은 월세로, 5번). 서울은 10·15 대책의
    토지거래허가구역(실거주 2년)으로 갭투자가 막혀 있다(Policy.gap_ban).
 2. 전세: 지역마다 전세금 수준 J. 목표는 월세 수준 × (처음 전환율 / 지금 전환율)^JB. 전환율은 대출금리를 따라간다.
    전세 계약은 2년이라 매달 1/24이 다시 계약한다. 전세금이 오르면 세입자가 더 내고(모자라면 전세대출), 내리면 집주인이 돌려준다.
@@ -15,6 +15,13 @@
    보유세가 집값의 1%p만큼 늘면 금리 1%p가 오른 것처럼 살 마음이 줄고 팔 마음이 는다(사용자 비용, B/D).
 4. 공급: Policy.supply는 2027년 입주 예정 물량에 대한 변화(0.2 = 20% 더). 늘어난 집은 집값을 정하는 수요-공급 차이(housing.step)에
    더해지고, 지은 집이 쌓인 만큼 월세·전세 목표를 RSUP배로 낮춘다.
+5. 전세→월세 (v46, Policy.wolse): 전세금 일부를 월세로 돌리고 나머지만 보증금으로 남긴다. v45까지는 갭투자로 산 집을 언제나
+   전세로 놓아서 전세 가구가 24개월에 6% 늘었다(실제는 준다).
+   (1) 갭투자로 새로 나온 셋집은 전세금이 싼 집부터 FRESH(69%)만큼 월세로 놓는다. 집을 사는 규칙은 그대로라 집값을 정하는 수요는 안 바뀐다.
+   (2) 만기가 된 전세는 SPEED의 확률로 월세가 된다. 그중 TURN(절반)은 세입자가 바뀌는 새 계약이라 전세금 대부분(NEW)을, 나머지는
+   갱신이라 일부(KEEP)만 월세로 돌린다. 갱신에는 법정 전환율 상한(연 10%와 기준금리 + 2%p 중 낮은 값)을 둔다.
+   돌린 전세금은 집주인이 돌려주고, 새로 생긴 월세는 모형 안 집주인이 받는다(korea.household). 월세에서 전세로 되돌아가는 집은 따로
+   세지 않고 SPEED가 그만큼 뺀 순수한 속도다. 속도는 금리에 묶지 않는다(연구마다 방향이 달라서. docs/model_spec.md).
 
 출처
 - 2025년 주택소유통계(국가데이터처, 2026-11): 주택 소유 가구 1,296.5만(57.6%), 다주택 가구 337.4만(소유 가구의 26.0%),
@@ -30,9 +37,17 @@
 - 역전세 위험가구 2022-01 25.9% → 2023-04 52.4%(한국은행 금융안정보고서 2023-06), 같은 기간 전세가 약 −20%, 주담대 금리 약 +2.5%p.
   JB는 이 시기 전세가 하락을 맞춘 값 C
 - 공동주택 공시가격 현실화율 69%(2020년 수준 동결) B
+- 인구주택총조사(국가데이터처) 전체 가구 중 전세 2020년 → 2025년: 전국 15.5% → 13.3%, 서울 25.7% → 21.7% A. 24개월 속도로 고르게 나누면
+  전세 가구 서울 −6.4%, 그 외 −5.6%. 계약 신고의 월세 비중(+21.7%p/5년)은 신고제와 1년 계약 때문에 부풀어 쓰지 않았다
+- 전국 전월세 거래 중 월세 68.6%(국토교통부, 2026년 1~10월) A
+- 서울 아파트 전월세 계약 6개월치(국토교통부 실거래가, 2025-02·05·08·11, 2026-02·08): 전세에서 월세로 바뀐 갱신 2,204건은 전세금의 15%를
+  월세로 돌렸다. 싼 집일수록 이 몫이 커서 모형의 서울 전세금 분포에 맞추면 16% B
+- 평균 월세·보증금을 전세금과 견주면(한국부동산원, 2026년) 월세로 돌린 몫이 서울 70%, 그 외 84% B
+- 싼 집일수록 월세로 더 많이 바뀌었다(Lee·Lee 2026, 서울 계약 310만 건) B
+- 갱신 때 법정 전환율 상한: 주택임대차보호법 제7조의2, 시행령 제9조 A
 """
 import numpy as np
-from base import OWN, JEONSE, SEOUL, dice
+from base import OWN, JEONSE, RENT, SEOUL, dice
 import deal, stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
@@ -52,6 +67,13 @@ C1 = 0.4                    # 1주택자 종부세 고령·장기보유 세액�
 TREND = 0.024              # 전망 경로의 연 물가 상승률 (money.CPI0)
 GROW = (0.053, 0.014)       # 최근 2년 전세금 연 상승률 (서울, 그 외). 부동산원 주택종합 전세지수 2024-10→2026-10 (A, v43. v14까지 5%·2% D)
 DONE = (17197, 216323 - 17197)   # 2027년 아파트 입주 예정 (가구, A)
+# 전세→월세 (v46, 위 5번)
+FRESH = 0.686               # 갭투자로 새로 나온 셋집 중 월세로 놓는 몫 (숫자는 전국 전월세 거래의 월세 몫 A, 갭투자 집에 그대로 쓰는 건 C)
+SPEED = {"2026": (0.037, 0.069), "slow": (0.0155, 0.037)}   # 만기가 된 전세가 월세로 바뀔 확률 (서울, 그 외, C). 24개월 뒤 전세 가구가 총조사의
+                            # 전세 '비중' 속도(서울 −6.4%, 그 외 −5.6%)만큼, slow는 전세 가구 '수' 속도(−4.5%, −2.6%)만큼 줄게 맞춤 (estate_check.py 4)
+TURN = 0.5                  # 그중 세입자가 바뀌는 새 계약의 몫 (D. 1/3·2/3로 바꿔도 전세 감소는 거의 같다)
+NEW = (0.70, 0.84)          # 새 계약에서 전세금 중 월세로 돌리는 몫 (서울, 그 외, B)
+KEEP = 0.16                 # 갱신에서 전세금 중 월세로 돌리는 몫 (서울 B, 그 외는 서울에서 옮긴 C)
 # 종부세 세율표: (과표 구간 끝 만원, 세율)
 T26 = ((30000, .005), (60000, .007), (120000, .010), (250000, .013), (500000, .015), (940000, .020), (np.inf, .027))
 T26M = ((30000, .005), (60000, .007), (120000, .010), (250000, .020), (500000, .030), (940000, .040), (np.inf, .050))   # 3주택 이상
@@ -77,6 +99,7 @@ def setup(w):
     w.supply_extra, w.built, w.built_step = np.zeros(2), np.zeros(2), np.zeros(2)
     w.hold_extra = w.hold_gap = w.tax_flow = 0.0
     w.reverse = w.stuck = 0.0
+    w.converted = np.zeros(n, bool)               # 전세에서 바뀐 월세에 사는 집 (v46)
     w.dtau = np.zeros(2)                          # 집 한 채 살 때 보유세 차이 (집값 대비, 연)
     w.dtau_add = np.zeros(2)                      # 다주택자가 집을 하나 더 가질 때 보유세 차이 (다주택자 평균, 집값 대비, 연)
     w.dtau_i = np.zeros(n)                        # 집마다 보유세 차이 (집값 대비, 연)
@@ -214,10 +237,12 @@ def step(w):
     # 재계약 (전세, 매달 1/24)
     i = np.flatnonzero((w.tenure == JEONSE) & (dice(w.seed, w.month, 150, w.ids) < 1 / 24))
     new = w.jbase[i] * w.J[w.region[i]]
-    diff = new - w.deposit[i]
     # 역전세: 새 전세금이 2년 전 계약보다 낮은 재계약의 몫. 모형 금액은 전망대로 오르는 경로에 견준 값이라, 실제 돈으로는
     # 2년 전 계약이 그동안의 물가(TREND)만큼 덜 오른 것으로 보고 비교한다
     w.reverse = float((new * (1 + TREND) ** 2 < w.deposit[i]).mean() * 100) if len(i) else 0.0
+    if w.policy.wolse != "off":
+        renew(w, i, new, cv)
+    diff = new - w.deposit[i]
     up = diff > 0
     # 오르면: 세입자가 현금으로, 모자라면 전세대출
     a = i[up]
@@ -249,6 +274,39 @@ def step(w):
         w.cash += short - extra
         w.tax_flow = float(extra.sum())
         w.hold_extra, w.hold_gap = float(extra.sum()), float(gap.sum())
+
+
+def to_rent(w, t, full, part, annual):
+    """셋집 t를 전세에서 월세로 바꾼다 (v46). 전세금 full 중 part만큼을 연 annual%의 월세로 돌리고, 남는 보증금을 돌려준다."""
+    w.rent_usual[t] = full * part * annual / 1200 / w.rent_level[w.region[t]]     # 가계가 지역 월세 수준을 곱하므로 미리 나눈다
+    w.tenure[t], w.converted[t] = RENT, True
+    return full * (1 - part)
+
+
+def renew(w, i, new, cv):
+    """만기가 된 전세 i 중 SPEED만큼을 월세로 바꾸고, 그 집의 새 보증금(new)을 낮춘다 (v46)."""
+    take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(SPEED[w.policy.wolse])[w.region[i]]) & (new > 0))
+    t = i[take]
+    k = w.region[t]
+    turn = dice(w.seed, w.month, 253, t) < TURN    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다
+    new[take] = to_rent(w, t, new[take], np.where(turn, np.array(NEW)[k], KEEP), np.where(turn, cv[k], np.minimum(cv[k], min(10.0, w.rate + 2.0))))
+    w.moved += w.lord[t][w.lord[t] >= 0].tolist()  # 집주인은 늘어난 원리금을 새 월세로 내므로 그 원리금을 평소로 삼는다 (v11과 같은 규칙)
+
+
+def let(w, k, s):
+    """갭투자로 새로 나온 셋집 s 중 전세금이 싼 집부터 FRESH만큼을 월세로 놓는다 (v46). 집주인은 덜 받는 보증금만큼 돈을 더 댄다."""
+    s = s[w.deposit[s] > 0]
+    s = s[np.argsort(w.deposit[s], kind="stable")][:int(FRESH * len(s) + dice(w.seed, w.month, 254, k))]
+    full, L = w.deposit[s], w.lord[s]
+    w.deposit[s] = to_rent(w, s, full, NEW[k], CV[k] + PASS * (w.loan_rate - w.jl0))
+    w.jbase[s] = w.deposit[s] / w.J[k]
+    back = full - w.deposit[s]
+    w.cash[s] += back
+    np.add.at(w.cash, L, -back)
+    np.add.at(w.lease, L, -back)
+    w.deposit_flow += back.sum()
+    owe(w, L)
+    w.moved += L.tolist()
 
 
 def anchor(w):
@@ -298,7 +356,7 @@ def sell_unit(w, j, t, v, loan):
     w.lord[j], w.unit_value[j] = -1, 0.0
     w.ubasis[j] = 0.0
     w.deposit[j] = 0.0
-    w.tenure[j], w.rent_usual[j], w.first[j] = OWN, 0.0, False
+    w.tenure[j], w.rent_usual[j], w.first[j], w.converted[j] = OWN, 0.0, False, False
     owe(w, [L] + ([lj] if lj >= 0 and j != t else []))
     w.moved += [j]
     w.trades += 1
@@ -318,7 +376,7 @@ def gap(w, k, seller, worth, stock):
         return 0.0
     power = 0.9 * (w.cash[inv] + stocks.value(w)[inv])
     able = float(np.searchsorted(stock, power / (1 - jr), side="right").sum() / len(stock))
-    free = np.ones(len(inv), bool)
+    free, sold = np.ones(len(inv), bool), []
     for s, v in zip(seller, worth):
         dep = min(jr * v, v - min(w.debt[s], v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
         ok = np.flatnonzero(free & (power >= v - dep + deal.acq_more(w, v, inv, s)) & (inv != s))   # 취득세를 더 내야 하면 (v22)
@@ -342,7 +400,10 @@ def gap(w, k, seller, worth, stock):
         w.jbase[s] = dep / w.J[k]
         w.deposit_flow -= dep
         w.late[s] = 0
-        w.moved += [s]
+        sold += [s]
         w.trades += 1
         w.gap_trades += 1
+    w.moved += sold
+    if w.policy.wolse != "off" and sold:
+        let(w, k, np.array(sold))
     return able

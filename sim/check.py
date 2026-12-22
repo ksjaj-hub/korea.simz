@@ -1,6 +1,6 @@
 """검사: 돈, 집, 보증금이 저절로 생기거나 사라지지 않는지 매달 확인한다."""
 import numpy as np
-from base import OWN, Policy, load
+from base import OWN, RENT, Policy, load
 from korea import build, crowd, run, step
 from variables import ALL
 
@@ -27,6 +27,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(shop_move="off"), None), (("worry", 1.0, 1000), Policy(shock=2, auto_rate=False, shop_aid=1.0), None), (None, Policy(co2_react="off", ctax=50000, ets_x=2), None), (("hope", 0.9, 300), Policy(ctax=100000, ets_x=3, cback="equal"), None),   # 배출 감소·가게 주인의 이동 (v35)
          (None, Policy(paid="off", vat=0.12, corp_rate=2, budget="spend"), None), (("worry", 1.0, 1000), Policy(vat=0.08, corp_rate=-2, tax_shift=0.02, cgt="relief", budget="spend"), None),   # 세금이 들어오는 달 (v45)
          (None, Policy(dart="off"), None), (("worry", 1.0, 1000), Policy(dart="off", corp_rate=2, ctax=50000, budget="spend"), None), (("hope", 0.9, 300), Policy(corp_rate=-3, oil="off", budget="spend"), None),   # 다트로 맞춘 기업 이익·법인세 (v44)
+         (None, Policy(wolse="off"), None), (("worry", 1.0, 1000), Policy(wolse="slow", gap_ban=False, shock=2, auto_rate=False), None),   # 전세→월세 (v46)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
@@ -45,6 +46,7 @@ for seed in range(1, 6):
             assert np.allclose(w.lease, np.bincount(w.lord[t], weights=w.deposit[t], minlength=w.n)), "보증금 빚이 안 맞는다"
             assert np.array_equal(w.units, np.bincount(w.lord[t], minlength=w.n)), "세 놓은 집 수가 안 맞는다"
             assert (w.tenure[t] != OWN).all(), "집주인이 셋집에 산다"
+            assert (w.tenure[w.converted] == RENT).all(), "월세가 아닌 집에 바뀐 월세 표시가 있다"
             assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
             assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min(), w.stock.min()) >= -1e-6, "음수 돈이 생겼다"
             assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())
