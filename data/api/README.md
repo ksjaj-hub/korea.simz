@@ -10,6 +10,7 @@
 | ecos_base_rate.csv | 기준금리 722Y001 월말, 1999-05~2026-11 | `sim/variables/rate.py` 표와 2003-05 이후 모든 달 같음 |
 | ecos_consume.csv | 국민계정 200Y102 분기 항목 53개 | 민간소비(10122)가 `sim/sealed/consume.csv`와 같음 |
 | ecos_m2.csv, ecos_cpi.csv | M2 평잔, 소비자물가지수 | |
+| ecos_macro.csv | 소비자심리지수 511Y002(월, 2008-07~2026-11), 실업률·고용률 계절조정 901Y027(분기, 2002~2026년 3분기), 식료품·에너지 제외 물가 901Y010(분기, 2000~2026년 3분기). `sim/macro_backtest.py`가 쓴다 | 이 파일만 `fetch_data.py`가 아니라 2026-12-22에 ECOS 공개 sample 주소로 10행씩 받았다. 60칸을 다시 받아 견줘 모두 같음 |
 | kosis_permits.csv | 주택건설 인허가실적 DT_MLTM_666, 1990~2025, 시도별 | 전국 실적이 `sim/variables/pipeline.py` PERMIT와 모든 해 같음 |
 | kosis_sedae.csv | 주민등록세대수 DT_1B040B3, 1992~2025, 시군구 380곳 | 전국이 pipeline.py SEDAE와 모든 해 같음 |
 | apt_trade_monthly.csv | 서울 25개 구 아파트 매매 실거래 요약 2025-01~2026-12 (건수, 중위 가격·㎡당 만원, 해제 건수) | 최근 1~2달은 신고 기한(30일) 때문에 아직 덜 찼음 |
