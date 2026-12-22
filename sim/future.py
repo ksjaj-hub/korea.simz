@@ -4,7 +4,7 @@ longrun.py(K6, 인구·국민연금)를 그대로 두고 그 위에 얹는다. �
 
 1. 경제: 일하는 사람 = 성·나이 인구 × 2025년 나이별 고용률(경제활동인구조사, A, 고용률 변화 없음).
    명목 GDP는 2030년까지 정부 계획(채무 ÷ 채무 비율)을 따르고, 2031년부터 일하는 사람 비율 × 생산성(= longrun의 실질 임금 상승,
-   1.3%→0.8% D) × 물가로 자란다.
+   1.6% B, v48. v45까지 1.3%→0.8% D) × 물가로 자란다.
 2. 건강보험: 지출 = 2025년 102.4조 × (나이별 1인당 진료비 × 인구의 합, 2025 = 1) × 명목 임금 × (1 + 초과 증가율 HI_X)^해.
    보험료 = 2025년 87.3조 × 보험료율/7.09% × 보험료 바탕(아래 ABM 연결) × 명목 임금. 정부지원 = 보험료 × 14.3%(2025 실제),
    보험료율은 2027년 7.19% 동결 뒤 해마다 1%씩(2022~2026년 평균) 올라 법정 상한 8%에서 멈춘다. 준비금 30.2조(2025년 말)에서 수지를 쌓는다.
@@ -172,9 +172,9 @@ def weights(pop, reg):
 
 
 # 5·6나. 해마다 계산 ─────────────────────────────────────────────────────────
-def economy(pop, prod=0.0):
+def economy(pop, prod=0.0, numbers="2026"):
     """일하는 사람(만 명), 실질 GDP 지수, 명목 GDP(조원), 물가·임금 지수."""
-    price, wage = L.index(prod)
+    price, wage = L.index(prod, numbers)
     emp = np.zeros(101)
     for i, (a, r) in enumerate(EMP):
         emp[a:(EMP[i + 1][0] if i + 1 < len(EMP) else 101)] = r
@@ -324,7 +324,7 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     pop_all = pp["pop"].sum(axis=1)                                           # 얹은 E-9 포함 (인구·지역 그림)
     pop = pop_all - pp["e9"]["pop"].sum(axis=1)                                # 내국인 쪽 (고용률·세금·보험 바탕)
     out = L.run(c, d)
-    workers, real, gdp, price, wage = economy(pop, c["prod"])
+    workers, real, gdp, price, wage = economy(pop, c["prod"], c["numbers"])
     gdp_nat, workers_nat = gdp, workers
     if e9:
         ev = pp["e9"]

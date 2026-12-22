@@ -4,7 +4,7 @@
    다르다(가계동향조사, 1분위는 식료품 22.5%·연료비 4.6%, 5분위는 13.5%·2.1%). 품목 값이 나머지보다 더 오르면, 그 품목을 많이
    사는 집의 물가가 더 오른다. 집마다 물가 = 나라 물가 × (1 + Σ (그 분위 몫 − 평균 몫) × 품목 값 변화).
    - 식료품 값 변화 = 곡물이 소비자물가를 올린 몫(commodity.py) / 평균 식료품 몫.
-   - 차 기름 값 변화 = 유가·유류세가 소비자물가를 올린 몫(oil.py) / 석유류 몫(oil.W).
+   - 차 기름 값 변화 = 유가·유류세가 주유소 값을 올린 몫(oil.retail, v48. v45까지는 소비자물가를 올린 몫 / 석유류 몫).
    - 연료비 값 변화 = 전기요금 변화 × 연료비 중 전기 몫(ELEC_IN).
    가계가 쓰는 돈(명목)은 그대로 두고, 화면의 '소득 분위별 소비'를 그 집 물가로 나눈 실제 양으로 센다. 나라 전체 물가와 경기는
    이 계산 때문에 바뀌지 않는다(평균 몫으로 나눠서).
@@ -34,12 +34,13 @@
   평균 36.7만원, 등유·LPG 가구 21만에 14.7만원 더 (정책브리핑 2026-11) A
 """
 import numpy as np
+from base import pick
 
 Q_FOOD = np.array([22.5, 20.25, 18.0, 15.75, 13.5]) / 100                  # 식료품·비주류음료 몫 (1·5분위 A, 가운데 D)
 Q_FUEL = np.linspace(3.0 / 138.6, 18.8 / 497.3, 5)                            # 차 기름 몫 (1·5분위 A, 가운데 D)
 Q_POWER = np.linspace(7.5 / 138.6, 12.5 / 497.3, 5) * 0.85                    # 연료비 몫 (4분기 A × 0.85 D)
-ELEC_IN = 0.6            # 연료비 중 전기 몫 (D, 나머지는 도시가스·지역난방·등유)
-GAS_IN = 0.35            # 연료비 중 도시가스 몫 (D, 지역난방 포함 어림)
+ELEC_IN, ELEC_IN_V45 = 0.52, 0.6     # 연료비 중 전기 몫 (v48, A: 2025년 기준 소비자물가 가중치. v45까지 0.6 D. 나머지는 도시가스·지역난방·등유)
+GAS_IN, GAS_IN_V45 = 0.43, 0.35      # 연료비 중 도시가스 몫 (v48, A: 같은 가중치, 지역난방 포함. v45까지 0.35 D)
 GTOTAL = 0.01585         # 도시가스 요금 1%에 물가 % (직접 + 간접, B)
 RES_G, BIZ_G = 10.0, 15.0    # 도시가스 판매액 중 가정용, 회사용 (조/년, D)
 VOUCHER = np.array([29.52, 40.75, 53.27, 70.13])   # 에너지바우처 1년 (만원, 세대원 1·2·3·4인 이상, A)
@@ -80,12 +81,12 @@ def setup(w):
 
 def direct(w):
     """가정용 전기 몫 (소비자물가 중)."""
-    return float(w.bshare_avg[2]) * ELEC_IN
+    return float(w.bshare_avg[2]) * pick(w, ELEC_IN, ELEC_IN_V45)
 
 
 def direct_gas(w):
     """가정용 도시가스 몫 (소비자물가 중, v25)."""
-    return float(w.bshare_avg[2]) * GAS_IN
+    return float(w.bshare_avg[2]) * pick(w, GAS_IN, GAS_IN_V45)
 
 
 def profit(w):
@@ -129,8 +130,8 @@ def own(w):
         return w.p
     import carbon, commodity, oil, seasonal
     food = commodity.passed(commodity.GRAIN, w.grain_cpi) / w.bshare_avg[0] + seasonal.food(w) if commodity.on(w) else 0.0   # 계절근로 몫 (v40)
-    fuel = (w.p_oil - 1) / oil.W if oil.on(w) else 0.0
-    power = w.policy.elec / 100 * ELEC_IN + w.policy.gas / 100 * GAS_IN
+    fuel = oil.retail(w) if oil.on(w) else 0.0
+    power = w.policy.elec / 100 * pick(w, ELEC_IN, ELEC_IN_V45) + w.policy.gas / 100 * pick(w, GAS_IN, GAS_IN_V45)
     move = np.array([food, fuel, power]) + carbon.items(w)                     # 탄소 값이 가계에 바로 매긴 몫 (v31)
     tilt = (w.bshare - w.bshare_avg[:, None]).T @ move                            # 분위마다
     return w.p * (1 + tilt[w.rank])

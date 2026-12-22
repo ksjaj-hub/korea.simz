@@ -4,6 +4,7 @@ import numpy as np
 from base import load
 from korea import build
 from base import Rule
+from self_emp import SEEN_U, U0
 import labor
 
 REAL_BINS = [9.6, 9.9, 30.6, 22.4, 11.2, 16.3]        # 2025 상반기 지역별고용조사 (%)
@@ -34,7 +35,7 @@ def effect(mw, seeds=range(1, 21)):
     with Pool() as pool:
         a = pool.starmap(world, [(homes, s, {**BASE, "auto": False}) for s in seeds])
         b = pool.starmap(world, [(homes, s, {**BASE, "auto": False, "min_wage": mw}) for s in seeds])
-    jobs = lambda r, m: 100 - r["series"]["jobless"][m]
+    jobs = lambda r, m: 100 - U0 - (r["series"]["jobless"][m] - U0) / SEEN_U    # 줄어든 일자리는 SEEN_U만 실업률에 잡힌다 (v48)
     return [[(jobs(y, m) - jobs(x, m)) / jobs(x, m) * 100 for x, y in zip(a, b)] for m in (11, 23)]
 
 
@@ -72,4 +73,6 @@ if __name__ == "__main__":
         y1, y2 = effect(mw)
         print(f"{name}: 일하는 사람 1년 뒤 {np.median(y1):+.2f}% (80% 범위 {np.percentile(y1, 10):+.2f}~{np.percentile(y1, 90):+.2f}), 2년 뒤 {np.median(y2):+.2f}%")
     print("연구(2018년 +16.4%): KDI 사전 추정 −0.2~−0.4%, 강창희(2019) −0.96~−1.74%, 홍민기·황선웅(2019) 뚜렷한 감소 없음")
-    print(f"가계 소비 2% 감소 → 매출 1% 감소당 실업률 {okun(Rule().okun):+.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C)")
+    u = okun(Rule().okun)
+    print(f"가계 소비 2% 감소 → 매출 1% 감소당 일자리를 잃는 몫 {u / SEEN_U:.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C), "
+          f"그중 {SEEN_U:.0%}만 실업자로 잡혀 실업률 {u:+.2f}%p (v48, 견줄 것: GDP 1%에 0.05~0.09%p, 2003~2026년 분기)")
