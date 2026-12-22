@@ -284,7 +284,7 @@ def to_rent(w, t, full, part, annual):
 
 def renew(w, i, new, cv):
     """만기가 된 전세 i 중 SPEED만큼을 월세로 바꾸고, 그 집의 새 보증금(new)을 낮춘다 (v46). 모형 안 집주인이 월세로 돌린 전세금의 합을 돌려준다."""
-    take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(SPEED[w.policy.wolse])[w.region[i]]) & (new > 0))
+    take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(SPEED[w.policy.wolse])[w.region[i]]) & (new >= 1))     # 1만원 미만은 계산 찌꺼기라 브라우저와 파이썬이 다를 수 있다
     t = i[take]
     k = w.region[t]
     turn = dice(w.seed, w.month, 253, t) < TURN    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다
@@ -297,7 +297,7 @@ def renew(w, i, new, cv):
 
 def let(w, k, s):
     """갭투자로 새로 나온 셋집 s 중 전세금이 싼 집부터 FRESH만큼을 월세로 놓는다 (v46). 집주인은 덜 받는 보증금만큼 돈을 더 댄다."""
-    s = s[w.deposit[s] > 0]
+    s = s[w.deposit[s] >= 1]                       # 전세금을 못 낸(0) 집은 그대로 둔다. 1만원 미만은 계산 찌꺼기
     s = s[np.argsort(w.deposit[s], kind="stable")][:int(FRESH * len(s) + dice(w.seed, w.month, 254, k))]
     full, L = w.deposit[s], w.lord[s]
     w.deposit[s] = to_rent(w, s, full, NEW[k], CV[k] + PASS * (w.loan_rate - w.jl0))
