@@ -240,8 +240,7 @@ def step(w):
     # 역전세: 새 전세금이 2년 전 계약보다 낮은 재계약의 몫. 모형 금액은 전망대로 오르는 경로에 견준 값이라, 실제 돈으로는
     # 2년 전 계약이 그동안의 물가(TREND)만큼 덜 오른 것으로 보고 비교한다
     w.reverse = float((new * (1 + TREND) ** 2 < w.deposit[i]).mean() * 100) if len(i) else 0.0
-    if w.policy.wolse != "off":
-        renew(w, i, new, cv)
+    swap = renew(w, i, new, cv) if w.policy.wolse != "off" else 0.0
     diff = new - w.deposit[i]
     up = diff > 0
     # 오르면: 세입자가 현금으로, 모자라면 전세대출
@@ -261,7 +260,7 @@ def step(w):
     np.add.at(w.lease, lords, back)
     np.add.at(w.cash, lords, back)                 # 받은 전세금은 현금으로, 돌려줄 때는 현금에서
     w.stuck = float((w.cash[lords] < 0).sum() * w.scale)     # 돌려줄 현금이 모자라 빚을 낸 집주인의 세입자 (만 가구)
-    owe(w, lords)
+    w.debt0 += min(owe(w, lords), swap)            # 전세금이 은행 빚으로 바뀐 것뿐이라 가계신용 격차(money.want)의 기준도 같이 올린다 (v46, D)
     # 보유세
     if w.month == 13:
         year(w)
@@ -284,13 +283,16 @@ def to_rent(w, t, full, part, annual):
 
 
 def renew(w, i, new, cv):
-    """만기가 된 전세 i 중 SPEED만큼을 월세로 바꾸고, 그 집의 새 보증금(new)을 낮춘다 (v46)."""
+    """만기가 된 전세 i 중 SPEED만큼을 월세로 바꾸고, 그 집의 새 보증금(new)을 낮춘다 (v46). 모형 안 집주인이 월세로 돌린 전세금의 합을 돌려준다."""
     take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(SPEED[w.policy.wolse])[w.region[i]]) & (new > 0))
     t = i[take]
     k = w.region[t]
     turn = dice(w.seed, w.month, 253, t) < TURN    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다
-    new[take] = to_rent(w, t, new[take], np.where(turn, np.array(NEW)[k], KEEP), np.where(turn, cv[k], np.minimum(cv[k], min(10.0, w.rate + 2.0))))
-    w.moved += w.lord[t][w.lord[t] >= 0].tolist()  # 집주인은 늘어난 원리금을 새 월세로 내므로 그 원리금을 평소로 삼는다 (v11과 같은 규칙)
+    full = new[take]
+    new[take] = to_rent(w, t, full, np.where(turn, np.array(NEW)[k], KEEP), np.where(turn, cv[k], np.minimum(cv[k], min(10.0, w.rate + 2.0))))
+    inside = w.lord[t] >= 0
+    w.moved += w.lord[t][inside].tolist()          # 집주인은 늘어난 원리금을 새 월세로 내므로 그 원리금을 평소로 삼는다 (v11과 같은 규칙)
+    return float((full - new[take])[inside].sum())
 
 
 def let(w, k, s):
@@ -305,7 +307,7 @@ def let(w, k, s):
     np.add.at(w.cash, L, -back)
     np.add.at(w.lease, L, -back)
     w.deposit_flow += back.sum()
-    owe(w, L)
+    w.debt0 += owe(w, L)
     w.moved += L.tolist()
 
 
@@ -322,13 +324,14 @@ def rent_goal(w):
 
 
 def owe(w, who):
-    """현금이 모자란 집은 모자란 만큼 빚을 낸다 (보증금을 돌려줄 때)."""
+    """현금이 모자란 집은 모자란 만큼 빚을 낸다 (보증금을 돌려줄 때). 낸 빚의 합을 돌려준다."""
     who = np.unique(np.atleast_1d(who))
     stocks.cover(w, who)
     short = np.maximum(0, -w.cash[who])
     w.debt[who] += short
     w.cash[who] += short
     w.bank_flow += short.sum()
+    return float(short.sum())
 
 
 def sell_unit(w, j, t, v, loan):
@@ -378,7 +381,7 @@ def gap(w, k, seller, worth, stock):
     able = float(np.searchsorted(stock, power / (1 - jr), side="right").sum() / len(stock))
     free, sold = np.ones(len(inv), bool), []
     for s, v in zip(seller, worth):
-        dep = min(jr * v, v - min(w.debt[s], v) + w.cash[s])     # 판 사람이 낼 수 있는 전세금
+        dep = min(jr * v, max(0.0, v - min(w.debt[s], v) + w.cash[s]))     # 판 사람이 낼 수 있는 전세금 (현금이 모자란 달이면 0, housing.swap과 같다)
         ok = np.flatnonzero(free & (power >= v - dep + deal.acq_more(w, v, inv, s)) & (inv != s))   # 취득세를 더 내야 하면 (v22)
         if len(ok) == 0:
             continue
