@@ -3,6 +3,7 @@ import numpy as np
 from base import OWN, Policy, load
 from korea import build, crowd, run, step
 from variables import ALL
+from variables.answer import pace
 
 homes = load()
 n = len(homes["income"])
@@ -60,6 +61,11 @@ for mood, p in ((0.4, Policy()), (0.4, Policy(mfloor=1.8, mcap=1.5)), (1.6, Poli
         has = w.mloan > 1e-9
         assert (w.mstock[has] * w.m_k >= p.mfloor * w.mloan[has] * (1 - 1e-9) - 1e-6).all(), "반대매매 뒤에도 담보가 모자란다"
     assert w.mcall >= 0
+for year in (2003, 2021):                                        # 분위기: 지역마다 지난 분기 상승률로 시작하고, 합치면 전국 값이다. 서울 자료가 없는 해(2003)는 둘 다 전국 값 (v47)
+    w = build(homes, 1, None, None, None, year, (ALL["분위기"],))
+    seoul, rest = (np.unique(w.hope[w.region == k]) / w.rule.memory for k in range(2))
+    assert len(seoul) == len(rest) == 1 and np.isclose(w.hope.mean() / w.rule.memory, pace(year)), "지역 기대를 합쳐도 전국 값이 아니다"
+    assert np.isclose(seoul[0], rest[0]) == (year == 2003), "지역 기대가 안 나뉘었거나, 자료 없는 해에 나뉘었다"
 a, b = run(homes, 24, 3).log, run(homes, 24, 3).log
 assert a == b, "같은 나라인데 결과가 다르다"
 assert a == run(homes, 24, 3, word=("worry", 0.9, crowd(n, 0, 3))).log, "아무도 못 들었는데 달라졌다"

@@ -5,10 +5,11 @@ import numpy as np
 from base import Policy, Rule, load
 from korea import run
 from variables import ALL
-from variables.answer import gap, grew, pace
+from variables.answer import apart, gap, grew, pace, paces
 
 STUDY, EXAM = range(2004, 2016), range(2016, 2026)
 FRESH = range(101, 131)                                          # 고를 때 쓰지 않은 나라 30개
+V32 = ("금리", "대출규제", "가격수준", "분위기", "공급예정")         # v32에서 공부 구간이 고른 조합. 전세 백테스트와 2027 봉인도 이 조합이다
 homes = load()
 SEOUL_SHARE = float((homes["region"] == 0).mean())
 
@@ -51,7 +52,7 @@ if __name__ == "__main__":
         print(f"  {n:<8}" + "   ".join(f"{t} {np.mean(diff(e)):+5.2f} ({sum(x < 0 for x in diff(e))})" for t, e in (("공부", study), ("시험", exam))))
     print("고른 변수:", ", ".join(best) or "없음", f"(오차 {study[best]:.2f})")
 
-    pick = {"금리만 (지난번)": ("금리",), "고른 변수": best, "변수 전부": tuple(ALL)}
+    pick = {"금리만 (지난번)": ("금리",), "v32 조합": V32, "고른 변수": best, "변수 전부": tuple(ALL)}
     with Pool() as pool:
         got = pool.starmap(table, [(v, p, FRESH) for v in pick.values() for p in (STUDY, EXAM)])
     answers = {k: {p: got[2 * i + j] for j, p in enumerate((STUDY, EXAM))} for i, k in enumerate(pick)}
@@ -61,6 +62,17 @@ if __name__ == "__main__":
         print(f"{k:<22}{error(v[STUDY][:, 0], real[STUDY]):>10.2f}{error(v[EXAM][:, 0], real[EXAM]):>10.2f}{ok:>6}/10")
     for k, f in {"안 변한다": lambda y: 0.0, "늘 평균만큼 오른다": lambda y: real[STUDY].mean(), "지난 분기 속도 그대로": lambda y: 4 * pace(y)}.items():
         print(f"{k:<22}{error([f(y) for y in STUDY], real[STUDY]):>10.2f}{error([f(y) for y in EXAM], real[EXAM]):>10.2f}")
+
+    side = {p: np.array([apart(y, SEOUL_SHARE) for y in p]) for p in (STUDY, EXAM)}                 # 전국 점수에는 안 보이는 서울과 그 외의 차이 (v47)
+    print(f"\n{'서울 - 그 외 평균 오차 (%p)':<22}{'공부 04~15':>10}{'시험 16~25':>10}{'방향':>7}")
+    for k, v in answers.items():
+        g = {p: v[p][:, 1] / (1 - SEOUL_SHARE) for p in side}                                       # 서울 - 전국을 서울 - 그 외로
+        ok = int((np.sign(g[EXAM]) == np.sign(side[EXAM])).sum())
+        print(f"{k:<22}{error(g[STUDY], side[STUDY]):>10.2f}{error(g[EXAM], side[EXAM]):>10.2f}{ok:>6}/10")
+    quick = lambda y: np.subtract(*paces(y, SEOUL_SHARE))                                           # 지난 분기에 서울이 그 외보다 더 오른 정도
+    line = np.polyfit([quick(y) for y in STUDY], side[STUDY], 1)
+    for k, f in {"차이 없다": lambda y: 0.0, "지난 분기 속도 차이 그대로": lambda y: 4 * quick(y), "공부로 맞춘 직선": lambda y: np.polyval(line, quick(y))}.items():
+        print(f"{k:<22}{error([f(y) for y in STUDY], side[STUDY]):>10.2f}{error([f(y) for y in EXAM], side[EXAM]):>10.2f}")
 
     far = np.array([gap(y) for y in EXAM])
     print("\n새 시험지, 서울이 전국보다 더 오른 정도 2016~2025년 (한 번도 안 본 자료)")
