@@ -36,14 +36,16 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 """
 import numpy as np
 import basket, carbon, commodity, corp, industry, oil, self_emp, squeeze
-from base import OWN
+from base import OWN, pick
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
-KAPPA = 0.5                      # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나. 연구 범위 0.06~0.54 안. 금리 1%p의 1년 물가 효과 약 0.15%p에 맞춤 (C, v9)
+KAPPA, KAPPA_V45 = 0.25, 0.5     # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나 (v48, B−, 폭 0.06~0.54). 2004년부터 관계가 약해졌다: 1988~2003년 0.54, 2004~2020년 0.06(아래 자본시장연구원),
+                                 # 이번에 잰 값 0.14(±0.16)와 0.44(±0.23)의 가운데쯤. v45까지 0.5 (C, 금리 1%p의 물가 효과에 맞춤)
 KAPPA_V8 = 0.2                   # 산업(K5)을 끄면 쓰는 v8 값 (그때는 환율 경로 FX가 따로 있다)
 FX = 0.25                        # 기준금리 1%p가 환율을 거쳐 물가 상승률을 몇 %p 낮추나. 금리 1%p의 1년 물가 효과 0.1~0.4%p에 맞춤 (C, money_check.py)
 INVEST = 1.0                     # 실질금리 1%p가 투자·그 밖 수요(GDP의 32%)를 몇 % 줄이나. 금리 1%p의 1년 성장률 효과 0.27%p에 맞춤 (C, money_check.py)
-PHI = 1.0                        # 실업률이 평소보다 1%p 높으면 명목임금 상승률이 1년에 몇 %p 낮아지나 (D, K5부터)
+PHI, PHI_V45 = 2.0, 1.0          # 실업률이 평소보다 1%p 높으면 명목임금 상승률이 1년에 몇 %p 낮아지나 (v48, B−, 폭 0~3). 생산이 1% 줄 때 임금 상승률이 0.21~0.22%p 낮아졌다
+                                 # (2011~2025년, 이번에 잼). 실업자로 잡히는 몫(self_emp.SEEN_U)과 같이 써야 그만큼 나온다. v45까지 1.0 (D, K5부터)
 ADAPT = 0.3                      # 지난 1년 물가가 전망보다 높았던 만큼 중 기대에 들어가는 몫 (D)
 TAYLOR = (1.38, 0.89, 0.18)      # 물가, 경기 격차, 가계신용 격차에 대한 반응 (B)
 SMOOTH = 0.92                    # 분기 금리 평활 (B)
@@ -121,7 +123,7 @@ def step(w):
     carbon.step(w)                                                 # 탄소세·배출권 (v31)
     corp.step(w)                                                   # 기업 이익과 법인세 (v13)
     fx = 0.0 if industry.on(w) else FX * w.fx                      # K5를 켜면 환율 경로는 수입물가(w.p_imp)로 들어간다
-    pi = w.expect + (KAPPA if industry.on(w) else KAPPA_V8) * gap - fx                               # 전망 대비 물가 상승률 (연율 %p)
+    pi = w.expect + (pick(w, KAPPA, KAPPA_V45) if industry.on(w) else KAPPA_V8) * gap - fx           # 전망 대비 물가 상승률 (연율 %p)
     w.p_gap *= 1 + pi / 1200
     ramp = min(w.month, 12) / 12                                   # 인건비 전가는 1년에 걸쳐
     w.p = w.p_gap * (1 + w.push * ramp) * w.p_imp * industry.vat(w) * w.p_oil * w.p_cm * w.p_el * w.p_co2   # 탄소 값은 v31, 수입물가와 부가세는 K5, 유가·유류세는 v17, 곡물·금속은 v20, 전기요금은 v23
@@ -133,7 +135,7 @@ def step(w):
     if industry.on(w):                                             # K5부터: 실업률이 평소보다 높으면 임금이 덜 오른다 (임금 필립스 곡선)
         u = self_emp.u_rate(w)                                     # 가게 전 주인 구직자도 (v35)
         w.u_norm = u if w.u_norm is None else w.u_norm + 0.03 * (u - w.u_norm)
-        slack = PHI * (w.u_norm - u)
+        slack = pick(w, PHI, PHI_V45) * (w.u_norm - u)
     w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
     w.wn *= squeeze.step(w)                                        # 회사가 떠안은 비용만큼 임금이 덜 오른다 (v34, 꺼져 있으면 1)
     w.overdue = float(w.debt[w.late > 0].sum() / max(w.debt.sum(), 1e-9) * 100)

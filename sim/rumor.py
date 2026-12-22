@@ -44,7 +44,7 @@ def surprise(change, dull):
 
 def step(w):
     r = w.rule
-    w.worry = gossip(w, w.worry, 1) * r.forget + r.news * surprise(w.last_demand - w.demand, 0.004)
+    w.worry = gossip(w, w.worry, 1) * r.calm + r.news * surprise(w.last_demand - w.demand, 0.004)
     w.hope = gossip(w, w.hope, 3) * r.forget + r.news * surprise(w.price_move, 0.004)[w.region]
     np.clip(w.worry, -1, 1, out=w.worry)
     np.clip(w.hope, -1, 1, out=w.hope)

@@ -16,8 +16,8 @@ from lab import BASE, world
 
 # 이름: (아래, 위). 가운데 근처가 지금 값. find, buy, sell은 다른 값을 바꾸면 다시 맞추는(C) 값이라 뺀다
 RANGE = {"pull": (1.5, 4.5), "push": (1.0, 3.0), "hope": (1.25, 3.75), "fear": (0.75, 2.25), "rate": (0.05, 0.3), "price": (0.5, 1.5),
-         "typical": (0.15, 0.5), "cut": (0.1, 0.3), "richer": (0.0, 0.1), "jeonse": (0.5, 0.9), "talk": (0.4, 1.0), "spread": (0.4, 1.0),
-         "forget": (0.8, 0.97), "news": (1.0, 3.0), "quit": (0.003, 0.009), "react_boom": (0.25, 0.75), "react_house": (0.05, 0.15)}
+         "typical": (0.15, 0.5), "cut": (0.02, 0.08), "richer": (0.0, 0.1), "jeonse": (0.5, 0.9), "talk": (0.4, 1.0), "spread": (0.4, 1.0),
+         "forget": (0.8, 0.97), "calm": (0.7, 0.9), "news": (1.0, 3.0), "quit": (0.003, 0.009), "react_boom": (0.25, 0.75), "react_house": (0.05, 0.15)}
 NAMES = list(RANGE)
 SEEDS = range(101, 109)
 LEVELS = 4

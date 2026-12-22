@@ -27,11 +27,11 @@
 - 기준금리 예상 밖 0.25%p 인하에 미국 주가 약 +1% (Bernanke·Kuttner 2005) B → 1%p에 4%
 """
 import numpy as np
-from base import dice
+from base import dice, pick
 
 SHARE = 0.386            # 가계 현금 중 주식·펀드 몫 (자금순환 A, 모형 현금에 옮긴 것 C)
 HOLD = (0.15, 0.6)       # 주식을 가질 확률 = 0.15 + 0.6 × 금융자산 순위(0~1). 평균 45% (D)
-EPS = 1.0                # 기업 이익 1% 변화에 주가 1% (D)
+EPS, EPS_V45 = 0.45, 1.0 # 기업 이익 1% 변화에 주가 0.45% (v48, B−, 폭 0.3~0.7). 연말 코스피는 다음 해 영업이익 1%에 0.44%(±0.09) 움직였다(2017~2024년 8년, 이번에 잼). v45까지 1.0 (D)
 RATE = 4.0               # 기준금리 1%p에 주가 −4% (B, 미국)
 FOLLOW = 1 / 3           # 주가가 목표를 따라가는 몫 (달마다, D)
 MPC = 0.013              # 평가이익 중 1년에 쓰는 몫 (한국은행 2026, A/B)
@@ -88,7 +88,7 @@ def target(w):
     d = w.rate - w.k_rate0
     cap = 1 - (tau(w) - TAX0) * TRADE0 / 4500 * turn(tau(w)) / DISC   # 거래세가 오르면 앞으로 낼 세금만큼 주가가 낮아진다 (회전율 = 거래대금 / 시가총액 4,500조)
     import margin
-    return w.k_mood * max(w.k_profit, 0.05) ** EPS * (1 - RATE / 100 * d) * cap * margin.push(w)   # 빚투 사고팔기의 가격 압력 (v26)
+    return w.k_mood * max(w.k_profit, 0.05) ** pick(w, EPS, EPS_V45) * (1 - RATE / 100 * d) * cap * margin.push(w)   # 빚투 사고팔기의 가격 압력 (v26)
 
 
 def step(w):

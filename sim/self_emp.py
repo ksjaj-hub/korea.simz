@@ -48,7 +48,7 @@ Policy.selfemp가 "off"면 v18처럼 움직인다(사업소득은 일하는 집�
   부가조사, SBS Biz 2026-11-04) A
 """
 import numpy as np
-from base import dice
+from base import dice, pick
 import industry, labor, tax
 
 COUNT = 578.4                                    # 자영업자 (만 명, 2026-08) A
@@ -89,6 +89,10 @@ NEC = 0.217                                      # 새 주인 중 '일자리를 
 CROWD = 0.5                                      # 열린 가게가 1% 많으면 가게마다 매출이 0.5% 준다 (새 가게가 매출 절반은 새로 만들고 절반은 뺏는다, D)
 HOLD = 10 ** 6                                   # 새 주인을 기다리는 빈 자리 표시 (shop_closed)
 RE, SEEK, WORK, OUT = 1, 2, 3, 4                 # w.shop_path: 닫힌 자리 주인의 상태 (0 = 가게를 연 상태)
+# 실업률 (v48, Policy.numbers)
+U0 = 2.8                                         # 평소 실업률 (%, 2025년, company.setup의 출발값과 같다) A
+SEEN_U = 0.3                                     # 일자리가 평소보다 하나 줄 때 실업자로 잡히는 몫. 나머지는 구직을 멈춘다(비경제활동). 취업자가 10명 줄 때 실업자는 3명쯤 늘었다
+                                                 # (경제활동인구조사 2003~2026, 이번에 잼. 노동패널로는 2명쯤, 고영근·안태현 2018 표 8) B, 폭 0.2~0.4. 외환위기만큼 큰 충격에는 작을 수 있다
 
 
 def on(w):
@@ -183,8 +187,9 @@ def jobless(w):
 
 
 def u_rate(w):
-    """실업률 (%): 회사 실업자 + 늘어난 전 주인 구직자 (v35)."""
-    return (w.jobless.sum() + jobless(w)) / w.works.sum() * 100
+    """실업률 (%): 회사 실업자 + 늘어난 전 주인 구직자 (v35). v48부터 평소(U0)보다 는 몫은 SEEN_U만 실업자로 잡힌다."""
+    raw = (w.jobless.sum() + jobless(w)) / w.works.sum() * 100
+    return pick(w, U0 + SEEN_U * (raw - U0), raw)
 
 
 def wage(w):

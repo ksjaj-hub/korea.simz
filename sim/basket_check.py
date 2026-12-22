@@ -39,7 +39,7 @@ if __name__ == "__main__":
     print(f"{'':<10}" + "".join(f"{k:>8}" for k in ("1분위", "2", "3", "4", "5분위", "평균")))
     for i, name in enumerate(("식료품", "차 기름", "연료비")):
         print(f"{name:<10}" + "".join(f"{v * 100:>8.1f}" for v in w.bshare[i]) + f"{w.bshare_avg[i] * 100:>8.1f}")
-    print("   견줄 것: 소비자물가 석유류 몫 5.5%(KDI), 가계동향 2025년 3분기 전체 식료품 45.7만 / 소비 약 290만 = 15.8%")
+    print("   견줄 것: 소비자물가 석유류 몫 3.75%(2025년 기준 가중치), 가계동향 2025년 3분기 전체 식료품 45.7만 / 소비 약 290만 = 15.8%")
     ok = w.ev_amt > 0
     print(f"   에너지바우처 대상 {ok.sum() * w.scale:.1f}만 가구 (실제 약 145만), 평균 {w.ev_amt[ok].mean():.1f}만원 (실제 36.7만), 모두 {w.ev_amt.sum() * w.scale * 1e-4:.2f}조, "
           + "분위별 대상 % " + " ".join(f"{(ok & (w.rank == g)).sum() / ok.sum() * 100:.0f}" for g in range(5)))
