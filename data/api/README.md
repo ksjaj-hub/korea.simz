@@ -4,7 +4,7 @@
 
 | 파일 | 내용 | 확인 (2026-12-14 받은 판) |
 |---|---|---|
-| ecos_kb_sale.csv | KB 주택매매가격지수 901Y062, 1986-01~2026-11, 항목 6개(전국·서울·아파트 등) | 전국 총지수가 `sim/sealed/kb_house.csv`와 모든 달 같음 |
+| ecos_kb_sale.csv | KB 주택매매가격지수 901Y062, 1986-01~2026-11, 항목 6개(전국·서울·아파트 등) | 전국 총지수가 `sim/sealed/kb_house.csv`와 모든 달 같음. 서울 총지수(P63AD)의 석 달 평균이 `sim/variables/answer.py` SEOUL과 같음(v47) |
 | ecos_kb_jeonse.csv | KB 주택전세가격지수 901Y063 | |
 | ecos_unsold.csv | 미분양 주택 901Y074 | |
 | ecos_base_rate.csv | 기준금리 722Y001 월말, 1999-05~2026-11 | `sim/variables/rate.py` 표와 2003-05 이후 모든 달 같음 |
