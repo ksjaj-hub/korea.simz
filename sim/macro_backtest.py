@@ -105,6 +105,7 @@ def spread(old, new, block, n=2000):
     return np.quantile([rmse(new[i]) - rmse(old[i]) for i in pick], (0.05, 0.95))
 
 
+EVENTS = (("금융위기", "2008Q4", "2009Q1"), ("코로나", "2020Q1", "2020Q2"), ("금리 인상", "2022Q2", "2022Q3", "2022Q4"), ("비상계엄", "2024Q4", "2025Q1"))   # 심리지수가 크게 떨어진 때
 COVID, SURGE = ("시험, 코로나 뺌", "2020Q1", "2022Q2"), ("시험, 물가 급등 뺌", "2021Q3", "2023Q4")   # 기름·곡물 값이 뛴 때. 결과를 보고 나서 나눠 봤다
 
 
@@ -138,7 +139,11 @@ if __name__ == "__main__":
         later = {months[i + h]: mind[months[i + h]] - 100 for i in range(len(months) - h)}
         now = {months[i + h]: mind[months[i]] - 100 for i in range(len(months) - h)}
         show(f"걱정이 {h}달 뒤 남는 몫", later, now, old["stay"][h], new["stay"][h], skips=(), block=24)
-    show("걱정 → 소비 (분기 %)", off_usual(read("ecos_consume.csv", "10122")), {q: mood[q] - mood[back(q, 1)] for q in mood if back(q, 1) in mood}, RULE_V45["cut"], Rule().cut)
+    spend, turn = off_usual(read("ecos_consume.csv", "10122")), {q: mood[q] - mood[back(q, 1)] for q in mood if back(q, 1) in mood}
+    show("걱정 → 소비 (분기 %)", spend, turn, RULE_V45["cut"], Rule().cut)
+    for title, *q in EVENTS:
+        fall = sum(turn[k] for k in q)
+        print(f"      {title} ({q[0]}~{q[-1]}): 소비가 평소에서 벗어난 폭의 합 {sum(spend[k] for k in q):+.2f}%, 옛 숫자 {fall * RULE_V45['cut']:+.2f}, 새 숫자 {fall * Rule().cut:+.2f}")
     show("생산 → 실업률 (1년 %p)", {q: jobless[q] - jobless[back(q, 4)] for q in jobless if back(q, 4) in jobless}, off_usual(grow), old["jobs"], new["jobs"])
     show("생산 → 임금 (1년 %)", off_usual(wage), slack, old["wage"], new["wage"])
     show("생산 → 물가 (1년 %)", off_usual(year(by_quarter(read("ecos_cpi.csv", "0")))), slack, old["price"], new["price"], (COVID, SURGE))
