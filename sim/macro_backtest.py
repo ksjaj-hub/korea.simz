@@ -13,7 +13,8 @@ from base import Policy, load, Rule, RULE_V45
 
 API = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "api")
 MODES, SEEDS, YEARS5 = ("off", "2026"), range(1, 7), 20         # 옛 숫자, 새 숫자. 5년 = 20분기
-TEST = "2016"
+TEST = "2016"                                                   # 이 해부터 시험
+homes = load()
 
 
 def read(name, item):
@@ -24,7 +25,7 @@ def read(name, item):
 # ── 엔진이 말하는 크기: 수출 급감과 경기 걱정 상황을 기준 세계와 견준다 ──
 def one(args):
     mode, scene, seed = args
-    w = korea.build(load(), seed, Policy(numbers=mode), None, None)
+    w = korea.build(homes, seed, Policy(numbers=mode), None, None)
     if scene == "worry":
         w.worry[korea.crowd(w.n, 300, seed)] = 0.9
     elif scene == "export":
@@ -49,14 +50,8 @@ def engine():
 
 
 # ── 실제 자료 ──
-def quarters(first, last):
-    y, k = int(first[:4]), int(first[5])
-    while (q := f"{y}Q{k}") <= last:
-        yield q
-        y, k = (y, k + 1) if k < 4 else (y + 1, 1)
-
-
 def back(q, n):
+    """n분기 전. back("2020Q1", 4) = "2019Q1"."""
     i = int(q[:4]) * 4 + int(q[5]) - 1 - n
     return f"{i // 4}Q{i % 4 + 1}"
 
@@ -127,7 +122,7 @@ if __name__ == "__main__":
     old, new = engine()
     mind, gdp = read("ecos_macro.csv", "FME"), read("ecos_consume.csv", "10111")
     level, total = {}, 0.0
-    for q in quarters(min(gdp), max(gdp)):
+    for q in sorted(gdp):
         total += 100 * np.log(1 + gdp[q] / 100)
         level[q] = total
     grow = {q: level[q] - level[back(q, 4)] for q in level if back(q, 4) in level}
