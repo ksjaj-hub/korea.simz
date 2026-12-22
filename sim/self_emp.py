@@ -342,7 +342,7 @@ def step(w):
     wn = getattr(w, "wn", 1.0)
     R0 = w.shop_R0
     open_ = w.shop_closed == 0
-    sales = R0 * lv * luck * p_gap * (1 + labor.PASS * w.shop_lab * (c - 1) * ramp) * crowd(w, open_)   # 오른 인건비의 PASS만큼 값에 얹는다. 과밀(v35)
+    sales = R0 * lv * luck * p_gap * (1 + labor.back(w) * w.shop_lab * (c - 1) * ramp) * crowd(w, open_)   # 오른 인건비의 BACK만큼 값을 올려 되찾는다. 과밀(v35)
     cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * c ** (1 - labor.ELAST * ramp) + RENT)
     rate = w.shop_r0 + VAR * (w.loan_rate - w.shop_r0) - w.policy.shop_aid - w.shop_rcut   # 새출발기금 중개형 인하 (v28)
     interest = w.shop_loan * rate / 1200

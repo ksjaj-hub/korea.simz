@@ -104,7 +104,7 @@ class Policy:
     squeeze: str = "2026"    # 회사가 떠안은 비용 → 고용·임금(v34, squeeze.py): "2026" 유가·원자재·전기·가스·탄소 값을 값에 못 얹어 이익이 줄면 사람을 덜 쓰고 임금이 덜 오름, 에너지 많이 쓰는 업종일수록 더(v37). "even" v34처럼 모든 회사 같게. "off" v33처럼
     paid: str = "2026"       # 세금이 국고에 들어오는 달(v45, tax_flow.py): "2026" 원천징수는 다음 달, 부가세는 분기 다음 달, 법인세는 3~5월·8~9월로 나눠. "off" 생긴 달에 바로
     dart: str = "2026"       # 다트 실적으로 맞춘 기업 이익·법인세(v44, corp.py 5~8·squeeze.UTIL): "2026" 반도체 몫 0.55·레버리지 3.2·불황 배수 0.3, 대기업집단은 상반기 실적으로 8월에 중간예납, 확정신고 3~5월, 공기업(한전·가스공사)이 떠안는 에너지 값은 고용·임금에서 뺌. "off" v45처럼
-    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48): "2026" 논문·통계로 고친 숫자 15개. "off" v45처럼 (모듈에 이름_V45로 남긴 값)
+    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개): "2026" 모두 새 값. "v48" v49에 바꾼 셋만 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
     budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
 
 
@@ -140,9 +140,9 @@ class Rule:
 RULE_V45 = dict(cut=0.2, calm=0.9)     # Policy.numbers가 "off"일 때 쓰는 v45까지의 규칙 (korea.build)
 
 
-def pick(w, new, old):
-    """근거를 찾아 바꾼 숫자 (v48). Policy.numbers가 "off"면 v45까지 쓰던 값."""
-    return old if w.policy.numbers == "off" else new
+def pick(w, new, old, since=48):
+    """근거를 찾아 바꾼 숫자. Policy.numbers가 "off"면 옛 값. v49에 바꾼 숫자(since=49)는 "v48"일 때도 옛 값."""
+    return old if w.policy.numbers == "off" or (since == 49 and w.policy.numbers == "v48") else new
 
 
 @dataclass

@@ -29,6 +29,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(paid="off", vat=0.12, corp_rate=2, budget="spend"), None), (("worry", 1.0, 1000), Policy(vat=0.08, corp_rate=-2, tax_shift=0.02, cgt="relief", budget="spend"), None),   # 세금이 들어오는 달 (v45)
          (None, Policy(dart="off"), None), (("worry", 1.0, 1000), Policy(dart="off", corp_rate=2, ctax=50000, budget="spend"), None), (("hope", 0.9, 300), Policy(corp_rate=-3, oil="off", budget="spend"), None),   # 다트로 맞춘 기업 이익·법인세 (v44)
          (None, Policy(numbers="off"), None), (("worry", 1.0, 1000), Policy(numbers="off", coupon=20, min_wage=1.25, pension=0.13, fuel_cut=-25, budget="spend"), None), (("worry", 1.0, 1000), Policy(coupon=20, min_wage=1.25, pension=0.13, prop_x=3, budget="spend"), None), (None, Policy(vat=0.15, elec=30, gas=30, fuel_cut=-25, shock=3, auto_rate=False), None),   # 근거를 찾아 바꾼 숫자 (v48)
+         (None, Policy(numbers="v48", min_wage=1.25), None), (("worry", 1.0, 1000), Policy(min_wage=1.4, pension=0.13, shop_aid=1, shock=3, auto_rate=False, budget="spend"), None),   # 인건비가 얹히는 몫, 실업 때 아끼는 몫 (v49)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
