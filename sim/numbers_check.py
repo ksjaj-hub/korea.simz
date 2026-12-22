@@ -1,6 +1,6 @@
 """v48 확인: 논문·통계로 바꾼 숫자 15개(Policy.numbers)를 껐을 때(v45)와 켰을 때(v48) 같은 실험의 답을 나란히 낸다.
 기준 세계와의 차이, 시드 8개 평균. 실행: python3 numbers_check.py (코어 4개로 약 1분)
-python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 10분)"""
+python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 12분)"""
 import contextlib, functools, sys
 from multiprocessing import Pool
 from unittest import mock
