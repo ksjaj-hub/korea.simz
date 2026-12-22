@@ -100,7 +100,7 @@ if __name__ == "__main__":
     print(f"손잡이 JB {estate.JB}, PASS {estate.PASS}, JSPEED {estate.JSPEED}, 처음 보는 나라 {len(FRESH)}개")
     print(f"{'전세 평균 오차 (%p)':<24}{'공부 서울':>9}{'그 외':>7}{'시험 서울':>11}{'그 외':>7}")
     rows = {"모형": {p: got[p][:, 1:3] for p in got},
-            "모형 (전세→월세 끔, v45)": {p: before[p][:, 1:3] for p in got},
+            "모형 (전세→월세 끔)": {p: before[p][:, 1:3] for p in got},
             "안 변한다": {p: np.zeros_like(truth[p]) for p in got},
             "늘 공부 평균만큼": {p: np.tile(truth[STUDY].mean(0), (len(p), 1)) for p in got},
             "작년 변화 그대로": {p: np.array([R[y - 1] if y - 1 in R else (0, 0) for y in p]) for p in got}}
@@ -115,7 +115,7 @@ if __name__ == "__main__":
 
     homes_of = lambda v: dict(zip(YEARS, np.concatenate([v[STUDY][:, 3], v[EXAM][:, 3]])))
     on, off = homes_of(got), homes_of(before)
-    print("\n전세 가구 수, 1년에 몇 % 변하나 (v46)   총조사   모형   전세→월세 끔(v45)")
+    print("\n전세 가구 수, 1년에 몇 % 변하나 (v46)   총조사   모형   전세→월세 끔")
     rows = []
     for a, b in zip(list(CENSUS)[:-1], list(CENSUS)[1:]):
         rows.append([((CENSUS[b] / CENSUS[a]) ** (1 / (b - a)) - 1) * 100, *(np.mean([v[y] for y in range(a + 1, b + 1)]) for v in (on, off))])
