@@ -5,7 +5,7 @@
 """
 import numpy as np
 import basket, carbon, commodity, company, corp, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
-from base import OWN, RULE_V45, Policy, Rule, World, dice, load, pick
+from base import OWN, JEONSE, RULE_V45, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
 PREC = 0.5          # 실업률이 평소보다 1%p 높으면 모두 0.5% 덜 쓴다(예비적 저축, D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
@@ -89,7 +89,7 @@ def household(w):
     more = money.rate_part(w)                                    # 기준금리가 처음과 달라져 더(덜) 내는 이자 (K4를 끄면 0)
     if w.policy.replan != "off" and w.moved:                     # 집을 사고판 집은 새 원리금을 평소로 삼는다 (v11). v10까지는 산 사람만
         i = np.array(w.moved)                                    # 늘어난 원리금의 절반만큼 덜 쓰고 판 사람은 줄어든 만큼 더 쓰지 않아,
-        w.pay_usual[i] = (pay - more)[i]                         # 아무 일 없어도 소비가 2년에 1.7% 줄었다
+        w.pay_usual[i] = (pay - more)[i]                         # 아무 일 없어도 소비가 2년에 1.7% 줄었다. 전세를 월세로 돌린 집주인도 같다 (v46)
     richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
     mood = 1 - np.where(w.worry > 0, w.rule.cut, w.rule.cut / 2) * w.worry + richer
     save = (w.p / w.wn) ** pick(w, 1 - ADJUST, 0.0)              # 물가가 임금보다 더 오르면 그 폭의 ADJUST만큼만 실제로 덜 산다. 나머지는 저축을 줄여 메운다 (v48)
@@ -108,6 +108,8 @@ def household(w):
     want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
+    t = np.flatnonzero(w.converted & (w.lord >= 0))              # 전세에서 바뀐 월세는 모형 안 집주인이 받는다 (v46). 처음부터 있던 월세는 집주인의 소득에 이미 들어 있다
+    np.add.at(w.net, w.lord[t], rent[t])
     stocks.cover(w, None, pay + rent + want - w.net)             # 현금이 모자라면 주식부터 판다 (v16)
     have = w.cash + w.net - pay - rent
     unpaid = np.maximum(0, -have)                                # 못 낸 돈은 빚이 된다
@@ -133,7 +135,7 @@ def step(w):
                       seoul=w.price[0] * 100, rest=w.price[1] * 100, trades=w.trades * w.scale, bust=w.bust * w.scale,
                       crisis=int((w.late >= 3).sum()) * w.scale, fiscal=w.treasury * w.scale * 1e-4, corp=getattr(w, "corp_extra", 0.0) * w.scale * 1e-4, fee=w.fee.sum() / w.kids.sum(), help=w.spent_help * w.scale,
                       output=w.level * 100, jeonse=w.J[0] * 100, jeonse_rest=w.J[1] * 100, reverse=w.reverse, stuck=w.stuck,
-                      own=float((w.tenure == OWN).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, shop_late_v=getattr(w, "shop_late_v", 0.0), fresh=w.fresh_mid + w.fresh_buy, shop_new=w.shop_new * w.scale, co2=w.co2 / carbon.E.sum() * 100, fw=w.fw_n, fw_out=w.fw_out, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
+                      own=float((w.tenure == OWN).mean() * 100), jeonse_share=float((w.tenure == JEONSE).mean() * 100), gap=w.gap_trades * w.scale, deal=w.deal_sum * w.scale * 1e-4, kepco=w.kepco, kogas=w.kogas, margin=margin.balance(w), mcall=w.mcall, listed=float(w.listed[0]) * w.scale, hold=w.hold_extra * w.scale * 1e-4, kospi=w.kospi * 100, stx=w.stx_extra * w.scale * 1e-4, cpi=w.cpi, overdue=w.overdue, rescued=w.rescued * w.scale, shop=w.shop_level, shut=w.shut_rate, shop_late=w.shop_late, shop_late_v=getattr(w, "shop_late_v", 0.0), fresh=w.fresh_mid + w.fresh_buy, shop_new=w.shop_new * w.scale, co2=w.co2 / carbon.E.sum() * 100, fw=w.fw_n, fw_out=w.fw_out, worried=int((np.abs(w.worry) >= 0.15).sum()) * w.scale, hopeful=int((np.abs(w.hope) >= 0.15).sum()) * w.scale))
 
 
 def run(homes, months=24, seed=1, policy=None, rule=None, word=None, year=None, outside=()):
