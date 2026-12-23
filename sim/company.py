@@ -54,11 +54,11 @@ def step(w):
     luck = 1 + (dice(w.seed, w.month, 20, f) - 0.5) * np.where(w.big, 0.05, 0.3)
     if w.policy.money != "off":                                  # K4: 값은 1년에 걸쳐 올리고, 경기·환율로 움직인 물가(p_gap)만큼 더 받는다. 인건비는 임금 수준(wn)만큼
         cost, ramp = getattr(w, "cost", 1.0), min(w.month, 12) / 12
-        w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.PASS * (cost - 1) * ramp) * w.p_gap - cost * w.wn)
+        w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.back(w) * (cost - 1) * ramp) * w.p_gap - cost * w.wn)
     elif w.policy.labor == "off":
         w.firm_cash += w.payroll * (1.06 * sales * luck - 1)     # 평소 이익 6%
-    else:                                                        # 인건비가 c배가 되면 오른 몫의 PASS만큼 값을 올려 되찾는다 (labor.py)
-        w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.PASS * (w.cost - 1)) - w.cost)
+    else:                                                        # 인건비가 c배가 되면 오른 몫의 BACK만큼 값을 올려 되찾는다 (labor.py)
+        w.firm_cash += w.payroll * (1.06 * sales * luck * (1 + labor.back(w) * (w.cost - 1)) - w.cost)
     w.firm_cash = np.minimum(w.firm_cash, w.payroll * 12)        # 남는 돈은 주인이 가져간다
     bust = (w.firm_cash < 0) & (w.closed == 0) & (w.seats > 0)
     w.closed[bust] = 7

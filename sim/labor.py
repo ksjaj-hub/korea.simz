@@ -10,8 +10,9 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
 3. 최저임금: 2025년 최저임금 이상을 받던 사람(법을 지키는 일터)은 새 최저임금까지 오른다. 그 아래(안 지키는 일터)는 오른 폭의 NONCOMPLY만큼만.
    최저임금보다 조금 위 임금도 오른다(파급, v48): 오른 폭 × (새 최저임금 근처 1 → 새 최저임금의 SPILL배에서 0, 곧게 줄어든다).
 4. 회사 부담 국민연금이 오르면 그 SHIFT만큼은 임금이 덜 올라 일하는 사람이 지고, 나머지는 회사 인건비가 된다.
-5. 회사: 최저임금이나 회사 부담 보험료로 인건비가 c만큼 오르면, 오른 몫의 PASS를 값에 얹어 매출로 되찾는다(D).
-   그만큼 물건값이 올라 같은 돈으로 덜 사므로 모든 회사의 실제 매출 수준이 1 + PASS × 평균 c로 나뉜다(물가 대신, K4에서 교체).
+5. 회사: 최저임금이나 회사 부담 보험료로 인건비가 c만큼 오르면 물건값이 PASS × 평균 c만큼 오르고, 회사는 오른 인건비의 BACK을 매출로 되찾는다.
+   v48까지는 두 숫자가 하나(0.5)였다. 물건값에는 재료비·수입품 값도 들어 있어, 인건비를 전부 값에 얹어도 값은 인건비 1%에 0.3%쯤만 오른다.
+   물건값이 오르면 같은 돈으로 덜 사므로 모든 회사의 실제 매출 수준이 1 + PASS × 평균 c로 나뉜다(물가 대신, K4에서 교체).
    필요한 사람 수를 (1+c)^-ELAST로 줄여 1년에 걸쳐 맞추고, 빈자리가 줄어든 만큼 취업도 어려워진다.
 금액은 만원. 시급은 만원/시간 (1.032 = 10,320원).
 
@@ -27,6 +28,11 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
 - 안 지키는 일터: 최저임금 미만 근로자의 가운데 시급은 2017~2020년 최저임금이 2,120원 오를 때 1,611원(76%) 올랐다(진민준 2025 표 5, 노동패널).
   보통 임금이 오른 몫 10%를 양쪽에서 빼면 70% B−
 - 회사 부담 보험료의 임금 전가: 싱가포르 82.5%, 회사별로 임금을 정하는 나라들 84%(Kim·Kim·Koh 2022), 칠레는 거의 전부(Gruber 1997) B
+- 인건비 → 물건값: 임금 10%에 생산자물가가 2021년 이후 제조업 2.0%·서비스업 3.0%, 그 전에는 0.1%·1.6% 올랐다(한국은행 이슈노트 2022-44, 요약만).
+  임금 상승률 1%p에 개인서비스 물가 0.2%p, 4~6분기 뒤(한국은행 2022-07-25, 보도). 오른 인건비를 전부 값에 얹는다고 놓고 산업연관표로 세면
+  평균 임금 1%에 생산자물가 0.28~0.33%(강승복 2015 표 2·3에서 셈, 2006~2011년 표) B
+- 오른 인건비를 누가 내나: 헝가리가 최저임금을 가운데 임금의 35%에서 55%로 올렸을 때 75%는 물건값으로 소비자가, 25%는 이익으로 회사 주인이 냈다
+  (Harasztosi·Lindner 2019). 한국 숫자로 세도 0.25 / 0.30 = 83% B
 - 노동 수요 탄력성 0.3: 해머메시(1993)의 장기 임금 탄력성 범위(0.15~0.75)의 아래쪽 B
 - 회사 부담 사회보험료: 국민연금 절반, 건강·장기요양 절반, 고용보험 사업주 약 1.15%, 산재보험 평균 약 1.43% (2026) B
 """
@@ -43,7 +49,8 @@ PART = 0.5585                                     # 최저임금 월액보다 �
 SPIKE = 0.1243                                   # 최저임금을 지키는 시간제 중 딱 최저임금을 받는 몫(최저임금에 몰림). 2026년 영향률 4.5%에 맞춤 (C, v15, fit_spike()가 다시 찾는다)
 NONCOMPLY, NONCOMPLY_V45 = 0.7, 0.5              # 최저임금을 안 지키는 일터가 올려 주는 몫 (v48, B−, 폭 0.5~0.85. v45까지 0.5 D)
 SPILL = 1.2                                      # 새 최저임금의 몇 배까지 임금이 따라 오르나 (v48, B, 폭 1.1~1.4. v45까지 파급 없음 D). 오른 임금 중 최저임금보다 위 몫이 36%가 된다
-PASS = 0.5                                       # 인건비가 1% 오를 때 값을 0.5% 올린다 (D). 2021년 이후 생산자물가로는 0.2~0.3(한국은행 2022-44)이라 다음에 바꿀 첫 후보
+PASS, PASS_V48 = 0.25, 0.5                       # 인건비가 1% 오를 때 물건값이 몇 % 오르나 (v49, B−, 폭 0.1~0.33. v48까지 0.5 D). 전부 얹어도 0.3쯤이라 옛 값은 너무 컸다
+BACK, BACK_V48 = 0.75, 0.5                       # 회사가 값을 올려 되찾는 몫 / 오른 인건비. 나머지는 이익에서 낸다 (v49, B, 폭 0.33~1. v48까지 PASS와 같은 0.5 D)
 SHIFT, SHIFT_V45 = 0.75, 0.5                     # 회사 부담 보험료가 오르면 그중 이만큼은 임금이 덜 올라 일하는 사람이 진다 (v48, B, 폭 0.56~1. v45까지 0.5 D)
 ELAST = 0.3                                      # 노동 수요 탄력성 (B)
 EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
@@ -138,12 +145,17 @@ def firms(w):
     w.cost = np.bincount(f[staff], cost[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)
     w.cost[w.cost == 0] = 1.0
     w.target = w.seats * w.cost ** -ELAST
-    w.push = PASS * (np.average(w.cost, weights=w.payroll) - 1)          # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
+    w.push = pick(w, PASS, PASS_V48, 49) * (np.average(w.cost, weights=w.payroll) - 1)   # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
     w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
+
+
+def back(w):
+    """회사가 오른 인건비 중 값을 올려 되찾는 몫 (company.step, self_emp.step, profit이 같이 쓴다)."""
+    return pick(w, BACK, BACK_V48, 49)
 
 
 def raised_share(w):
@@ -159,7 +171,7 @@ def raised_share(w):
 def profit(w):
     """최저임금·회사 부담 보험료로 회사가 떠안은 인건비: 기업 이익 수준에서 빼는 몫 (v38, corp.level이 쓴다. 기준 = 0).
     v42(Policy.split): 개인사업체가 진 몫(최저임금 몫의 SMALL 0.42, 보험료 몫의 개인사업체 임금 몫)을 빼고 나머지의 회사법인 몫(CORP_NONIND 0.71)만. v38은 전체의 CORP 0.56.
-    회사마다 오른 인건비(w.cost − 1) 중 값에 얹지 못한 몫(1 − PASS × 1년에 걸친 몫, company.step과 같다)을 인건비로 가중해 평균하고,
+    회사마다 오른 인건비(w.cost − 1) 중 값을 올려 되찾지 못한 몫(1 − BACK × 1년에 걸친 몫, company.step과 같다)을 인건비로 가중해 평균하고,
     회사 인건비 squeeze.WAGES(1,360조)를 곱해 조/년으로, 그중 회사법인 몫 CORP만 법인세 과세표준(corp.PROFIT0)에서 뺀다.
     v37까지는 이 돈이 회사 현금(company.step)에서만 빠지고 법인세·주가에는 안 들어갔다. 고용은 이미 ELAST로 줄이므로 손대지 않는다.
     사람을 줄여 아낀 인건비와, 덜 판 몫은 넣지 않는다(매출로 준 이익은 corp.LEVER가 센다)."""
@@ -169,15 +181,15 @@ def profit(w):
     if not c.any():
         return 0.0
     import corp, money, squeeze
-    ramp = min(w.month, 12) / 12 if money.on(w) else 1.0
-    share = float((w.payroll * c).sum() / w.payroll.sum()) * (1 - PASS * ramp)
+    got = back(w) * (min(w.month, 12) / 12 if money.on(w) else 1.0)
+    share = float((w.payroll * c).sum() / w.payroll.sum()) * (1 - got)
     if w.policy.split == "off":
         return CORP * share * squeeze.WAGES / corp.PROFIT0
     # v42: 최저임금 근처 일자리는 개인사업체에 몰려 있다. 최저임금 몫(w.mw_up)의 SMALL(0.42)과 보험료 몫의 개인사업체 임금 몫(BILL_IND / WAGES)은
     # 개인사업체가 진다(법인세 없음, 모형의 가게는 self_emp.labor_cost로 그 비율만큼 가게 주인 소득에서). 남은 돈 중 회사법인 몫(CORP_NONIND)만 법인세에서 뺀다
-    r = share / (1 - PASS * ramp) if PASS * ramp < 1 else 0.0          # 값에 얹기 전 오른 인건비 몫
+    r = share / (1 - got) if got < 1 else 0.0                          # 값에 얹기 전 오른 인건비 몫
     ind = SMALL * w.mw_up + BILL_IND / squeeze.WAGES * (r - w.mw_up)
-    return CORP_NONIND * (r - ind) * (1 - PASS * ramp) * squeeze.WAGES / corp.PROFIT0
+    return CORP_NONIND * (r - ind) * (1 - got) * squeeze.WAGES / corp.PROFIT0
 
 
 def fit(w):

@@ -8,7 +8,9 @@ import basket, carbon, commodity, company, corp, deal, dividend, foreign, educat
 from base import OWN, JEONSE, RULE_V45, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
-PREC = 0.5          # 실업률이 평소보다 1%p 높으면 모두 0.5% 덜 쓴다(예비적 저축, D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
+PREC, PREC_V48 = 1.5, 0.5   # 실업률이 평소보다 1%p 높으면 모두 1.5% 덜 쓴다(예비적 저축, v49, B−, 폭 0.7~2.9. v48까지 0.5 D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
+                    # 1996~2026년에서 큰 위기 넷을 뺀 91분기로 잰 값 1.49(90% 폭 0.72~2.91, macro_backtest.py). 소득이 그대로여도 실업률 1%p에 일하는 집이 0.74%(0.23)
+                    # 덜 쓴다는 스페인 연구(Campos·Reggio 2015)보다 큰 까닭: 한국은 잃은 일자리의 30%만 실업률에 잡혀(self_emp.SEEN_U) 같은 1%p가 더 큰 일이다
 PREC_LAG = 1 / 3    # 실업률 변화를 알아채는 속도 (달마다 3분의 1, D)
 MPC_Y, MPC_Y_V45 = 0.25, 0.5   # 일하는 사람이 일감이 줄어 덜 번 돈 중 덜 쓰는 몫 (v48, B): 잠깐 준 소득은 9.8%, 오래가는 소득은 47.6%가 소비로 간다(Ahn·Chee·Kim 2021). 일감 감소는 그 사이. v45까지 0.5 (D)
 ADJUST = 0.48       # 세금·보험료·지원금이 바뀌거나 물가가 임금보다 더 오를 때, 평소 생활비를 새 실질소득에 맞추는 몫 (v48, B, 폭 0.42~0.8).
@@ -101,7 +103,7 @@ def household(w):
         w.fear += PREC_LAG * ((u - w.u_ref) - w.fear)            # 실업률이 평소보다 얼마나 높은지 천천히 알아챈다
         w.u_ref += 0.03 * (u - w.u_ref)                          # 평소 수준도 천천히 따라간다
         short = np.where(w.jobless, 0, w.pay / 12 * w.wn - w.earn)   # 일하는 사람이 일감이 줄어 덜 번 돈
-        want = want * (1 - PREC / 100 * w.fear) - pick(w, MPC_Y, MPC_Y_V45) * short
+        want = want * (1 - pick(w, PREC, PREC_V48, 49) / 100 * w.fear) - pick(w, MPC_Y, MPC_Y_V45) * short
     if estate.on(w):                                             # 그해 더(덜) 낼 보유세의 HOLD_CUT만큼 덜(더) 쓴다 (v14, v48)
         want = want - pick(w, HOLD_CUT, 1.0) * w.hold_cut
     want = want + stocks.wealth(w)                               # 주가 평가이익의 일부를 쓴다 (v16)

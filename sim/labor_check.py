@@ -1,9 +1,10 @@
-"""노동(K3) 검증: 임금 구간 분포, 최저임금 미만율·영향률을 실제와 견주고, 2018년 같은 큰 인상(+16.4%)의 고용효과를 연구 범위와 비교한다.
+"""노동(K3) 검증: 임금 구간 분포, 최저임금 미만율·영향률을 실제와 견주고, 2018년 같은 큰 인상(+16.4%)의 고용효과와 최저임금 받는 집의 소득·소비(v49)를 연구와 비교한다.
 실행: python3 labor_check.py          (고용효과 실험은 시드 20개 짝 비교, 4코어 약 1분)"""
+from dataclasses import replace
+from multiprocessing import Pool
 import numpy as np
-from base import load
-from korea import build
-from base import Rule
+from base import Policy, Rule, load
+from korea import build, retax, step
 from self_emp import SEEN_U, U0
 import labor
 
@@ -29,7 +30,6 @@ def show(w):
 
 def effect(mw, seeds=range(1, 21)):
     """최저임금 mw의 12개월 뒤 일하는 사람 변화 (%)."""
-    from multiprocessing import Pool
     from lab import BASE, world
     homes = load()
     with Pool() as pool:
@@ -39,11 +39,28 @@ def effect(mw, seeds=range(1, 21)):
     return [[(jobs(y, m) - jobs(x, m)) / jobs(x, m) * 100 for x, y in zip(a, b)] for m in (11, 23)]
 
 
+def near(seed, mw=1.201):
+    """최저임금의 0.9~1.1배를 받는 사람이 있는 집이 나머지 집보다 첫해에 더 늘린 세후 소득과 소비 (%). 실제 가구를 이중차분한 연구와 견준다 (v49)."""
+    got = []
+    for new in (None, mw):
+        w, income = build(load(), seed, Policy(auto_rate=False), None, None), 0
+        if new:
+            w.policy = replace(w.policy, min_wage=new)
+            retax(w)                                             # 화면(lab.world)처럼 첫 달 전에 바꾼다
+        for _ in range(12):
+            step(w)
+            income = income + w.net
+        got.append((income, w.spent))
+    me, out = ((w.hourly >= 0.9 * labor.MW_2026) & (w.hourly <= 1.1 * labor.MW_2026)).any(0), []
+    for a, b in zip(*got):
+        ok = (a > 0) & (b > 0)                                   # 가게가 크게 밑져 1년 소득이 0보다 적은 집은 로그를 못 내니 뺀다
+        x = 100 * np.log(b[ok] / a[ok])
+        out.append(float(x[me[ok]].mean() - x[~me[ok]].mean()))
+    return out
+
+
 def okun(k, seeds=range(1, 13), cut=0.02):
     """가계 소비를 처음부터 cut만큼 줄였을 때 12개월 평균 '매출 1% 감소당 실업률 변화(%p)'. Rule.okun = k."""
-    from dataclasses import replace
-    from base import Policy, Rule
-    from korea import step
     homes, out = load(), []
     for s in seeds:
         runs = []
@@ -73,6 +90,10 @@ if __name__ == "__main__":
         y1, y2 = effect(mw)
         print(f"{name}: 일하는 사람 1년 뒤 {np.median(y1):+.2f}% (80% 범위 {np.percentile(y1, 10):+.2f}~{np.percentile(y1, 90):+.2f}), 2년 뒤 {np.median(y2):+.2f}%")
     print("연구(2018년 +16.4%): KDI 사전 추정 −0.2~−0.4%, 강창희(2019) −0.96~−1.74%, 홍민기·황선웅(2019) 뚜렷한 감소 없음")
+    with Pool() as pool:
+        income, spent = np.mean(pool.map(near, range(1, 9)), 0)
+    print(f"+16.4%에 최저임금 근처 집이 나머지 집보다 첫해에 더 번 폭 {income:+.1f}%, 더 쓴 폭 {spent:+.1f}% "
+          "(2018년 실제, 노동패널 이중차분, 괄호는 표준오차: 소득 +3.4%(2.7)·+2.9%(2.7), 소비 −0.4%(1.9)·−1.8%(1.7). 김재호·정주연 2020 표 5·6)")
     u = okun(Rule().okun)
     print(f"가계 소비 2% 감소 → 매출 1% 감소당 일자리를 잃는 몫 {u / SEEN_U:.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C), "
           f"그중 {SEEN_U:.0%}만 실업자로 잡혀 실업률 {u:+.2f}%p (v48, 견줄 것: GDP 1%에 0.05~0.09%p, 2003~2026년 분기)")
