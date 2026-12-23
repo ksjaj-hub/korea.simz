@@ -1,14 +1,17 @@
 """v14 검사: 보유세를 고지 실적과, 전세를 2022~23년 역전세와 비교하고, 공급·보유세·갭투자 실험을 한다.
+v46: 전세가 월세로 바뀌는 속도를 총조사와 비교한다.
 실행: python3 estate_check.py   (코어 여러 개로 약 3분)
 """
 from multiprocessing import Pool
 import numpy as np
 import estate
-from base import OWN, Policy, load
-from korea import build, run
+from base import OWN, JEONSE, RENT, Policy, load
+from korea import build, run, step
 
 H = load()
 SEEDS = range(1, 21)
+CENSUS = {"서울": (1022479 / 3982290, 911660 / 4194215), "그 외": ((3252000 - 1022479) / (20927000 - 3982290), (2998000 - 911660) / (22495000 - 4194215)),
+          "전국": (3252 / 20927, 2998 / 22495)}            # 인구주택총조사 전체 가구 중 전세, 2020년과 2025년 (A). 모형은 가구 수가 그대로라 비중에 견준다
 
 
 def static():
@@ -44,6 +47,42 @@ def diff(name, pol, base=None, months=24, keys=("seoul", "rest", "jeonse", "jeon
     return d, [o[1] for o in out]
 
 
+def rentals(args):
+    """24개월 동안 전세(서울, 그 외, 전국)·월세(전국) 가구 수의 변화(%)와, 전세에서 바뀐 계약마다 (지역, 종류, 첫 월세)."""
+    seed, wolse = args
+    book, to_rent = [], estate.to_rent
+
+    def note(w, t, full, part, annual):
+        left = to_rent(w, t, full, part, annual)
+        kind = np.full(len(t), 2) if np.ndim(part) == 0 else np.where(part == estate.KEEP, 0, 1)      # 0 갱신, 1 새 계약, 2 갭투자로 새로 나온 셋집
+        book.extend(zip(w.region[t], kind, w.rent_usual[t] * w.rent_level[w.region[t]]))
+        return left
+
+    estate.to_rent = note
+    w = build(H, seed, Policy(wolse=wolse), None, None)
+    count = lambda: np.array([((w.tenure == t) & (w.region == k)).sum() for t in (JEONSE, RENT) for k in range(2)], float)
+    a = count()
+    for _ in range(24):
+        step(w)
+    b = count()
+    estate.to_rent = to_rent
+    return [(b[i].sum() / a[i].sum() - 1) * 100 for i in ([0], [1], [0, 1], [2, 3])], book
+
+
+def wolse():
+    print("4. 전세→월세 (v46): 24개월 뒤 가구 수 변화 (시드 20개 평균)")
+    for mode in ("2026", "slow", "off"):
+        with Pool() as pool:
+            out = pool.map(rentals, [(s, mode) for s in SEEDS])
+        d = np.mean([o[0] for o in out], 0)
+        book = np.array([x for o in out for x in o[1]]).reshape(-1, 3)
+        first = lambda k, m: book[(book[:, 0] == k) & (book[:, 1] == m), 2].mean()
+        print(f"   {mode:<5} 전세 서울 {d[0]:+.1f}%, 그 외 {d[1]:+.1f}%, 전국 {d[2]:+.1f}%, 월세 전국 {d[3]:+.1f}%"
+              + (f". 첫 월세 평균(만원) 서울 갱신 {first(0, 0):.0f}·새 계약 {first(0, 1):.0f}, 그 외 갱신 {first(1, 0):.0f}·새 계약 {first(1, 1):.0f}·갭투자 새 셋집 {first(1, 2):.0f}" if len(book) else ""))
+    print("   실제  " + ", ".join(f"{k} {((b / a) ** 0.4 - 1) * 100:+.1f}%" for k, (a, b) in CENSUS.items())
+          + " (총조사 전세 비중 2020→2025년을 24개월로). 첫 월세 서울 아파트 갱신 34만(모형과 전세금이 비슷한 아파트는 26만), 새 계약 서울 134만·그 외 약 77만")
+
+
 if __name__ == "__main__":
     static()
     print("2. 정책 실험 (같은 시드 20개 짝, 중앙값. 집값·전세는 %, 자가율은 %p)")
@@ -61,3 +100,4 @@ if __name__ == "__main__":
     print(f"   역전세(새 전세금 < 2년 전) 재계약 몫: 6개월 {np.median(rev[:, 5]):.0f}%, 15개월 {np.median(rev[:, 14]):.0f}%, 24개월 {np.median(rev[:, 23]):.0f}%"
           f"  (실제 2022-01 25.9% → 2023-04 52.4%. 부동산원 주택종합 전세 2022-01부터 서울 12개월 −9.3%, 24개월 −11.4%, 그 외 −7.4%, −10.1%)")
     print(f"   보증금을 돌려주려 빚을 낸 다주택자의 세입자: 24개월 합 {np.median(stuck.sum(1)):.1f}만 가구")
+    wolse()

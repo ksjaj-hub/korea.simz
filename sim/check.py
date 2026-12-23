@@ -1,6 +1,7 @@
 """검사: 돈, 집, 보증금이 저절로 생기거나 사라지지 않는지 매달 확인한다."""
 import numpy as np
-from base import OWN, Policy, load
+import estate
+from base import OWN, RENT, Policy, load
 from korea import build, crowd, run, step
 from variables import ALL
 from variables.answer import pace
@@ -28,6 +29,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(shop_move="off"), None), (("worry", 1.0, 1000), Policy(shock=2, auto_rate=False, shop_aid=1.0), None), (None, Policy(co2_react="off", ctax=50000, ets_x=2), None), (("hope", 0.9, 300), Policy(ctax=100000, ets_x=3, cback="equal"), None),   # 배출 감소·가게 주인의 이동 (v35)
          (None, Policy(paid="off", vat=0.12, corp_rate=2, budget="spend"), None), (("worry", 1.0, 1000), Policy(vat=0.08, corp_rate=-2, tax_shift=0.02, cgt="relief", budget="spend"), None),   # 세금이 들어오는 달 (v45)
          (None, Policy(dart="off"), None), (("worry", 1.0, 1000), Policy(dart="off", corp_rate=2, ctax=50000, budget="spend"), None), (("hope", 0.9, 300), Policy(corp_rate=-3, oil="off", budget="spend"), None),   # 다트로 맞춘 기업 이익·법인세 (v44)
+         (None, Policy(wolse="off"), None), (("worry", 1.0, 1000), Policy(wolse="slow", gap_ban=False, shock=2, auto_rate=False), None),   # 전세→월세 (v46)
          (None, Policy(numbers="off"), None), (("worry", 1.0, 1000), Policy(numbers="off", coupon=20, min_wage=1.25, pension=0.13, fuel_cut=-25, budget="spend"), None), (("worry", 1.0, 1000), Policy(coupon=20, min_wage=1.25, pension=0.13, prop_x=3, budget="spend"), None), (None, Policy(vat=0.15, elec=30, gas=30, fuel_cut=-25, shock=3, auto_rate=False), None),   # 근거를 찾아 바꾼 숫자 (v48)
          (None, Policy(numbers="v48", min_wage=1.25), None), (("worry", 1.0, 1000), Policy(min_wage=1.4, pension=0.13, shop_aid=1, shock=3, auto_rate=False, budget="spend"), None),   # 인건비가 얹히는 몫, 실업 때 아끼는 몫 (v49)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
@@ -48,6 +50,7 @@ for seed in range(1, 6):
             assert np.allclose(w.lease, np.bincount(w.lord[t], weights=w.deposit[t], minlength=w.n)), "보증금 빚이 안 맞는다"
             assert np.array_equal(w.units, np.bincount(w.lord[t], minlength=w.n)), "세 놓은 집 수가 안 맞는다"
             assert (w.tenure[t] != OWN).all(), "집주인이 셋집에 산다"
+            assert (w.tenure[w.converted] == RENT).all(), "월세가 아닌 집에 바뀐 월세 표시가 있다"
             assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
             assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min(), w.stock.min()) >= -1e-6, "음수 돈이 생겼다"
             assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())
@@ -67,6 +70,11 @@ for year in (2003, 2021):                                        # 분위기: �
     seoul, rest = (np.unique(w.hope[w.region == k]) / w.rule.memory for k in range(2))
     assert len(seoul) == len(rest) == 1 and np.isclose(w.hope.mean() / w.rule.memory, pace(year)), "지역 기대를 합쳐도 전국 값이 아니다"
     assert np.isclose(seoul[0], rest[0]) == (year == 2003), "지역 기대가 안 나뉘었거나, 자료 없는 해에 나뉘었다"
+w = run(homes, 1, 1)                                             # 현금이 모자란 달에 집을 갭투자로 팔아도 새 전세금은 음수가 아니다 (v46)
+s = np.argmin(np.where((w.tenure == OWN) & (w.region == 1), w.value, np.inf))
+v, w.cash[s], w.debt[s] = w.value[s], -1000, w.value[s]
+estate.gap(w, 1, np.array([s]), np.array([v]), np.array([v]))
+assert w.lord[s] >= 0 and w.deposit[s] >= 0, "갭투자로 판 집의 전세금이 음수다"
 a, b = run(homes, 24, 3).log, run(homes, 24, 3).log
 assert a == b, "같은 나라인데 결과가 다르다"
 assert a == run(homes, 24, 3, word=("worry", 0.9, crowd(n, 0, 3))).log, "아무도 못 들었는데 달라졌다"

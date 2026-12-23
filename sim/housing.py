@@ -142,6 +142,7 @@ def swap(w, b, s, v, loan):
     w.deposit[b], w.deposit[s] = 0.0, new_deposit
     w.tenure[b], w.tenure[s] = OWN, w.tenure[b]
     w.rent_usual[s], w.rent_usual[b] = w.rent_usual[b], 0.0
+    w.converted[s], w.converted[b] = w.converted[b], False      # 전세에서 바뀐 월세 계약도 이어받는다 (v46)
     w.late[s] = 0
     w.moved += [b, s]
     w.trades += 1
