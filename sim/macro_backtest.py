@@ -5,19 +5,20 @@
       심리지수가 100보다 1포인트 낮으면 엔진의 걱정 0.01로 본다. 생산이 움직이는 크기는 엔진을 돌려서 잰다(수출 급감 상황).
       공부 ~2015년, 시험 2016~2026년 3분기 (집값 백테스트와 같은 나눔). '안 본 해'는 숫자를 고를 때 안 본 앞 시기다(1990년~, 외환위기 포함).
       관계마다 그것 하나만 움직이므로 소비·물가의 다른 까닭(기름값, 소득)은 오차에 남는다.
-      그래서 소비는 한 번 더 본다(v49): 실제 심리·실업·소득을 다 넣고, 소비에 닿는 규칙을 모두 더해 1년 소비 변화를 v45·v48·v49로 견준다.
-자료: 한국은행 ECOS (data/api/ecos_macro.csv, ecos_consume.csv, ecos_cpi.csv, ecos_long.csv). 실행: python3 macro_backtest.py (코어 4개로 약 20초)"""
+      그래서 소비는 한 번 더 본다(v49): 실제 심리·실업·소득을 다 넣고, 소비에 닿는 규칙을 모두 더해 1년 소비 변화를 v45·v48·v49·v50으로 견준다.
+      v50이 더한 길(불황에 은행이 대출을 조임, credit.py)은 실제 대출이 아니라 실제 생산만 넣고 규칙이 말하는 만큼 예측한다. 규칙의 크기는 가계 빚 통계로 따로 잰다.
+자료: 한국은행 ECOS (data/api/ecos_macro.csv, ecos_consume.csv, ecos_cpi.csv, ecos_long.csv, ecos_kb_sale.csv), 가계 빚은 국제결제은행(ecos_credit.csv). 실행: python3 macro_backtest.py (코어 4개로 약 20초)"""
 import csv, os
 from multiprocessing import Pool
 import numpy as np
-import industry, korea, self_emp
+import credit, industry, korea, money, self_emp
 from base import Policy, load, pick, Rule, RULE_V45
 from stocks import EPS, EPS_V45
 
 API = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "api")
 MODES, SEEDS, YEARS5 = ("off", "2026"), range(1, 7), 20         # 옛 숫자, 새 숫자. 5년 = 20분기
-VERSIONS = (("v45", "off"), ("v48", "v48"), ("v49", "2026"))    # 소비에 닿는 규칙을 모두 넣은 시험에서 견줄 숫자
-LONG = "ecos_long.csv"                                          # 숫자를 고를 때 안 본 더 앞의 자료
+VERSIONS = (("v45", "off", 0), ("v48", "v48", 0), ("v49", "2026", 0), ("v50", "2026", 1))    # 소비에 닿는 규칙을 모두 넣은 시험에서 견줄 숫자, 대출 조임(credit.py)을 켰나
+LONG, LOAN = "ecos_long.csv", "ecos_credit.csv"                 # 숫자를 고를 때 안 본 더 앞의 자료, 가계 빚과 대출 금리
 TEST = "2016"                                                   # 이 해부터 시험
 homes = load()
 
@@ -152,13 +153,13 @@ def swing(index):
 WAVES = (("외환위기", "1997Q4", "1999Q4"), ("카드 사태", "2002Q4", "2003Q4"), ("금융위기", "2008Q3", "2009Q4"), ("코로나", "2020Q1", "2022Q2"))   # 큰 위기 넷
 
 
-def rules(mode):
-    """엔진의 규칙이 말하는 소비 변화 (%): 심리 1포인트, 알아챈 실업률 1%p(예비적 저축), 실업률 1%p(일자리를 잃은 집), 소득 1%."""
+def rules(mode, tight):
+    """엔진의 규칙이 말하는 소비 변화 (%): 심리 1포인트, 알아챈 실업률 1%p(예비적 저축), 실업률 1%p(일자리를 잃은 집), 소득 1%, 덜 나가는 새 대출이 소비의 1%일 때."""
     w = korea.build(homes, 1, Policy(numbers=mode), None, None)
     use = w.usual + w.fee_usual
     seen = pick(w, self_emp.SEEN_U, 1.0)                         # 실업률 1%p = 잃은 일자리 1/seen %p
     return (w.rule.cut, -pick(w, korea.PREC, korea.PREC_V48, 49), -(1 - pick(w, korea.LOST, korea.LOST_V45)) / seen * float(use[w.works].sum() / use.sum()),
-            pick(w, korea.MPC_Y, korea.MPC_Y_V45) * float((w.pay / 12)[w.works].sum() / use.sum()))
+            pick(w, korea.MPC_Y, korea.MPC_Y_V45) * float((w.pay / 12)[w.works].sum() / use.sum()), -credit.SPEND * tight)
 
 
 def noticed(jobless):
@@ -174,45 +175,104 @@ def noticed(jobless):
     return out
 
 
+def tight(gap):
+    """생산 격차(%)만 보고 엔진의 은행이 덜 내주는 새 가계 대출 (소비의 %): credit.cut의 w.tight와 같은 식에 실제 분기 생산을 석 달씩 넣는다."""
+    out, now = {}, 0.0
+    for q in sorted(gap):
+        got = []
+        for _ in range(3):
+            now += credit.LAG * (credit.LEND * max(0.0, -gap[q] - credit.CALM) - now)
+            got.append(now)
+        out[q] = float(np.mean(got))
+    return out
+
+
 def change(x):
     return {q: x[q] - x[back(q, 1)] for q in x if back(q, 1) in x}
 
 
-def crises(spend, turn, jobless, income):
-    """1년 소비 변화를 규칙 넷의 합으로 예측해 채점하고, 위기마다 견주고, 예비적 저축(PREC)의 크기를 자료로 다시 잰다."""
-    cause = (turn, change(noticed(jobless)), change(jobless), income)
-    size = [np.array(rules(mode)) for _, mode in VERSIONS]
+def new_loans():
+    """가계에 새로 나간 대출 (그 분기에 는 가계 빚 / 지난해 분기 평균 소비, %). 통계 이음매가 한 분기에 몰린 두 때는 뺀다."""
+    debt, spent = read(LOAN, "KR.H.A"), read(LOAN, "1010110")
+    return {q: 100 * (debt[q] - debt[back(q, 1)]) / (spent[str(int(q[:4]) - 1)] / 4) for q in debt if back(q, 1) in debt and q not in ("2000Q1", "2023Q1")}
+
+
+def lending(gap):
+    """생산이 평소보다 CALM(1%) 넘게 적을 때 더 적은 1%마다 새 가계 대출이 소비의 몇 %만큼 주나 (credit.LEND). 위기를 빼고도 잰다."""
+    loans = off_usual(new_loans())
+    quiet = np.array([gap[q] for q in gap if not any(a <= q <= b for _, a, b in WAVES)])
+    late = np.array([gap[q] for q in gap if q >= "2010" and not any(a <= q <= b for _, a, b in WAVES)])
+    deep = {q: gap[q] + credit.CALM for q in gap if gap[q] < -credit.CALM}
+    inside = lambda q, *names: any(a <= q <= b for name, a, b in WAVES if name in names)
+    print(f"\n위기 넷을 뺀 때의 생산 격차: 크기 중앙값 {np.median(abs(quiet)):.2f}%, 표준편차 {quiet.std():.2f}% (2010년부터 {late.std():.2f}%). 엔진은 {credit.CALM}%까지를 평소 흔들림으로 본다")
+    print(f"생산이 평소보다 {credit.CALM}% 넘게 적을 때, 더 적은 1%마다 덜 나간 새 가계 대출 (소비의 %, 엔진 {credit.LEND})")
+    for title, keep in (("코로나 뺌", lambda q: not inside(q, "코로나")), ("코로나·외환위기 뺌", lambda q: not inside(q, "코로나", "외환위기")), ("위기 넷 다 뺌", lambda q: not inside(q, *(name for name, _, _ in WAVES))),
+                        *((name, lambda q, name=name: inside(q, name)) for name, _, _ in WAVES)):
+        t = [q for q in sorted(loans) if q in deep and keep(q)]
+        a, b = np.array([loans[q] for q in t]), np.array([deep[q] for q in t])
+        fit = lambda i: float(a[i] @ b[i] / (b[i] @ b[i]))
+        width = "" if len(t) < 20 else " ({:.2f}~{:.2f})".format(*np.quantile([fit(i) for i in again(len(t), 8)], (0.05, 0.95)))
+        print(f"      {title} ({len(t)}개): {fit(slice(None)):.2f}{width}")
+    mind = read(LOAN, "AA03")
+    for title, last in (("2002~2014년", "2015"), ("2002~2026년", "9")):   # 2015년 뒤의 태도는 정부의 대출 규제가 많이 움직였다
+        t = [q for q in sorted(mind) if q in gap and q < last]
+        a, b = np.array([mind[q] for q in t]), np.array([gap[q] for q in t])
+        print(f"      은행이 답한 가계 일반대출 태도 (낮을수록 조임), {title} ({len(t)}개): 생산 1%에 {np.polyfit(b, a, 1)[0]:.1f}포인트, 상관 {np.corrcoef(a, b)[0, 1]:.2f}")
+
+
+def left_out(until):
+    """엔진에는 있지만 아래 시험이 빼놓은 두 길이 1년 소비에 하는 몫 (%): 변동금리 대출의 이자, 집값."""
+    price = by_quarter({t: v for t, v in read("ecos_kb_sale.csv", "P63A").items()})
+    loan, debt, spent = read(LOAN, "BECBLA03"), read(LOAN, "KR.H.A"), read(LOAN, "1010110")
+    more = (loan[until] - loan[back(until, 4)]) / 100 * debt[back(until, 4)] / spent[str(int(until[:4]) - 1)] * 100
+    return -0.5 * (1 - money.FIXED) * more, Rule().richer * 100 * (price[until] / price[back(until, 4)] - 1)
+
+
+def crises(spend, turn, jobless, income, gap):
+    """1년 소비 변화를 규칙 다섯의 합으로 예측해 채점하고, 위기마다 견주고, 예비적 저축(PREC)과 못 빌린 돈의 소비(credit.SPEND)를 자료로 다시 잰다."""
+    cause = (turn, change(noticed(jobless)), change(jobless), income, change(tight(gap)))
+    size = [np.array(rules(mode, on)) for _, mode, on in VERSIONS]
     calm = lambda q, n, waves=WAVES: not any(a <= back(q, k) <= b for _, a, b in waves for k in range(n))   # 앞 n분기에 위기가 없다
 
     def table(n):
-        """n분기 동안의 변화 (때, 소비, 까닭 넷)."""
+        """n분기 동안의 변화 (때, 소비, 까닭 다섯)."""
         t = [q for q in sorted(spend) if all(back(q, k) in x for x in (spend, *cause) for k in range(n))]
         total = lambda x: np.array([sum(x[back(q, k)] for k in range(n)) for q in t])
         return np.array(t), total(spend), np.column_stack([total(x) for x in cause])
 
     def fear_size(n, keep):
-        """다른 규칙은 엔진 값(v49)으로 두고, 실업률 1%p에 몇 % 덜 쓰는지 잰다."""
+        """다른 규칙은 엔진 값(v50)으로 두고, 실업률 1%p에 몇 % 덜 쓰는지 잰다."""
         t, y, x = table(n)
         i = np.array([keep(q) for q in t])
-        rest, z = (y - x[:, [0, 2, 3]] @ size[-1][[0, 2, 3]])[i], x[i, 1]
+        rest, z = (y - x[:, [0, 2, 3, 4]] @ size[-1][[0, 2, 3, 4]])[i], x[i, 1]
         cov = lambda j: -float(np.cov(z[j], rest[j])[0, 1] / z[j].var(ddof=1))
         return i.sum(), cov(np.arange(len(z))), *np.quantile([cov(j) for j in again(len(z), 8)], (0.05, 0.95))
 
-    print("\n소비에 닿는 규칙 넷(심리, 예비적 저축, 일자리를 잃은 집, 소득)에 실제 값을 모두 넣고 1년 소비 변화를 예측 (%)")
-    for (name, _), v in zip(VERSIONS, size):
-        print(f"      {name}: 심리 1포인트 {v[0]:+.2f}, 실업률 1%p 예비적 저축 {v[1]:+.2f}, 일자리를 잃은 집 {v[2]:+.2f}, 소득 1% {v[3]:+.2f}")
+    print("\n소비에 닿는 규칙 다섯(심리, 예비적 저축, 일자리를 잃은 집, 소득, 대출 조임)에 실제 값을 모두 넣고 1년 소비 변화를 예측 (%)")
+    for (name, *_), v in zip(VERSIONS, size):
+        print(f"      {name}: 심리 1포인트 {v[0]:+.2f}, 실업률 1%p 예비적 저축 {v[1]:+.2f}, 일자리를 잃은 집 {v[2]:+.2f}, 소득 1% {v[3]:+.2f}, 생산 1%의 대출 조임 {v[4] * credit.LEND:+.2f}")
     t, y, x = table(4)
     got = [x @ v for v in size]
-    print(f"  {'평균 오차':<20}개수  규칙 없음" + "".join(f"{name:>8}" for name, _ in VERSIONS) + f"   v49 − v48 (우연 폭 90%)   소득 규칙만 뺀 v49   ({t[0]}~{t[-1]})")
+    print(f"  {'평균 오차':<20}개수  규칙 없음" + "".join(f"{name:>8}" for name, *_ in VERSIONS) + f"   v50 − v49 (우연 폭 90%)   ({t[0]}~{t[-1]})")
     for title, keep in (("모두", lambda q: True), ("외환위기 뺌", lambda q: calm(q, 4, WAVES[:1])), ("위기 넷 다 뺌", lambda q: calm(q, 4)), ("~2015년", lambda q: q < TEST), ("2016년~", lambda q: q >= TEST), ("2016년~, 코로나 뺌", lambda q: q >= TEST and calm(q, 4))):
         i = np.array([keep(q) for q in t])
-        lo, hi = spread((y - got[1])[i], (y - got[2])[i], 8)
-        print(f"  {title:<20}{i.sum():4d}   {rmse(y[i]):6.2f}  " + "".join(f"{rmse((y - g)[i]):8.2f}" for g in got) + f"   {rmse((y - got[2])[i]) - rmse((y - got[1])[i]):+.2f} ({lo:+.2f}~{hi:+.2f})   {rmse((y - x[:, :3] @ size[-1][:3])[i]):6.2f}")
+        lo, hi = spread((y - got[-2])[i], (y - got[-1])[i], 8)
+        print(f"  {title:<20}{i.sum():4d}   {rmse(y[i]):6.2f}  " + "".join(f"{rmse((y - g)[i]):8.2f}" for g in got) + f"   {rmse((y - got[-1])[i]) - rmse((y - got[-2])[i]):+.2f} ({lo:+.2f}~{hi:+.2f})")
     for title, a, b in WAVES:
         i = [j for j, q in enumerate(t) if a <= q <= b]
         j = i[int(np.argmin(y[i]))]
         _, own, _, _ = fear_size(1, lambda q: not a <= q <= b)     # 이 위기를 빼고 다시 고른 예비적 저축
-        print(f"      {title} ({t[j]}까지 1년): 실제 {y[j]:+.1f}, " + ", ".join(f"{name} {g[j]:+.1f}" for (name, _), g in zip(VERSIONS, got)) + f". 이 위기를 빼고 고르면 PREC {own:.2f}, 예측 {got[-1][j] - (own + size[-1][1]) * x[j, 1]:+.1f}")
+        print(f"      {title} ({t[j]}까지 1년): 실제 {y[j]:+.1f}, " + ", ".join(f"{name} {g[j]:+.1f}" for (name, *_), g in zip(VERSIONS, got)) + f". 이 위기를 빼고 고르면 PREC {own:.2f}, 예측 {got[-1][j] - (own + size[-1][1]) * x[j, 1]:+.1f}")
+    loan, house = left_out("1998Q2")
+    print(f"      엔진에는 있지만 이 시험이 빼놓은 길, 외환위기 (1998Q2까지 1년): 대출 이자 {loan:+.1f}, 집값 {house:+.1f}")
+    loans = new_loans()
+    real = {q: loans[q] - loans[back(q, 4)] for q in loans if back(q, 4) in loans}   # 실제로 나간 새 대출이 1년 전 같은 분기보다 얼마나 줄었나
+    for title, keep in (("코로나 뺌", lambda q: calm(q, 4, WAVES[3:])), ("외환위기도 뺌", lambda q: calm(q, 4, (WAVES[0], WAVES[3]))), ("2006년~, 코로나 뺌", lambda q: q >= "2006" and calm(q, 4, WAVES[3:])), ("위기 넷 다 뺌", lambda q: calm(q, 4))):
+        i = np.array([q in real and keep(q) for q in t])
+        rest, z = (y - got[-2])[i], np.array([real[q] for q in t[i]])
+        cov = lambda j: float(np.cov(z[j], rest[j])[0, 1] / z[j].var(ddof=1))
+        lo, hi = np.quantile([cov(j) for j in again(len(z), 8)], (0.05, 0.95))
+        print(f"      v49가 못 맞힌 소비 중 실제 새 대출과 같이 움직인 몫, {title} ({i.sum()}개): 못 빌린 돈의 {cov(slice(None)):.2f} ({lo:+.2f}~{hi:+.2f}), 엔진 {credit.SPEND}")
     for title, n, keep in (("분기 변화, 위기 넷 다 뺌", 1, lambda q: calm(q, 1)), ("분기 변화, 모두", 1, lambda q: True), ("분기 변화, 2010년부터 코로나 뺌", 1, lambda q: q >= "2010" and calm(q, 1)), ("1년 변화, 위기 넷 다 뺌", 4, lambda q: calm(q, 4))):
         m, own, lo, hi = fear_size(n, keep)
         print(f"      실업률 1%p에 모두 덜 쓰는 몫을 자료로 재면, {title} ({m}개): {own:.2f}% ({lo:+.2f}~{hi:+.2f}), 엔진 {-size[-1][1]:.1f}")
@@ -253,7 +313,8 @@ if __name__ == "__main__":
         for held, others in (("실업률", (fired,)), ("실업률·소득", (fired, income))):
             n, size, lo, hi = slope({q: v for q, v in spend.items() if q >= first and not any(a <= q <= b for a, b in holes)}, turn, *others)
             print(f"      {held} 변화의 몫을 떼고 다시 잰 심리 1포인트의 소비, {title} ({n}개): {size:+.3f}% ({lo:+.3f}~{hi:+.3f})")
-    crises(spend, turn, jobless, income)
+    lending(off_trend(level))
+    crises(spend, turn, jobless, income, off_trend(level))
     print()
     more, push = {q: jobless[q] - jobless[back(q, 4)] for q in jobless if back(q, 4) in jobless}, off_usual(grow)
     show("생산 → 실업률 (1년 %p)", more, push, old["jobs"], new["jobs"], parts("2003Q3", COVID))
