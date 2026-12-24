@@ -106,7 +106,7 @@ class Policy:
     paid: str = "2026"       # 세금이 국고에 들어오는 달(v45, tax_flow.py): "2026" 원천징수는 다음 달, 부가세는 분기 다음 달, 법인세는 3~5월·8~9월로 나눠. "off" 생긴 달에 바로
     dart: str = "2026"       # 다트 실적으로 맞춘 기업 이익·법인세(v44, corp.py 5~8·squeeze.UTIL): "2026" 반도체 몫 0.55·레버리지 3.2·불황 배수 0.3, 대기업집단은 상반기 실적으로 8월에 중간예납, 확정신고 3~5월, 공기업(한전·가스공사)이 떠안는 에너지 값은 고용·임금에서 뺌. "off" v45처럼
     credit: str = "2026"     # 위기 때 은행의 대출 조임(v50, credit.py): "2026" 생산이 평소보다 1% 넘게 적으면 은행이 새 가계 대출을 줄이고, 못 빌린 돈의 12%만큼 덜 쓴다. "off" v49처럼
-    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개): "2026" 모두 새 값. "v48" v49에 바꾼 셋만 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
+    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개, v51 1개): "2026" 모두 새 값. "v50" labor.ELAST만 옛 값(이름_V50), "v48" v49의 셋도 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
     budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
 
 
@@ -143,8 +143,8 @@ RULE_V45 = dict(cut=0.2, calm=0.9)     # Policy.numbers가 "off"일 때 쓰는 v
 
 
 def pick(w, new, old, since=48):
-    """근거를 찾아 바꾼 숫자. Policy.numbers가 "off"면 옛 값. v49에 바꾼 숫자(since=49)는 "v48"일 때도 옛 값."""
-    return old if w.policy.numbers == "off" or (since == 49 and w.policy.numbers == "v48") else new
+    """근거를 찾아 바꾼 숫자. Policy.numbers가 "off"면 옛 값. v49에 바꾼 숫자(since=49)는 "v48"일 때도, v51에 바꾼 숫자(since=51)는 "v48"과 "v50"일 때도 옛 값."""
+    return old if since > {"off": 0, "v48": 48, "v50": 50}.get(w.policy.numbers, 99) else new
 
 
 @dataclass

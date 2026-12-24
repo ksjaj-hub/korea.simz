@@ -33,7 +33,9 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
   평균 임금 1%에 생산자물가 0.28~0.33%(강승복 2015 표 2·3에서 셈, 2006~2011년 표) B
 - 오른 인건비를 누가 내나: 헝가리가 최저임금을 가운데 임금의 35%에서 55%로 올렸을 때 75%는 물건값으로 소비자가, 25%는 이익으로 회사 주인이 냈다
   (Harasztosi·Lindner 2019). 한국 숫자로 세도 0.25 / 0.30 = 83% B
-- 노동 수요 탄력성 0.3: 해머메시(1993)의 장기 임금 탄력성 범위(0.15~0.75)의 아래쪽 B
+- 노동 수요 탄력성 0.25: 한국 최저임금 연구 가운데 숫자를 읽은 10편을 '인건비 1%에 줄어드는 사람 %'로 바꾼 가운데 값(가운데 절반 0.18~0.56). 표준오차가 있는
+  5편의 평균도 0.25(95% 0.18~0.33). 뚜렷한 영향이 없다는 4편을 0으로 세면 0.19(가운데 절반 0.03~0.37). 연구별 숫자와 바꾸는 법은 elast_check.py.
+  헝가리 회사는 0.16~0.23(Harasztosi·Lindner 2019). 폭 0~0.6은 두 '가운데 절반'을 감싼 것. v50까지 0.3은 해머메시(1993)의 범위(0.15~0.75) 아래쪽 B
 - 회사 부담 사회보험료: 국민연금 절반, 건강·장기요양 절반, 고용보험 사업주 약 1.15%, 산재보험 평균 약 1.43% (2026) B
 """
 import numpy as np
@@ -52,7 +54,7 @@ SPILL = 1.2                                      # 새 최저임금의 몇 배�
 PASS, PASS_V48 = 0.25, 0.5                       # 인건비가 1% 오를 때 물건값이 몇 % 오르나 (v49, B−, 폭 0.1~0.33. v48까지 0.5 D). 전부 얹어도 0.3쯤이라 옛 값은 너무 컸다
 BACK, BACK_V48 = 0.75, 0.5                       # 회사가 값을 올려 되찾는 몫 / 오른 인건비. 나머지는 이익에서 낸다 (v49, B, 폭 0.33~1. v48까지 PASS와 같은 0.5 D)
 SHIFT, SHIFT_V45 = 0.75, 0.5                     # 회사 부담 보험료가 오르면 그중 이만큼은 임금이 덜 올라 일하는 사람이 진다 (v48, B, 폭 0.56~1. v45까지 0.5 D)
-ELAST = 0.3                                      # 노동 수요 탄력성 (B)
+ELAST, ELAST_V50 = 0.25, 0.3                     # 노동 수요 탄력성: 인건비가 1% 오르면 필요한 사람이 몇 % 주나 (v51, B, 폭 0~0.6. v50까지 0.3 B). 셈은 elast_check.py
 EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
 CORP_NONIND = 0.71                               # 개인사업체가 아닌 일터(회사법인·회사이외법인·비법인단체) 종사자 중 회사법인 몫 (v42).
                                                  # 2021년 회사법인 약 1,144만 / (1,144만 + 회사이외법인 약 419만(+15.5만 = +3.7%에서 거꾸로 셈) + 비법인단체 어림 50만) (A에서 셈 C/D)
@@ -144,13 +146,18 @@ def firms(w):
     n = len(w.big)
     w.cost = np.bincount(f[staff], cost[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)
     w.cost[w.cost == 0] = 1.0
-    w.target = w.seats * w.cost ** -ELAST
+    w.target = w.seats * w.cost ** -elast(w)
     w.push = pick(w, PASS, PASS_V48, 49) * (np.average(w.cost, weights=w.payroll) - 1)   # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
     w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
+
+
+def elast(w):
+    """인건비가 1% 오르면 필요한 사람이 몇 % 주나 (firms, self_emp.step이 같이 쓴다)."""
+    return pick(w, ELAST, ELAST_V50, 51)
 
 
 def back(w):

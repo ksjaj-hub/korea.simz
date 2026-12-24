@@ -342,7 +342,7 @@ def step(w):
     wn = getattr(w, "wn", 1.0)
     R0 = w.shop_R0
     open_ = w.shop_closed == 0
-    paid = c ** (1 - labor.ELAST * ramp)                                 # 사람을 줄인 뒤 실제로 내는 인건비 배수
+    paid = c ** (1 - labor.elast(w) * ramp)                              # 사람을 줄인 뒤 실제로 내는 인건비 배수
     more = pick(w, paid, c, 49) - 1                                      # 되찾는 몫 BACK은 실제로 더 낸 인건비에 건다 (v49. v48까지는 사람을 줄이기 전 값에 걸었다)
     sales = R0 * lv * luck * p_gap * (1 + labor.back(w) * w.shop_lab * more * ramp) * crowd(w, open_)   # 과밀(v35)
     cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * paid + RENT)
