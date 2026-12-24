@@ -32,6 +32,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(wolse="off"), None), (("worry", 1.0, 1000), Policy(wolse="slow", gap_ban=False, shock=2, auto_rate=False), None),   # 전세→월세 (v46)
          (None, Policy(numbers="off"), None), (("worry", 1.0, 1000), Policy(numbers="off", coupon=20, min_wage=1.25, pension=0.13, fuel_cut=-25, budget="spend"), None), (("worry", 1.0, 1000), Policy(coupon=20, min_wage=1.25, pension=0.13, prop_x=3, budget="spend"), None), (None, Policy(vat=0.15, elec=30, gas=30, fuel_cut=-25, shock=3, auto_rate=False), None),   # 근거를 찾아 바꾼 숫자 (v48)
          (None, Policy(numbers="v48", min_wage=1.25), None), (("worry", 1.0, 1000), Policy(min_wage=1.4, pension=0.13, shop_aid=1, shock=3, auto_rate=False, budget="spend"), None),   # 인건비가 얹히는 몫, 실업 때 아끼는 몫 (v49)
+         (None, Policy(credit="off", vat=0.15, pension=0.13), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, min_wage=1.3, shock=3, auto_rate=False), None),   # 은행이 대출을 조이는 큰 불황 (v50)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:

@@ -4,7 +4,7 @@
       from korea import run       다른 코드에서 쓰기
 """
 import numpy as np
-import basket, carbon, commodity, company, corp, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, carbon, commodity, company, corp, credit, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, JEONSE, RULE_V45, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -30,7 +30,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     w.n = len(w.income)
     w.scale = 2250 / w.n                                         # 한 집이 실제 몇만 가구인가 (기록은 만 가구·만 건 단위)
     w.ids = np.arange(w.n)
-    housing.setup(w); rate.setup(w); money.setup(w); basket.init(w); oil.setup(w); carbon.setup(w); commodity.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); foreign.setup(w); seasonal.setup(w); corp.setup(w); government.setup(w); school.setup(w); estate.setup(w); deal.setup(w)
+    housing.setup(w); rate.setup(w); money.setup(w); credit.setup(w); basket.init(w); oil.setup(w); carbon.setup(w); commodity.setup(w); rumor.setup(w, word); labor.setup(w); company.setup(w); industry.setup(w); foreign.setup(w); seasonal.setup(w); corp.setup(w); government.setup(w); school.setup(w); estate.setup(w); deal.setup(w)
     labor.wages(w); welfare.setup(w)
     w.pay = getattr(w, "market", w.income + getattr(w, "wage_extra", 0))   # 일해서 버는 돈의 바탕(연). 복지를 켜면 공적이전을 뺀 시장소득
     labor.firms(w); tax.setup(w)
@@ -108,6 +108,8 @@ def household(w):
         want = want - pick(w, HOLD_CUT, 1.0) * w.hold_cut
     want = want + stocks.wealth(w)                               # 주가 평가이익의 일부를 쓴다 (v16)
     want = want + dividend.spend(w)                              # 배당소득세가 바뀌어 더(덜) 받은 배당의 일부 (v24)
+    tight = credit.cut(w)
+    want = want - tight                                          # 불황에 은행이 대출을 조여 못 빌린 만큼 덜 쓴다 (v50)
     want = np.maximum(want, 0.3 * w.usual) + w.fee + MPC[w.rank] * w.coupon   # 쿠폰의 일부만 새 소비가 된다
     w.net = w.net + money.interest(w)                            # 예금 금리가 달라진 만큼의 이자 (K4)
     t = np.flatnonzero(w.converted & (w.lord >= 0))              # 전세에서 바뀐 월세는 모형 안 집주인이 받는다 (v46). 처음부터 있던 월세는 집주인의 소득에 이미 들어 있다
@@ -123,9 +125,10 @@ def household(w):
     w.vat_extra = industry.vat_gap(w, spend)                     # 부가세율을 바꿔 더(덜) 걷는 돈 (K5, 정부가 다음 달 센다)
     w.cash = np.maximum(have, 0) - spend
     w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
+    back = credit.repay(w, tight)                                # 그만큼 빚도 덜 남는다 (v50)
     w.last_demand, w.demand = w.demand, spend.sum() / w.p / w.total   # 실제로 산 양 = 쓴 돈 / 물가 (K4를 끄면 물가 1)
     w.normal += 0.03 * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
-    w.flow = (w.net - pay - rent - spend + unpaid).sum()
+    w.flow = (w.net - pay - rent - spend + unpaid).sum() - back
 
 
 def step(w):
