@@ -327,6 +327,15 @@ def labor_cost(w):
     return up * (1 + getattr(w, "employer", 0.0)) / (1 + getattr(w, "employer0", 0.0))
 
 
+def hours_saved(w):
+    """최저임금이 올라 가게 고용원의 근로시간이 준 만큼 덜 내는 인건비 / 2026년 제도의 인건비 (v52). labor_cost와 같은 몫(SMALL)을 쓴다."""
+    cut = getattr(w, "mw_cut", 0.0)
+    if w.policy.labor == "off" or cut == 0.0 or w.policy.split == "off":
+        return 0.0
+    import squeeze
+    return labor.SMALL * cut * squeeze.WAGES / labor.BILL_IND * (1 + w.employer) / (1 + w.employer0)
+
+
 def step(w):
     """company.step 다음, government.step 앞에서 부른다 (가게 이익을 번 돈에 넣는다)."""
     if not on(w):
@@ -343,6 +352,7 @@ def step(w):
     R0 = w.shop_R0
     open_ = w.shop_closed == 0
     paid = c ** (1 - labor.elast(w) * ramp)                              # 사람을 줄인 뒤 실제로 내는 인건비 배수
+    paid = paid * (1 - hours_saved(w) / c)                               # 근로시간이 준 만큼도 덜 낸다 (v52)
     more = pick(w, paid, c, 49) - 1                                      # 되찾는 몫 BACK은 실제로 더 낸 인건비에 건다 (v49. v48까지는 사람을 줄이기 전 값에 걸었다)
     sales = R0 * lv * luck * p_gap * (1 + labor.back(w) * w.shop_lab * more * ramp) * crowd(w, open_)   # 과밀(v35)
     cost = R0 * (w.shop_mat * lv * luck * p + w.shop_lab * wn * paid + RENT)
