@@ -177,6 +177,7 @@ def firms(w):
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
+    w.mw_gain = mw                                                   # 집마다 (korea.retax가 쓴다, v53)
     w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)
     w.mw_cut = float(w.wage_lost.sum() / max((wage + base).sum(), 1e-9))   # 근로시간이 줄어 덜 주는 임금 / 같은 합 (v52)
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫

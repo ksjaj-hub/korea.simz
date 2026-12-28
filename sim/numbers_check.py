@@ -18,7 +18,7 @@ CASES = {                                                         # 이름: (기
     "수출 급감": ({}, dict(scenario="export")), "반도체 불황": ({}, dict(scenario="chip")), "유가 +30%": ({}, dict(scenario="oil_up"))}
 SHOW = (("소비 1년%", "demand", 12), ("소비 2년%", "demand", 24), ("실업 2년%p", "jobless", 24), ("물가 1년%p", "cpi", 12),
         ("서울집값 2년%", "seoul", 24), ("코스피 1년%", "kospi", 12), ("살림 2년 조", "fiscal", 24))
-RANGE = (("Rule", "cut", 0.02, 0.15), ("Rule", "calm", 0.7, 0.9), ("korea", "ADJUST", 0.42, 0.8), ("korea", "HOLD_CUT", 0.0, 0.48), ("korea", "LOST", 0.87, 0.93), ("korea", "MPC_Y", 0.1, 0.48),
+RANGE = (("Rule", "cut", 0.02, 0.15), ("Rule", "calm", 0.7, 0.9), ("korea", "ADJUST", 0.42, 0.8), ("korea", "MW_ADJUST", 0.0, 1.0), ("korea", "HOLD_CUT", 0.0, 0.48), ("korea", "LOST", 0.87, 0.93), ("korea", "MPC_Y", 0.1, 0.48),
          ("self_emp", "SEEN_U", 0.13, 0.44), ("money", "PHI", 0.0, 3.0), ("money", "KAPPA", 0.06, 0.54), ("stocks", "EPS", 0.3, 0.7),
          ("labor", "SPILL", 1.1, 1.4), ("labor", "NONCOMPLY", 0.5, 0.85), ("labor", "SHIFT", 0.56, 1.0),
          ("labor", ("PASS", "BACK"), (0.1, 0.33), (0.33, 1.0)), ("korea", "PREC", 0.7, 2.9), ("labor", "ELAST", 0.0, 0.6), ("labor", "HOURLOSS", 0.0, 0.6),
@@ -46,7 +46,7 @@ def one(args):
 
 
 def spans():
-    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 19가지를 하나씩 폭의 양 끝으로 옮긴 38개 평균의 최소~최대)과 그 끝을 만든 숫자."""
+    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 20가지를 하나씩 폭의 양 끝으로 옮긴 40개 평균의 최소~최대)과 그 끝을 만든 숫자."""
     changes = [()] + [(place, name, v) for place, name, *ends in RANGE for v in ends]
     worlds = list(dict.fromkeys(key(c) for b, p in CASES.values() for c in (b, {**b, **p})))
     with Pool(4) as pool:
