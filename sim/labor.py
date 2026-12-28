@@ -9,6 +9,8 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
    아니면 주 40시간(월 209시간 유급)으로 시급을 계산한다. 그래서 최저임금보다 적게 받는 사람(미만율)이 생긴다.
 3. 최저임금: 2025년 최저임금 이상을 받던 사람(법을 지키는 일터)은 새 최저임금까지 오른다. 그 아래(안 지키는 일터)는 오른 폭의 NONCOMPLY만큼만.
    최저임금보다 조금 위 임금도 오른다(파급, v48): 오른 폭 × (새 최저임금 근처 1 → 새 최저임금의 SPILL배에서 0, 곧게 줄어든다).
+   시급이 오른 사람은 근로시간이 준다(v52): 새 시간 = 시간 × (새 시급 / 2026년 시급)^-HOURLOSS. 일자리가 주는 것(5번의 ELAST)과 따로다.
+   그만큼 덜 받고, 회사는 그만큼 덜 준다. 물건값과 줄일 사람 수는 시급 기준으로 오른 인건비(w.cost)로 정하므로 시간이 줄어도 그대로다.
 4. 회사 부담 국민연금이 오르면 그 SHIFT만큼은 임금이 덜 올라 일하는 사람이 지고, 나머지는 회사 인건비가 된다.
 5. 회사: 최저임금이나 회사 부담 보험료로 인건비가 c만큼 오르면 물건값이 PASS × 평균 c만큼 오르고, 회사는 오른 인건비의 BACK을 매출로 되찾는다.
    v48까지는 두 숫자가 하나(0.5)였다. 물건값에는 재료비·수입품 값도 들어 있어, 인건비를 전부 값에 얹어도 값은 인건비 1%에 0.3%쯤만 오른다.
@@ -36,6 +38,9 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
 - 노동 수요 탄력성 0.25: 한국 최저임금 연구 가운데 숫자를 읽은 10편을 '인건비 1%에 줄어드는 사람 %'로 바꾼 가운데 값(가운데 절반 0.18~0.56). 표준오차가 있는
   5편의 평균도 0.25(95% 0.18~0.33). 뚜렷한 영향이 없다는 4편을 0으로 세면 0.19(가운데 절반 0.03~0.37). 연구별 숫자와 바꾸는 법은 elast_check.py.
   헝가리 회사는 0.16~0.23(Harasztosi·Lindner 2019). 폭 0~0.6은 두 '가운데 절반'을 감싼 것. v50까지 0.3은 해머메시(1993)의 범위(0.15~0.75) 아래쪽 B
+- 최저임금에 줄어드는 근로시간 0.12: 한국 연구 6편에서 일자리 몫을 뺀 근로시간 몫을 '시급이 1% 오른 사람의 시간이 주는 %'로 바꾸면 가운데 값 0.14, 뚜렷한 영향이
+  없다는 결과 2개를 0으로 세면 0.12. 폭 0~0.6은 가장 작은 값과 큰 값(0, 0.59)을 감싼 것. 독일 2022년은 0.19. 연구별 숫자와 바꾸는 법은 hours_check.py.
+  시간은 임금이 오른 달에 바로 준다고 놓는다(D). 주 15시간 아래로 내려가 주휴수당·사회보험을 잃는 일은 넣지 않았다 B−
 - 회사 부담 사회보험료: 국민연금 절반, 건강·장기요양 절반, 고용보험 사업주 약 1.15%, 산재보험 평균 약 1.43% (2026) B
 """
 import numpy as np
@@ -54,6 +59,7 @@ SPILL = 1.2                                      # 새 최저임금의 몇 배�
 PASS, PASS_V48 = 0.25, 0.5                       # 인건비가 1% 오를 때 물건값이 몇 % 오르나 (v49, B−, 폭 0.1~0.33. v48까지 0.5 D). 전부 얹어도 0.3쯤이라 옛 값은 너무 컸다
 BACK, BACK_V48 = 0.75, 0.5                       # 회사가 값을 올려 되찾는 몫 / 오른 인건비. 나머지는 이익에서 낸다 (v49, B, 폭 0.33~1. v48까지 PASS와 같은 0.5 D)
 SHIFT, SHIFT_V45 = 0.75, 0.5                     # 회사 부담 보험료가 오르면 그중 이만큼은 임금이 덜 올라 일하는 사람이 진다 (v48, B, 폭 0.56~1. v45까지 0.5 D)
+HOURLOSS = 0.12                                  # 최저임금 때문에 시급이 1% 오른 사람의 근로시간이 몇 % 주나 (v52, B−, 폭 0~0.6. v51까지 0). 셈은 hours_check.py
 ELAST, ELAST_V50 = 0.25, 0.3                     # 노동 수요 탄력성: 인건비가 1% 오르면 필요한 사람이 몇 % 주나 (v51, B, 폭 0~0.6. v50까지 0.3 B). 셈은 elast_check.py
 EMPLOYER = 0.0407 + 0.0115 + 0.0143              # 회사 부담: 건강·장기요양 절반, 고용보험, 산재. 국민연금 절반은 Policy.pension/2로 더한다
 CORP_NONIND = 0.71                               # 개인사업체가 아닌 일터(회사법인·회사이외법인·비법인단체) 종사자 중 회사법인 몫 (v42).
@@ -107,51 +113,72 @@ def setup(w):
     w.wage_extra = np.zeros(w.n)
 
 
-def raise_to(w, mw):
-    """최저임금 mw(만원/시간)일 때 1년 근로소득이 얼마나 늘어나나 (주 소득자, 배우자)."""
-    up, more = np.zeros((2, w.n)), max(0.0, mw - MW_2026)
+def rates(w, mw):
+    """최저임금 mw(만원/시간)일 때 새 시급 (주 소득자, 배우자)."""
+    got, more = np.zeros((2, w.n)), max(0.0, mw - MW_2026)
     spill = pick(w, more, 0.0)                                   # 최저임금보다 위 임금의 파급 (v48). 2026년까지의 인상은 이미 받은 임금이라 새로 오른 폭에만
     for j in range(2):
         h = w.hourly[j]
         legal = h >= MW_2025
         above = np.maximum(mw, h + spill * np.clip((SPILL * mw - h) / (SPILL * mw - MW_2026), 0, 1)) if spill else np.maximum(h, mw)
-        new = np.where(legal, above, h + pick(w, NONCOMPLY, NONCOMPLY_V45) * more)
-        up[j] = np.where(h > 0, (new - h) * w.hours[j] * 12 * BONUS, 0)
-    return up
+        got[j] = np.where(legal, above, h + pick(w, NONCOMPLY, NONCOMPLY_V45) * more)
+    return got
+
+
+def raise_to(w, mw):
+    """최저임금 mw(만원/시간)일 때, 일하는 시간이 그대로면 1년 근로소득이 얼마나 늘어나나 (주 소득자, 배우자)."""
+    return np.where(w.hourly > 0, (rates(w, mw) - w.hourly) * w.hours * 12 * BONUS, 0)
+
+
+def lost_hours(w, mw):
+    """최저임금이 2026년보다 올라 시급이 오른 사람의 근로시간이 줄어드는 몫 (0~1, v52). 2026년까지의 인상은 조사된 시간에 이미 들어 있다."""
+    k = pick(w, HOURLOSS, 0.0, 52)
+    if k == 0 or mw <= MW_2026:
+        return np.zeros((2, w.n))
+    ratio = np.divide(rates(w, mw), rates(w, MW_2026), out=np.ones((2, w.n)), where=w.hourly > 0)
+    return 1 - ratio ** -k
 
 
 def wages(w):
     """정책 최저임금에 맞춰 사람마다 오른 1년 근로소득(w.raised)을 정한다. 2026년 인상(10,030 → 10,320원)은 기준 세계에도 들어간다."""
     if w.policy.labor == "off":
         return
-    w.raised = raise_to(w, max(w.policy.min_wage, MW_2026))      # 최저임금을 내려도 이미 받던 임금은 안 깎는다 (D)
+    mw = max(w.policy.min_wage, MW_2026)                         # 최저임금을 내려도 이미 받던 임금은 안 깎는다 (D)
+    w.raised = raise_to(w, mw)
+    w.hours_cut = lost_hours(w, mw)
     de = (w.policy.pension - 0.095) / 2                          # 회사 부담 국민연금 변화
     if de:
         for j, yearly in enumerate((w.wage1, w.wage2)):
             w.raised[j] -= pick(w, SHIFT, SHIFT_V45) * de / (1 + EMPLOYER + w.policy.pension / 2) * (yearly + w.raised[j])
+    lost = w.hours_cut * (np.array((w.wage1, w.wage2)) + w.raised)   # 근로시간이 줄어 덜 받는 1년 근로소득 (v52)
+    w.raised = w.raised - lost
+    w.wage_lost = lost.sum(0)
     w.wage_extra = w.raised.sum(0)
 
 
 def firms(w):
-    """회사마다 인건비가 2026년 제도보다 몇 배인지(w.cost)와 맞출 사람 수(w.target)를 정한다. w.pay를 정한 뒤 부른다."""
+    """회사마다 인건비가 2026년 제도보다 몇 배인지(w.cost: 일하는 시간이 그대로일 때, w.bill: 준 시간을 빼고 실제로 내는 돈)와
+    맞출 사람 수(w.target)를 정한다. w.pay를 정한 뒤 부른다."""
     if w.policy.labor == "off":
         return
     wage = w.wage1 + w.wage2
     base = raise_to(w, MW_2026).sum(0)
     e0, e = EMPLOYER + 0.095 / 2, EMPLOYER + w.policy.pension / 2
     cost0 = (wage + base) * (1 + e0)
-    cost = (wage + w.wage_extra) * (1 + e)
+    cost = (wage + w.wage_extra + w.wage_lost) * (1 + e)                   # 시급이 오른 만큼. 일자리 탄력성(ELAST)과 물건값(PASS)은 이걸로 잰다
     staff = w.firm >= 0
     f = np.maximum(w.firm, 0)
     n = len(w.big)
     w.cost = np.bincount(f[staff], cost[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)
     w.cost[w.cost == 0] = 1.0
+    w.bill = w.cost - np.bincount(f[staff], (w.wage_lost * (1 + e))[staff], n) / np.maximum(np.bincount(f[staff], cost0[staff], n), 1e-9)   # 실제로 내는 인건비 (v52)
     w.target = w.seats * w.cost ** -elast(w)
     w.push = pick(w, PASS, PASS_V48, 49) * (np.average(w.cost, weights=w.payroll) - 1)   # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
     mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
     w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)
+    w.mw_cut = float(w.wage_lost.sum() / max((wage + base).sum(), 1e-9))   # 근로시간이 줄어 덜 주는 임금 / 같은 합 (v52)
     w.wage_frac = np.divide(wage + w.wage_extra, w.pay, out=np.zeros(w.n), where=w.pay > 0)    # 번 돈 중 회사에서 받는 임금 몫
 
 
@@ -181,7 +208,7 @@ def profit(w):
     회사마다 오른 인건비(w.cost − 1) 중 값을 올려 되찾지 못한 몫(1 − BACK × 1년에 걸친 몫, company.step과 같다)을 인건비로 가중해 평균하고,
     회사 인건비 squeeze.WAGES(1,360조)를 곱해 조/년으로, 그중 회사법인 몫 CORP만 법인세 과세표준(corp.PROFIT0)에서 뺀다.
     v37까지는 이 돈이 회사 현금(company.step)에서만 빠지고 법인세·주가에는 안 들어갔다. 고용은 이미 ELAST로 줄이므로 손대지 않는다.
-    사람을 줄여 아낀 인건비와, 덜 판 몫은 넣지 않는다(매출로 준 이익은 corp.LEVER가 센다)."""
+    근로시간이 줄어 아낀 인건비는 뺀다(v52). 사람을 줄여 아낀 인건비와, 덜 판 몫은 넣지 않는다(매출로 준 이익은 corp.LEVER가 센다)."""
     if w.policy.labor == "off" or w.policy.mw_profit == "off":
         return 0.0
     c = w.cost - 1
@@ -189,14 +216,15 @@ def profit(w):
         return 0.0
     import corp, money, squeeze
     got = back(w) * (min(w.month, 12) / 12 if money.on(w) else 1.0)
+    less = float((w.payroll * (w.cost - w.bill)).sum() / w.payroll.sum()) * squeeze.WAGES / corp.PROFIT0   # 근로시간이 줄어 아낀 인건비 (v52)
     share = float((w.payroll * c).sum() / w.payroll.sum()) * (1 - got)
     if w.policy.split == "off":
-        return CORP * share * squeeze.WAGES / corp.PROFIT0
+        return CORP * share * squeeze.WAGES / corp.PROFIT0 - CORP * less
     # v42: 최저임금 근처 일자리는 개인사업체에 몰려 있다. 최저임금 몫(w.mw_up)의 SMALL(0.42)과 보험료 몫의 개인사업체 임금 몫(BILL_IND / WAGES)은
     # 개인사업체가 진다(법인세 없음, 모형의 가게는 self_emp.labor_cost로 그 비율만큼 가게 주인 소득에서). 남은 돈 중 회사법인 몫(CORP_NONIND)만 법인세에서 뺀다
     r = share / (1 - got) if got < 1 else 0.0                          # 값에 얹기 전 오른 인건비 몫
     ind = SMALL * w.mw_up + BILL_IND / squeeze.WAGES * (r - w.mw_up)
-    return CORP_NONIND * (r - ind) * (1 - got) * squeeze.WAGES / corp.PROFIT0
+    return CORP_NONIND * (r - ind) * (1 - got) * squeeze.WAGES / corp.PROFIT0 - CORP_NONIND * (1 - SMALL) * less
 
 
 def fit(w):

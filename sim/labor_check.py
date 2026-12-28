@@ -25,7 +25,9 @@ def show(w):
     print(f"2027년 영향률(2026년 시급으로, 맞추지 않은 확인용): 지키는 사람 중 10,320~10,700원 {((h26 >= labor.MW_2026) & (h26 < 1.07)).sum() / (h26 >= labor.MW_2026).sum() * 100:.1f}% (고용형태별 3.8%), "
           f"모든 사람 중 10,700원 미만 {(h26 < 1.07).mean() * 100:.1f}% (경제활동인구조사 부가조사 13.3%). 모형엔 일반 임금 상승이 없어 높게 나온다")
     for mw, name in ((1.07, "2027년 10,700원"), (1.201, "+16.4% (2018년 같은 인상)")):
-        print(f"{name}: 오르는 사람 {((hw >= labor.MW_2025) & (hw < mw)).mean() * 100:.1f}%, 1년 근로소득 합계 +{labor.raise_to(w, mw).sum() / (w.wage1 + w.wage2).sum() * 100:.2f}%")
+        print(f"{name}: 오르는 사람 {((hw >= labor.MW_2025) & (hw < mw)).mean() * 100:.1f}%, "
+              f"일하는 시간이 그대로면 1년 근로소득 합계 +{labor.raise_to(w, mw).sum() / (w.wage1 + w.wage2).sum() * 100:.2f}%, "
+              f"시간이 줄어(v52) 덜 받는 몫 −{(labor.lost_hours(w, mw) * (np.array((w.wage1, w.wage2)) + labor.raise_to(w, mw))).sum() / (w.wage1 + w.wage2).sum() * 100:.2f}%")
 
 
 def effect(mw, seeds=range(1, 21)):
