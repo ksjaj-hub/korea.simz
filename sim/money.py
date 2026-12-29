@@ -12,6 +12,8 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
    가계는 명목 소득(임금 수준)에 맞춰 쓰고, 회사의 실제 매출은 그 돈을 물가로 나눈 만큼이다.
 3. 중앙은행(테일러 준칙): 분기마다 목표 금리 = 처음 금리 + 1.38 × (물가 - 전망) + 0.89 × 경기 격차 + 0.18 × 가계신용 격차,
    실제 금리는 지난 금리의 92%와 목표의 8%를 섞은 값을 0.25%p 단위로 반올림한다. 허준영·오형석(2024) 베이지안 추정 A/B.
+   투자(v54, Policy.invest): 생산이 평소보다 credit.CALM(1%) 넘게 적으면 더 적은 1%마다 투자가 SLUMP% 준다. v53까지는 불황에도 금리만 내려가 투자가 오히려 조금 늘었다.
+   투자가 줄면 생산이 더 줄어 투자도 더 준다(투자는 생산의 19%라 한없이 커지지는 않는다). 생산이 평소보다 많을 때 투자를 더 하는 쪽은 넣지 않았다.
 4. 금융:
    - 대출의 FIXED는 고정금리라 처음 금리로 낸다. 나머지는 기준금리를 바로 따라간다.
    - 예금 이자: 기준금리가 처음보다 오르면 현금에 그 차이만큼 이자가 더 붙는다. 반년에 걸쳐 따라간다 (D).
@@ -35,7 +37,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 - 가계 금융부채 평균 7,009만, 처분가능소득 6,152만 (2026 가계금융복지조사) A
 """
 import numpy as np
-import basket, carbon, commodity, corp, industry, oil, self_emp, squeeze
+import basket, carbon, commodity, corp, credit, industry, oil, self_emp, squeeze
 from base import OWN, pick
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
@@ -44,6 +46,9 @@ KAPPA, KAPPA_V45 = 0.25, 0.5     # 경기 격차 1%가 1년 동안 물가를 몇
 KAPPA_V8 = 0.2                   # 산업(K5)을 끄면 쓰는 v8 값 (그때는 환율 경로 FX가 따로 있다)
 FX = 0.25                        # 기준금리 1%p가 환율을 거쳐 물가 상승률을 몇 %p 낮추나. 금리 1%p의 1년 물가 효과 0.1~0.4%p에 맞춤 (C, money_check.py)
 INVEST = 1.0                     # 실질금리 1%p가 투자·그 밖 수요(GDP의 32%)를 몇 % 줄이나. 금리 1%p의 1년 성장률 효과 0.27%p에 맞춤 (C, money_check.py)
+SLUMP = 1.5                      # 생산이 credit.CALM보다 1% 더 적을 때마다 투자가 몇 % 주나 (v54, B−, 폭 0.8~2.9). 1993~2023년에 그랬던 분기로 재면 외환위기와 코로나를 뺄 때 1.46(90% 폭 1.27~1.96),
+                                 # 외환위기만 2.87, 카드 사태 1.02, 금융위기 1.35, 코로나 0.79 (invest_check.py). 투자가 먼저 줄어 생산이 준 몫도 섞여 있다
+SLUMP_LAG = 1 / 3                # 한 달에 따라가는 몫 (D). 실제로는 생산과 같은 분기에 줄었다
 PHI, PHI_V45 = 2.0, 1.0          # 실업률이 평소보다 1%p 높으면 명목임금 상승률이 1년에 몇 %p 낮아지나 (v48, B−, 폭 0~3). 생산이 1% 줄 때 임금 상승률이 0.21~0.22%p 낮아졌다
                                  # (2011~2025년, 이번에 잼). 실업자로 잡히는 몫(self_emp.SEEN_U)과 같이 쓰면 엔진에서 0.28%p다. v45까지 1.0 (D, K5부터)
 ADAPT = 0.3                      # 지난 1년 물가가 전망보다 높았던 만큼 중 기대에 들어가는 몫 (D)
@@ -81,6 +86,7 @@ def setup(w):
     w.push = 0.0
     w.u_norm = None                          # 평소 실업률 (천천히 익숙해진다)
     w.inv = 0.0                              # 투자가 따라간 실질금리 차이 (%p)
+    w.slump = 0.0                            # 큰 불황에 덜 하는 투자 (%, v54)
     w.invest = 1.0                           # 투자·그 밖 수요 수준
     squeeze.setup(w)                         # 회사가 떠안은 비용 → 고용·임금 (v34)
 
@@ -114,7 +120,9 @@ def step(w):
     w.fx += (d - w.fx) / 6
     w.dep += DEPOSIT * (d - w.dep)
     w.inv += (d - w.expect - w.inv) / 6                            # 투자는 실질금리를 반년쯤 늦게 따라간다 (D)
-    w.invest = (1 - INVEST * w.inv / 100) * corp.invest(w)       # 법인세율을 바꾸면 기업 투자도 (v13)
+    if industry.on(w) and w.policy.invest != "off":                # 생산이 평소보다 1% 넘게 적으면 투자도 준다 (v54)
+        w.slump += SLUMP_LAG * (SLUMP * max(0.0, (1 - w.level) * 100 - credit.CALM) - w.slump)
+    w.invest = (1 - (INVEST * w.inv + w.slump) / 100) * corp.invest(w)   # 법인세율을 바꾸면 기업 투자도 (v13)
     gap = (w.level - 1) * 100
     industry.step(w)                                               # 환율과 수출 (K5)
     oil.step(w)                                                    # 국제유가와 유류세 (v17)
