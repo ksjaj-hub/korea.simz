@@ -38,13 +38,13 @@ def put(w, ahead, extra, gap):
     w.due[1, ahead] += gap
 
 
-def month(w, inc, vat, corp, deal):
+def month(w, inc, inc_ref, vat, corp, deal):
     """government.step이 부른다. 이번 달 생긴 차이를 내는 달 장부에 넣고 이번 달 들어오는 돈 (살림, 정책 몫)을 돌려준다.
-    inc: 정책으로 달라진 소득세·보험료(이번 달 소득), vat: 지난달 소비의 부가세 차이,
+    inc: 정책으로 2026년 제도와 달라진 소득세·보험료(이번 달 소득), inc_ref: 그중 기준 세계의 제도와 다른 몫(정책 몫, v56), vat: 지난달 소비의 부가세 차이,
     corp, deal: 이번 달 센 법인세·거래세 차이 (살림, 정책 몫)."""
     if not on(w):
-        return inc + vat + corp[0] + deal[0], inc + vat + corp[1] + deal[1]
-    put(w, 1, inc, inc)                                       # 1. 다음 달
+        return inc + vat + corp[0] + deal[0], inc_ref + vat + corp[1] + deal[1]
+    put(w, 1, inc, inc_ref)                                     # 1. 다음 달
     if vat:                                                   # 2. 지난달(달력 c) 소비분은 다음 분기 첫 달에
         c = cal(w.month - 1)
         put(w, 3 * ((c - 1) // 3 + 1) + 1 - c - 1, vat, vat)

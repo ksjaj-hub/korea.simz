@@ -3,7 +3,7 @@
 longrun.py(K6, 인구·국민연금)를 그대로 두고 그 위에 얹는다. 한 해씩 2025→2072년.
 
 1. 경제: 일하는 사람 = 성·나이 인구 × 2025년 나이별 고용률(경제활동인구조사, A, 고용률 변화 없음).
-   명목 GDP는 2030년까지 정부 계획(채무 ÷ 채무 비율)을 따르고, 2031년부터 일하는 사람 비율 × 생산성(= longrun의 실질 임금 상승,
+   명목 GDP는 2030년까지 정부 전망(PLANS)을 따르고, 2031년부터 일하는 사람 비율 × 생산성(= longrun의 실질 임금 상승,
    1.6% B, v48. v45까지 1.3%→0.8% D) × 물가로 자란다.
 2. 건강보험: 지출 = 2025년 102.4조 × (나이별 1인당 진료비 × 인구의 합, 2025 = 1) × 명목 임금 × (1 + 초과 증가율 HI_X)^해.
    보험료 = 2025년 87.3조 × 보험료율/7.09% × 보험료 바탕(아래 ABM 연결) × 명목 임금. 정부지원 = 보험료 × 14.3%(2025 실제),
@@ -12,8 +12,8 @@ longrun.py(K6, 인구·국민연금)를 그대로 두고 그 위에 얹는다. �
 3. 장기요양: 인정자 = 나이별 인정률(2025년 인정자 123.5만 × 장기요양실태조사 수급자 나이 분포 ÷ 인구, B) × 인구.
    지출 = 2025년 16.9조 × 인정자 비율 × 명목 임금 × (1 + LTC_X)^해. 보험료 = 건강보험료 × 장기요양 몫(2027년 13.90%),
    국고 = 보험료 20%(법), 국가·지자체 부담 = 지출 19.7%(의료급여 수급자 몫). LTC_X는 같은 전망의 2065년 수지(−1.72%)에 맞춘 C값. 2030년 소진은 점검용.
-4. 국가채무(D1): 2025년 결산 1,304.5조, 2026·2027 예산 1,413.8·1,519.8조, 2030년 계획 1,734조(사이는 직선)를 그대로 쓰고,
-   2031년부터 채무 = 지난해 − 관리재정수지. 관리재정수지/GDP = 2030년 계획값 −2.9%에서 출발해, 나이 구조로 달라지는
+4. 국가채무(D1): 2025년 결산 1,304.5조, 2026·2027 예산 1,413.8·1,509.5조, 2030년 계획 1,723.8조(사이는 직선, PLANS)를 그대로 쓰고,
+   2031년부터 채무 = 지난해 − 관리재정수지. 관리재정수지/GDP = 2030년 계획값(−100.8조 ÷ 새 GDP = −2.4%)에서 출발해, 나이 구조로 달라지는
    기초연금·건보 정부지원·장기요양 정부 몫·공무원·군인연금 적자(기재부 전망 −0.41%→−0.84%)·소득세(ABM 연결)만큼 바뀌고,
    이자(국채 금리 × 지난해 채무)가 붙는다. 국민연금·건보·장기요양 기금이 바닥난 뒤의 부족분은 기본으로 나라빚에 넣지 않는다
    (기재부 전망과 같게, 기금 장부에만). fill="debt"면 나라빚에 넣는다.
@@ -45,10 +45,24 @@ T = len(YEARS)
 # 1. 경제 ─ 2025년 연간 고용률 (경제활동인구조사, KOSIS DT_1DA7012S, 2026-12-10 읽음) A
 EMP = [(15, 0.061), (20, 0.436), (25, 0.718), (30, 0.809), (35, 0.806), (40, 0.796), (45, 0.802), (50, 0.792), (55, 0.758),
        (60, 0.650), (65, 0.538), (70, 0.418), (75, 0.257)]
-GDP0 = 1304.5 / 0.490                       # 2025년 명목 GDP (조원) = 국가채무 1,304.5조 ÷ 49.0% (2025회계연도 결산, 2026-04-06) A
-# 2027년·2030년 명목 GDP는 정부 계획의 채무와 비율에서 거꾸로 구한다: 2027년 1,519.8조 ÷ 48.3%(2027 예산안) A,
-# 2030년 1,734조 ÷ 48.5%('40%대 후반'의 가운데, 2026~2030 국가재정운용계획) B. 그 사이 해는 같은 비율로 자라고, 2031년부터 모형 성장률을 쓴다
-GDP_PLAN = {2025: GDP0, 2027: 1519.8 / 0.483, 2030: 1734.0 / 0.485}
+# 2030년까지의 명목 GDP·국가채무·관리재정수지 (조원). 사이의 해는 이어 붙이고(GDP는 같은 비율로, 채무·수지 비율은 직선), 2031년부터 모형이 굴린다. 두 벌이 있다:
+# "2027" (v56, 기본): 반도체 값이 올라 커진 명목 GDP와 확정 예산.
+#   GDP: 2025년 2,676.7조(한국은행 잠정) A, 2026년 +23.8%, 2027년 +8.7%(재정경제부 2027년 경제정책방향, 2026-12-22) A → 3,602조. 2027→2030년은 예산정책처
+#        중기 전망의 증가율(2027년 3,504조 → 2030년 1,711.4조 ÷ 42.5% = 4,027조, 해마다 4.7%)을 이어 4,140조 B
+#   채무: 2025년 결산 1,304.5, 2026년 예산 1,413.8, 2027년 확정 예산 1,509.5(국회 2026-12-02, 정부안 1,519.8) A. 2030년 계획 1,734.1에서 국회가 줄인 10.3을 뺀 1,723.8 B
+#   수지: 2025년 결산 −104.2, 2026년 −106.9(예산 −3.9%), 2027년 확정 예산 −7.8, 2030년 계획 −100.8 (2026~2030 국가재정운용계획) A
+#   정부가 예산서에 쓴 2027년 비율 48.0%는 GDP가 커지기 전 전망으로 나눈 값이고, 41.9%는 새 전망 3,602조로 나눈 값이다.
+# "v55": 넣기 전. GDP를 예산안의 채무와 비율에서 거꾸로 구했다(2025년 1,304.5 ÷ 49.0%, 2027년 1,519.8 ÷ 48.3%, 2030년 1,734 ÷ 48.5%). 반도체 값이 되돌아가 GDP가
+#   옛 전망대로가 되는 경우이기도 하다(future_check.py). HI_X·LTC_X도 2025-09 기재부 전망에 맞춘 값이라 이 GDP로 맞춘다(fit).
+GDP_V55 = 1304.5 / 0.490
+GDP25, GDP27 = 2676.7, 2676.7 * 1.238 * 1.087
+GDP30 = GDP27 * (1711.4 / 0.425) / (2676.7 * 1.22 * 1.073)
+PLANS = {"2027": dict(gdp={2025: GDP25, 2026: GDP25 * 1.238, 2027: GDP27, 2030: GDP30},
+                      debt={2025: 1304.5, 2026: 1413.8, 2027: 1509.5, 2030: 1723.8},
+                      bal={2025: -104.2 / GDP25, 2026: -106.9 / (GDP25 * 1.238), 2027: -7.8 / GDP27, 2030: -100.8 / GDP30}),
+         "v55": dict(gdp={2025: GDP_V55, 2027: 1519.8 / 0.483, 2030: 1734.0 / 0.485},
+                     debt={2025: 1304.5, 2026: 1413.8, 2027: 1519.8, 2030: 1734.0},
+                     bal={2025: -104.2 / GDP_V55, 2026: -0.039, 2027: -0.001, 2030: -0.029})}
 
 # 2. 건강보험 (조원). 2025년 결산(현금 기준, 건보공단 2026-01-28) A
 HI_SPEND0, HI_PREM0, HI_SUB0, HI_IN0, HI_RES0 = 102.36, 87.28, 12.49, 102.86, 30.22
@@ -72,14 +86,12 @@ LTC_X = 0.0005                              # 인정자 1인당 지출이 임금
 # 80세+ 71.4%, A)를 2025년 인구로 나눈 값. 65세 미만 4%·65~74세 11.1%는 나머지를 나눈 어림 (B/D)
 LTC_RATE = [(40, 0.0024), (65, 0.022), (75, 0.092), (80, 0.222), (85, 0.513)]
 
-# 4. 국가채무 (조원)
-DEBT_PLAN = {2025: 1304.5, 2026: 1413.8, 2027: 1519.8, 2030: 1734.0}   # 결산·예산·2026~2030 국가재정운용계획 A
-BAL_PLAN = -0.029                           # 2030년 관리재정수지 / GDP (계획) A
+# 4. 국가채무 (조원). 2030년까지는 위 PLANS
 DEBT_RATE = 0.03                            # 국채 평균 금리 (2025년 이자 30.3조 / 국고채 1,159조 = 2.6%, 2026년 조달금리 2.8~3.9%) B
 CIVIL = (-0.0041, -0.0084)                  # 공무원·군인연금 수지 / GDP, 2025년 → 2065년 (기재부 제3차 장기재정전망) B
 ANCHOR = 2030                               # 이 해의 관리재정수지를 계획값에 맞춘다
 
-DEFAULT = dict(hi_cap=HI_CAP, hi_sub=HI_SUB0 / HI_PREM0, care_share=LTC_SHARE[2027], debt_rate=DEBT_RATE, fill="none")
+DEFAULT = dict(hi_cap=HI_CAP, hi_sub=HI_SUB0 / HI_PREM0, care_share=LTC_SHARE[2027], debt_rate=DEBT_RATE, fill="none", plan="2027")
 PERMANENT_GDP = ("vat", "corp", "stx", "fuel", "prop_x", "jongbu", "cgt", "acq", "div", "voucher", "ctax", "ets", "auction", "cback")    # 명목 GDP를 따라 계속되는 정책
 MICRO = ("tax_shift", "basic", "child", "min_wage")                     # 집마다 세금·지원금으로 다시 셀 수 있는 정책
 BANDS = [(20, 40), (40, 50), (50, 60), (60, 65), (65, 101)]             # ABM 가구주 나이 칸의 인구 범위
@@ -139,13 +151,15 @@ def micro(homes, c=None):
     """24개월 엔진의 첫 달 전 가구 장부를 10칸(가구주 나이 5 × 지역 2)으로 모은다. c는 화면 정책(lab.BASE 형식)으로, 세금·복지 정책만 쓴다.
     돌려주는 값(칸마다, 조원/년): tax 소득세(지방세 포함), insure 근로자 보험료, grant 규칙 지원금, hbase 건강보험료 바탕(급여 + 신고 사업소득), pay 시장소득."""
     import korea, tax
+    import lab as Lab
     from base import OLD
-    key = None if c is None else tuple(c.get(k) for k in ("tax_shift", "pension", "basic", "child", "min_wage"))
+    knobs = ("law", "tax_shift", "pension", "basic", "child", "min_wage")
+    key = None if c is None else tuple(c[k] for k in knobs)
     if (id(homes), key) in _CACHE:
         return _CACHE[(id(homes), key)]
     w = korea.build(homes, 1, None, None, None)
     if c is not None:
-        w.policy = replace(w.policy, tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"], min_wage=c["min_wage"])
+        w.policy = replace(w.policy, **{k: v for k, v in Lab.settle({k: c[k] for k in knobs}).items()})
         korea.retax(w)
     w1, w2, biz, *_ = tax.split(w)
     head = np.where(w.age < OLD, w.age, np.where(w.old65 > 0, 4, 3))           # 0 ≤39, 1 40대, 2 50대, 3 60~64, 4 65+
@@ -172,7 +186,7 @@ def weights(pop, reg):
 
 
 # 5·6나. 해마다 계산 ─────────────────────────────────────────────────────────
-def economy(pop, prod=0.0, numbers="2026"):
+def economy(pop, prod=0.0, numbers="2026", plan="2027"):
     """일하는 사람(만 명), 실질 GDP 지수, 명목 GDP(조원), 물가·임금 지수."""
     price, wage = L.index(prod, numbers)
     emp = np.zeros(101)
@@ -182,8 +196,9 @@ def economy(pop, prod=0.0, numbers="2026"):
     prod = wage / price                                                        # 실질 임금 = 생산성
     real = workers / workers[0] * prod
     nominal = real * price
-    ys = sorted(GDP_PLAN)
-    plan = np.exp(np.interp(YEARS, ys, np.log([GDP_PLAN[y] for y in ys])))
+    path = PLANS[plan]["gdp"]
+    ys = sorted(path)
+    plan = np.exp(np.interp(YEARS, ys, np.log([path[y] for y in ys])))
     i = ys[-1] - START
     gdp = np.where(YEARS <= ys[-1], plan, plan[i] * nominal / nominal[i])      # 2030년까지 정부 계획, 그 뒤 모형 성장률
     real = np.where(YEARS <= ys[-1], plan / price / (plan[0] / price[0]), gdp / price / (plan[0] / price[0]))
@@ -244,7 +259,7 @@ def carry(lab, cells, f, price, wage, gdp):
     if not lab:
         return 0.0, flow
     import lab as Lab
-    c, fiscal = {**Lab.BASE, **lab["c"]}, lab["fiscal"]
+    c, fiscal = Lab.full(lab["c"]), lab["fiscal"]
     once = -fiscal[min(23, len(fiscal) - 1)]                                  # 2년 누적(살림이 나아지면 채무가 준다)
     year2 = fiscal[23] - fiscal[11] if len(fiscal) >= 24 else 0.0
     keep = [k for k in MICRO + PERMANENT_GDP if c[k] != Lab.BASE[k]]
@@ -286,10 +301,11 @@ def debt(gdp, extra, c, carry_once, carry_flow, start=None):
         plan = ratio * gdp
         bals = np.full(T, bal)
     else:
-        anchor, bal = ANCHOR, BAL_PLAN
-        ys = sorted(DEBT_PLAN)
-        plan = np.interp(YEARS, ys, [DEBT_PLAN[y] for y in ys])
-        bals = np.interp(YEARS, [2025, 2026, 2027, 2030], [-104.2 / GDP0, -0.039, -0.001, BAL_PLAN])   # 결산·예산·계획 A
+        p = PLANS[c["plan"]]
+        anchor, bal = ANCHOR, p["bal"][ANCHOR]
+        ys = sorted(p["debt"])
+        plan = np.interp(YEARS, ys, [p["debt"][y] for y in ys])
+        bals = np.interp(YEARS, ys, [p["bal"][y] for y in ys])                # 결산·예산·계획 A
     i0 = anchor - START
     prim0 = bal + r * plan[max(i0 - 1, 0)] / gdp[i0]                          # 기준 해의 이자 뺀 수지
     out, offset = [], 0.0
@@ -324,7 +340,7 @@ def run(c=None, d=None, cells=None, lab=None, R=None, hi_x=None, ltc_x=None, sta
     pop_all = pp["pop"].sum(axis=1)                                           # 얹은 E-9 포함 (인구·지역 그림)
     pop = pop_all - pp["e9"]["pop"].sum(axis=1)                                # 내국인 쪽 (고용률·세금·보험 바탕)
     out = L.run(c, d)
-    workers, real, gdp, price, wage = economy(pop, c["prod"], c["numbers"])
+    workers, real, gdp, price, wage = economy(pop, c["prod"], c["numbers"], c["plan"])
     gdp_nat, workers_nat = gdp, workers
     if e9:
         ev = pp["e9"]
@@ -391,7 +407,7 @@ def fit(cells=None, hi=-0.0299, ltc=-0.0172):
     c = {**L.DEFAULT, **DEFAULT}
     d, R = L.load(), regions_data()
     pop = L.people(d, c)["pop"].sum(axis=1)
-    workers, real, gdp, price, wage = economy(pop)
+    workers, real, gdp, price, wage = economy(pop, plan="v55")                # 2025-09 전망과 같은 잣대: 반도체 값이 오르기 전 GDP
     reg, _ = regions(pop, R)
     base = weights(pop, reg) @ cells["hbase"] / cells["hbase"].sum() if cells is not None else workers / workers[0]
     i = 2065 - START
