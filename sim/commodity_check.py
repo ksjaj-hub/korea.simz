@@ -44,7 +44,7 @@ if __name__ == "__main__":
         if name == "곡물 급등 +30%":
             why = "모형은 국제 값 → 수입 값 시차 넉 달을 더 두고 10%에 0.25를 쓴다. 연구보다 작고 느리다 (v20부터)"
             verdict.within("곡물 +30%, 여섯 달 뒤 물가 (%p)", d["cpi"][5], 0.44, 1.31, "김종진 외 2020: 10%에 +0.29 → 0.87의 절반~1.5배", known=why)
-            verdict.within("곡물 +30%, 가장 클 때 물가 (%p)", top[name], 0.59, 1.76, "김종진 외 2020: 10%에 장기 +0.39 → 1.17의 절반~1.5배", known=why)
+            verdict.within("곡물 +30%, 가장 클 때 물가 (%p)", top[name], 0.59, 1.76, "김종진 외 2020: 10%에 장기 +0.39 → 1.17의 절반~1.5배")
         ex = (mean(x, "exports") / mean(b, "exports") - 1) * 100
         spend = [np.mean([(a["spent"][a["rank"] == q].sum() / c["spent"][c["rank"] == q].sum() - 1) * 100 for a, c in zip(x, b)]) for q in range(5)]
         print(f"{name}: 물가 최대 {max(d['cpi'], key=abs):+.2f}%p({int(np.argmax(np.abs(d['cpi']))) + 1}달) 6달 {d['cpi'][5]:+.2f} 1년 {d['cpi'][11]:+.2f} 2년 {d['cpi'][-1]:+.2f}, 금리 최대 {max(d['rate'], key=abs):+.2f}%p, "
