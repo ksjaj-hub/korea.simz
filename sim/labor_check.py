@@ -32,7 +32,7 @@ def show(w):
 
 def effect(mw, seeds=range(1, 21)):
     """최저임금 mw의 12개월 뒤 일하는 사람 변화 (%)."""
-    from lab import BASE, world
+    from lab import BASE26 as BASE, world
     homes = load()
     with Pool() as pool:
         a = pool.starmap(world, [(homes, s, {**BASE, "auto": False}) for s in seeds])

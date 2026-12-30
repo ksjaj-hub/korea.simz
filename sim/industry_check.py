@@ -27,7 +27,7 @@ def show():
 
 
 def scenario(name, c=None, months=24):
-    c = {**lab.BASE, "auto": True, **(c or {})}
+    c = {**lab.BASE26, "auto": True, **(c or {})}
     b = [lab.world(homes, s, {**c, "scenario": "none"}, months) for s in SEEDS]
     p = [lab.world(homes, s, {**c, "scenario": name}, months) for s in SEEDS]
     d = {k: np.median([np.array(y["series"][k]) - np.array(x["series"][k]) for x, y in zip(b, p)], 0) for k in lab.SERIES}

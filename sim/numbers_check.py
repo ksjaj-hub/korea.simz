@@ -41,7 +41,7 @@ def one(args):
     c, mode, seed, *change = args
     korea.Policy = functools.partial(Policy, **dict(mode))        # lab.world가 만드는 기본 정책의 스위치만 바꾼다
     with moved(*change) if change else contextlib.nullcontext():
-        s = lab.world(homes, seed, {**lab.BASE, **dict(c)})["series"]
+        s = lab.world(homes, seed, {**lab.BASE26, **dict(c)})["series"]
     return [s[k][m - 1] for _, k, m in SHOW]                      # 첫 칸이 한 달 뒤
 
 

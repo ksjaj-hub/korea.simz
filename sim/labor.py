@@ -45,7 +45,7 @@ Policy.labor가 "off"면 v6처럼 움직인다(60세 미만은 모두, 60세 이
 """
 import numpy as np
 from base import OLD, dice, pick
-import tax
+import law, tax
 
 MW_2025, MW_2026 = 1.003, 1.032                  # 만원/시간
 HOURS = 209                                      # 주 40시간 + 주휴 = 월 209시간 유급
@@ -139,6 +139,11 @@ def lost_hours(w, mw):
     return 1 - ratio ** -k
 
 
+def employer(p):
+    """회사가 임금 위에 더 내는 사회보험료율. 2027년 제도면 오른 장기요양의 절반도 (v56)."""
+    return EMPLOYER + p.pension / 2 + ((law.CARE - tax.CARE) / 2 if law.on(p) else 0.0)
+
+
 def wages(w):
     """정책 최저임금에 맞춰 사람마다 오른 1년 근로소득(w.raised)을 정한다. 2026년 인상(10,030 → 10,320원)은 기준 세계에도 들어간다."""
     if w.policy.labor == "off":
@@ -149,7 +154,7 @@ def wages(w):
     de = (w.policy.pension - 0.095) / 2                          # 회사 부담 국민연금 변화
     if de:
         for j, yearly in enumerate((w.wage1, w.wage2)):
-            w.raised[j] -= pick(w, SHIFT, SHIFT_V45) * de / (1 + EMPLOYER + w.policy.pension / 2) * (yearly + w.raised[j])
+            w.raised[j] -= pick(w, SHIFT, SHIFT_V45) * de / (1 + employer(w.policy)) * (yearly + w.raised[j])
     lost = w.hours_cut * (np.array((w.wage1, w.wage2)) + w.raised)   # 근로시간이 줄어 덜 받는 1년 근로소득 (v52)
     w.raised = w.raised - lost
     w.wage_lost = lost.sum(0)
@@ -163,7 +168,7 @@ def firms(w):
         return
     wage = w.wage1 + w.wage2
     base = raise_to(w, MW_2026).sum(0)
-    e0, e = EMPLOYER + 0.095 / 2, EMPLOYER + w.policy.pension / 2
+    e0, e = EMPLOYER + 0.095 / 2, employer(w.policy)
     cost0 = (wage + base) * (1 + e0)
     cost = (wage + w.wage_extra + w.wage_lost) * (1 + e)                   # 시급이 오른 만큼. 일자리 탄력성(ELAST)과 물건값(PASS)은 이걸로 잰다
     staff = w.firm >= 0
@@ -176,6 +181,7 @@ def firms(w):
     w.push = pick(w, PASS, PASS_V48, 49) * (np.average(w.cost, weights=w.payroll) - 1)   # 물가에 얹을 몫. K4를 켜면 money.py가 1년에 걸쳐 물가에 넣는다
     w.prices = 1 + w.push                                                  # K4를 끄면(v7) 값을 올린 만큼 바로 덜 산다
     w.employer, w.employer0 = e, e0
+    w.employer_ref = e0 if w.ref is None else employer(w.ref)          # 기준 세계의 회사 부담 (v56)
     mw = raise_to(w, max(w.policy.min_wage, MW_2026)).sum(0) - base   # 최저임금만으로 오른 1년 임금 (보험료 몫 빼고, v42)
     w.mw_gain = mw                                                   # 집마다 (korea.retax가 쓴다, v53)
     w.mw_up = float(mw.sum() / max((wage + base).sum(), 1e-9))       # 그 돈 / 2026년 제도의 임금 합 (self_emp.labor_cost가 쓴다)

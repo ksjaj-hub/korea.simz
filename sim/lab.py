@@ -18,6 +18,7 @@
       python3 lab.py mcap=1.5 mfloor=1.6 scenario=crash   (v26: 신용융자 규모 배수, 담보유지비율)
       python3 lab.py gas=10 voucher=2   (v25: 도시가스 요금 변화 %, 에너지바우처 2026년 금액의 배수)
       python3 lab.py e9=40 e9_stay=6.3   (v30: E-9 고용허가 쿼터 천 명/년, 체류 상한 년)
+      python3 lab.py law=2026   (v56: 2027년에 제도가 하나도 안 바뀌었다면. 따로 안 준 제도 손잡이는 2026년 값이 된다)
       python3 lab.py e8=60   (v40: 계절근로 한 해 배정 천 명. 국산 농산물 값·물가·분위별 물가)
       python3 lab.py edu_credit=15 edu_voucher=10 edu_who=half   (v29: 초중고 학원비 세액공제율 %, 교육 바우처 학생 1명 월 만원, 대상 low50·half·all)
       python3 lab.py ctax=50000 cback=equal ets=2 auction=10   (v31: 탄소세 원/톤, 탄소배당 none·equal, 배출권 값 배수, 발전 유상할당 %p)
@@ -29,19 +30,41 @@ from dataclasses import replace
 import numpy as np
 from base import load
 from korea import build, crowd, retax, step
-import commodity, estate, industry, oil, seasonal, stocks
+import commodity, estate, industry, law, oil, seasonal, stocks
 
-BASE = dict(rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.095, basic=34.97, child=10.0, aid=0.0, aid_who="all", min_wage=1.032, vat=0.10, corp=0.0,
-            supply=0.0, jongbu="2026", prop_x=1.0, gap="ban", wolse="2026", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2026", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=80.0, e9_stay=4.83, e8=109.1, budget="save", auto=True, scenario="none")                          # 2026년 제도. 기준 세계의 정책
-POLICIES = ("rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "wolse", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
-REBUILD = ("tax_shift", "pension", "basic", "child", "min_wage", "voucher", "edu_credit", "edu_voucher", "cback")                           # 바꾸면 세금·지원금과 평소 생활비를 다시 정하는 정책
+# 기준 세계의 정책 = 2027년 제도 (v56). 금액(min_wage, basic, child)은 2027년 원화이고, world()가 모형의 돈(2026년 12월 돈)으로 바꾼다
+BASE = dict(law="2027", rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.10, basic=35.91, child=10.0, aid=0.0, aid_who="all", min_wage=1.07, vat=0.10, corp=0.0,
+            supply=0.0, jongbu="2027", prop_x=1.0, gap="ban", wolse="2026", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2027", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=75.0, e9_stay=4.83, e8=117.1, budget="save", auto=True, scenario="none")
+LAW26 = dict(law="2026", pension=0.095, basic=34.97, min_wage=1.032, jongbu="2026", cgt="2026", e9=80.0, e8=109.1)   # 2026년 제도의 값 (v54까지의 기준)
+BASE26 = {**BASE, **LAW26}                                                                # 2026년 실제 숫자와 맞대는 검증 스크립트가 쓴다
+WON = ("min_wage", "basic", "child")                                                      # 원화 금액 손잡이
+POLICIES = ("law", "rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "wolse", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
 SERIES = ("seoul", "rest", "jobless", "demand", "cpi", "fiscal", "jeonse", "jeonse_share", "own", "kospi", "shop", "shut", "co2")
-ESTATE = ("supply", "jongbu", "prop_x", "gap")                                            # 바꾸면 입주 물량·보유세를 다시 정하는 정책 (v14)
 SEEDS = range(1, 31)
+
+
+def full(c):
+    """바꾼 손잡이 c에 나머지 기준값을 채운다. law="2026"이면 제도 손잡이의 나머지는 2026년 값으로."""
+    return {**(BASE26 if c.get("law") == "2026" else BASE), **c}
+
+
+def settle(c):
+    """손잡이 값 c를 엔진에 넣을 값으로: 2027년 원화 금액을 물가로 나눠 모형의 돈(2026년 12월 돈)으로 바꾼다 (v56, law.py)."""
+    return c if c["law"] == "2026" else {**c, **{k: c[k] / law.CPI for k in WON}}
+
+
+def policy(p, c):
+    """엔진 정책 p에 손잡이 값 c(settle을 거친 값)를 넣는다."""
+    return replace(p, law=c["law"], ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
+                   tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
+                   aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
+                   supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", wolse=c["wolse"], stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"], e9=c["e9"], e9_stay=c["e9_stay"], e8=c["e8"],
+                   edu_credit=c["edu_credit"], edu_voucher=c["edu_voucher"], edu_who=c["edu_who"], ctax=c["ctax"], ets_x=c["ets"], auction=c["auction"], cback=c["cback"])
 
 
 def world(homes, seed, c, months=24, rule=None):
     """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다. rule은 민감도 분석이 흔드는 행동 규칙."""
+    c = settle(c)
     w = build(homes, seed, None, rule, None)
     if not c["auto"]:
         w.policy = replace(w.policy, auto_rate=False)
@@ -58,15 +81,16 @@ def world(homes, seed, c, months=24, rule=None):
     d = c["rate"] - BASE["rate"]                         # 기준금리를 바꾸고 중앙은행도 새 금리를 기준으로 삼는다
     w.rate += d
     w.loan_rate += d
-    w.policy = replace(w.policy, start_rate=w.policy.start_rate + d, ltv=(c["ltv"], 0.7), dsr=(c["dsr"], c["dsr"]), coupon=c["coupon"],
-                       tax_shift=c["tax_shift"], pension=c["pension"], basic=c["basic"], child=c["child"],
-                       aid=c["aid"], aid_who=c["aid_who"], min_wage=c["min_wage"], vat=c["vat"], corp_rate=c["corp"], budget=c["budget"],
-                       supply=c["supply"], jongbu=c["jongbu"], prop_x=c["prop_x"], gap_ban=c["gap"] == "ban", wolse=c["wolse"], stx=c["stx"], fuel_cut=c["fuel"], shop_aid=c["shop_aid"], cgt=c["cgt"], acq_x=c["acq"], elec=c["elec"], gas=c["gas"], voucher=c["voucher"], mcap=c["mcap"], mfloor=c["mfloor"], fresh=c["fresh"], fresh_cut=c["fresh_cut"], div_law=c["div"], e9=c["e9"], e9_stay=c["e9_stay"], e8=c["e8"],
-                       edu_credit=c["edu_credit"], edu_voucher=c["edu_voucher"], edu_who=c["edu_who"], ctax=c["ctax"], ets_x=c["ets"], auction=c["auction"], cback=c["cback"])
-    if any(c[k] != BASE[k] for k in REBUILD):
-        retax(w)                                         # 세금·복지를 바꾸면 세금·보험료·지원금과 평소 생활비를 다시 정한다
-    if any(c[k] != BASE[k] for k in ESTATE):
-        estate.reset(w)                                  # 입주 물량과 그해 보유세 (v14)
+    w.policy = policy(replace(w.policy, start_rate=w.policy.start_rate + d), c)
+    if law.on(w.policy):
+        w.ref = policy(w.policy, settle(BASE))           # 기준 세계의 제도 (v56). 여기서 달라진 만큼이 budget="spend"로 쓰는 돈이다
+        if c["coupon"]:                                  # 불황 쿠폰의 '평소'를 기준 제도에 맞춘다: 제도가 바뀌어 달라진 소비를 재고 되돌린다
+            usual, mine, w.policy = w.usual, w.policy, w.ref
+            retax(w)
+            w.law_dip = (w.usual - usual).sum() / w.total
+            w.usual, w.policy = usual, mine
+    retax(w)                                             # 세금·보험료·지원금과 평소 생활비를 이 제도로 다시 정한다
+    estate.reset(w)                                      # 입주 물량과 그해 보유세 (v14)
     tenure, rank = w.tenure.copy(), w.rank.copy()
     for _ in range(months):
         step(w)
@@ -104,7 +128,7 @@ def summarize(base, pol):
 
 
 def experiment(homes, c, seeds=SEEDS, months=24):
-    c = {**BASE, **c}
+    c = full(c)
     base = {**c, **{k: BASE[k] for k in POLICIES}}
     return summarize([world(homes, s, base, months) for s in seeds], [world(homes, s, c, months) for s in seeds])
 
@@ -126,7 +150,7 @@ if __name__ == "__main__":
     c = {}
     for arg in sys.argv[1:]:
         k, v = arg.split("=")
-        c[k] = v if k in ("scenario", "aid_who", "budget", "jongbu", "gap", "wolse", "cgt", "div", "edu_who", "cback") else bool(int(v)) if k == "auto" else float(v)
+        c[k] = v if k in ("law", "scenario", "aid_who", "budget", "jongbu", "gap", "wolse", "cgt", "div", "edu_who", "cback") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
         homes = load()

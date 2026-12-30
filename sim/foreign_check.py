@@ -15,7 +15,7 @@ def path(months=12):
     """2026년 제도로 체류 노동자가 어떻게 바뀌나 (경기 그대로일 때)."""
     f = F.F_START.copy()
     for _ in range(months):
-        f = f * (1 - F.X0) + F.arrivals(F.WANT, F.Q2026)
+        f = f * (1 - F.X0) + F.arrivals(F.WANT, F.Q2026, (F.Q2026, F.FLEX))
     return f
 
 
