@@ -8,8 +8,12 @@
   2. 1990~2003년(집값 시험에 한 번도 안 쓴 해, 가격수준 하나만 켬): 전국 오차가 GDP일 때보다 0.3%p 넘게 늘지 않는다.
   3. 2027년 예측: 2026년 명목 GDP 증가율을 8.7%에서 정부 새 전망 23.8%로 바꿔도 답이 0.5%p 넘게 움직이지 않는다.
 
-    python3 level_check.py        # 셋 다 (4코어 약 6분). 하나라도 불합격이면 끝값 1
-    python3 level_check.py 2 3    # 고른 것만
+결과(나라 30개): 셋 다 합격. 전국 22년 오차 2.514 → 2.490, 2027년 예측은 +11.4%(GDP +23.8%일 때) → +4.5%. 다만 2번은 두 소득 모두 '안 변한다'보다
+세 배 넘게 틀려서(23.1, 21.8 대 6.1) 어느 쪽이 나은지 말해 주지 못한다. 가격수준이 1990년대에는 안 통한다는 뜻이다 (README v58).
+
+    python3 level_check.py          # 셋 다, 나라 5개 (4코어 약 1분 반). 하나라도 불합격이면 끝값 1
+    python3 level_check.py full     # 나라 30개 (2번은 10개. 약 7분. README 숫자)
+    python3 level_check.py 2 3      # 고른 것만
 """
 import csv, os, sys
 from multiprocessing import Pool
@@ -77,11 +81,11 @@ def verdict(name, ok):
     return ok
 
 
-def test1(pool):
+def test1(pool, seeds):
     years, src = [*B.STUDY, *B.EXAM], ("GDP", "가계")
-    got = {s: np.array(average(pool, one, [(s, y) for y in years], B.FRESH)) for s in src}
+    got = {s: np.array(average(pool, one, [(s, y) for y in years], seeds)) for s in src}
     real = np.array([[grew(y), apart(y, B.SEOUL_SHARE)] for y in years])
-    print("1. 2004~2025년, 다섯 변수, 나라 30개. 해마다 전국 집값 (%)\n해     실제    GDP   가계")
+    print(f"1. 2004~2025년, 다섯 변수, 나라 {len(seeds)}개. 해마다 전국 집값 (%)\n해     실제    GDP   가계")
     for i, y in enumerate(years):
         print(y, f"{real[i, 0]:+6.1f} {got['GDP'][i, 0]:+6.1f} {got['가계'][i, 0]:+6.1f}")
     err = {s: np.abs(got[s] - real) for s in src}
@@ -97,20 +101,23 @@ def test1(pool):
     return verdict("2004~2025년에 더 나빠지지 않음", bool((diff.mean(0) <= WORSE).all()))
 
 
-def test2(pool):
+def test2(pool, seeds):
     kb = series("kb_sale", "P63A")
     q4 = lambda y: sum(kb[f"{y}{m}"] for m in (10, 11, 12))
     real = np.array([(q4(y) / q4(y - 1) - 1) * 100 for y in OLD_YEARS])
-    got = {s: np.array(average(pool, old, [(s, y) for y in OLD_YEARS], range(101, 111))) for s in ("GDP", "가계")}
-    print("2. 1990~2003년(안 본 해), 가격수준만, 나라 10개. 해마다 전국 집값 (%)\n해     실제    GDP   가계")
+    got = {s: np.array(average(pool, old, [(s, y) for y in OLD_YEARS], seeds[:10])) for s in ("GDP", "가계")}
+    print(f"2. 1990~2003년(안 본 해), 가격수준만, 나라 {len(seeds[:10])}개. 해마다 전국 집값 (%)\n해     실제    GDP   가계")
     for i, y in enumerate(OLD_YEARS):
         print(y, f"{real[i]:+6.1f} {got['GDP'][i]:+6.1f} {got['가계'][i]:+6.1f}")
     e = {s: np.abs(v - real).mean() for s, v in got.items()}
-    print(f"  평균 오차 GDP {e['GDP']:.2f}, 가계 {e['가계']:.2f}, 안 변한다 {np.abs(real).mean():.2f}")
+    still = np.abs(real).mean()
+    print(f"  평균 오차 GDP {e['GDP']:.2f}, 가계 {e['가계']:.2f}, 안 변한다 {still:.2f}")
+    if min(e.values()) > still:
+        print("  둘 다 '안 변한다'보다 못하다. 합격이어도 어느 소득이 나은지 말해 주지 못한다")
     return verdict("안 본 1990~2003년에 더 나빠지지 않음", bool(e["가계"] - e["GDP"] <= WORSE))
 
 
-def test3(pool):
+def test3(pool, seeds):
     q = series("consume", "7012")                                # 가계총처분가능소득 분기 (원계열)
     three = lambda y: sum(q[f"{y}Q{k}"] for k in (1, 2, 3))
     now = three(2026) / three(2025)                              # 2026년 = 2025년 x 1~3분기 증가율 (4분기는 아직 모른다)
@@ -119,8 +126,8 @@ def test3(pool):
              f"가계 {now * 100 - 100:+.1f}%, GDP 봉인 때": ("가계", H.GROW_PLAN, now), f"가계 {now * 100 - 100:+.1f}%, GDP +23.8%": ("가계", 1.238, now),
              "가계 +4.0% (2025년만큼만)": ("가계", 1.238, income.FAMILY[2025] / income.FAMILY[2024]), "가계 +0.8% (가계동향조사 3분기 소득)": ("가계", 1.238, 1.008),
              "가계 +10.2% (피용자보수 3분기)": ("가계", 1.238, 1.102)}
-    got = average(pool, next_year, list(cases.values()), B.FRESH)
-    print("3. 2027년 전국 집값 예측 (%, 나라 30개. 봉인 시험지가 아니라 참고 값)")
+    got = average(pool, next_year, list(cases.values()), seeds)
+    print(f"3. 2027년 전국 집값 예측 (%, 나라 {len(seeds)}개. 봉인 시험지가 아니라 참고 값)")
     for k, v in zip(cases, got):
         print(f"  {k:<32} {v:+.2f}")
     print(f"  GDP 증가율만 바꿨을 때 움직인 폭: 전 {got[1] - got[0]:+.2f}, 지금 {got[3] - got[2]:+.2f}")
@@ -128,7 +135,8 @@ def test3(pool):
 
 
 if __name__ == "__main__":
-    pick = sys.argv[1:] or ["1", "2", "3"]
+    seeds = B.FRESH if "full" in sys.argv else B.FRESH[:5]
+    pick = [a for a in sys.argv[1:] if a != "full"] or ["1", "2", "3"]
     with Pool() as pool:
-        ok = [{"1": test1, "2": test2, "3": test3}[k](pool) for k in pick]
+        ok = [{"1": test1, "2": test2, "3": test3}[k](pool, seeds) for k in pick]
     sys.exit(0 if all(ok) else 1)
