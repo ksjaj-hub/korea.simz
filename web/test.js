@@ -16,12 +16,13 @@ const stored = JSON.parse(fs.readFileSync(path.join(__dirname, "base_worlds.json
 const fresh = JSON.parse(execFileSync("python3", ["-c", `
 import json, lab, base
 H = base.load()
-print(json.dumps({f"{s}|{str(a).lower()}": [lab.world(H, seed, {**lab.BASE, "scenario": s, "auto": a}) for seed in (1, 7, 100)] for s in ("none", "worry") for a in (True, False)}))`], { cwd: sim, maxBuffer: 1e8 }));
-for (const k in fresh) fresh[k].forEach((w, i) => near(w, stored[k][[0, 6, 99][i]], `기준 세계 ${k} 시드 ${[1, 7, 100][i]} (python3 lab.py base로 다시 만든다)`));
-console.log("통과: base_worlds.json이 지금 엔진과 같아요");
+print(json.dumps({f"{s}|{str(a).lower()}": [lab.world(H, seed, {**lab.BASE, "scenario": s, "auto": a}, draw=draw) for seed, draw in ((1, None), (7, None), (100, None), (1, 1), (30, 30))] for s in ("none", "worry") for a in (True, False)}))`], { cwd: sim, maxBuffer: 1e8 }));
+const draws = JSON.parse(fs.readFileSync(path.join(__dirname, "base_draws.json"), "utf8"));   // 규칙 숫자까지 새로 뽑은 기준 세계 (v59)
+for (const k in fresh) fresh[k].forEach((w, i) => near(w, i < 3 ? stored[k][[0, 6, 99][i]] : draws[k][[0, 29][i - 3]], `기준 세계 ${k} ${["시드 1", "시드 7", "시드 100", "뽑기 1", "뽑기 30"][i]} (python3 lab.py base로 다시 만든다)`));
+console.log("통과: base_worlds.json과 base_draws.json이 지금 엔진과 같아요");
 
-// 2. 화면 결과 = 파이썬 결과
-const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, coupon: 30, scenario: "worry" }, seeds: 30, months: 24 },
+// 2. 화면 결과 = 파이썬 결과. PART=2/4처럼 주면 실험을 넷으로 나눈 것 중 둘째만 본다 (자동 검사가 넷을 한꺼번에 돌린다)
+const [part, parts] = (process.env.PART || "1/1").split("/").map(Number), every = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, coupon: 30, scenario: "worry" }, seeds: 30, months: 24 },
   { c: { rate: 4.25, auto: false }, seeds: 30, months: 24 }, { c: { ltv: 0.2, coupon: 10, auto: false, scenario: "worry" }, seeds: 30, months: 24 },
   { c: { tax_shift: 0.02, pension: 0.13 }, seeds: 30, months: 24 }, { c: { basic: 40, child: 20, aid: 25, aid_who: "low70", budget: "spend" }, seeds: 30, months: 24 },
   { c: { budget: "spend", scenario: "worry" }, seeds: 30, months: 24 }, { c: { min_wage: 1.2, pension: 0.13, auto: false }, seeds: 30, months: 24 },
@@ -36,20 +37,32 @@ const jobs = [{ c: {}, seeds: 30, months: 24 }, { c: { rate: 2.25, ltv: 0.7, cou
   { c: { edu_credit: 15 }, seeds: 30, months: 24 }, { c: { edu_voucher: 10, edu_who: "half", budget: "spend", scenario: "worry" }, seeds: 30, months: 24 }, { c: { edu_who: "all" }, seeds: 30, months: 24 },
   { c: { ctax: 50000, cback: "equal", elec: -10 }, seeds: 30, months: 24 }, { c: { ets: 2, auction: 20, budget: "spend", scenario: "oil_up" }, seeds: 30, months: 24 }, { c: { cback: "equal" }, seeds: 30, months: 24 },
   { c: { wolse: "off" }, seeds: 30, months: 24 }, { c: { wolse: "slow", gap: "allow", rate: 4.25, auto: false }, seeds: 30, months: 24 }];
+// 답의 폭(v59): 규칙 숫자까지 새로 뽑은 폭도 같은지. 뽑은 숫자가 정책의 길마다 다르게 쓰이므로 갈래가 다른 것 여섯과 기준값 하나
+for (const i of [0, 1, 7, 13, 24, 38, 42]) every[i].wide = true;
+const jobs = every.filter((_, i) => i % parts === part - 1);
 const labPy = JSON.parse(execFileSync("python3", ["lab.py"], { cwd: sim, input: JSON.stringify(jobs), maxBuffer: 1e8 }));
 (async () => {
   const server = await serve(), b = await chromium.launch(), p = await b.newPage(), errs = [];
   p.on("pageerror", e => errs.push(e.message));
   await p.goto(server.url);
-  const js = await p.evaluate(async jobs => { const out = []; for (const j of jobs) out.push(await Lab.experiment(j.c, j.seeds)); return out; }, jobs);
+  const js = await p.evaluate(async jobs => { const out = []; for (const j of jobs) { const r = await Lab.experiment(j.c, j.seeds); if (j.wide) r.wide = await Lab.widen(j.c, r); out.push(r); } return out; }, jobs);
   jobs.forEach((j, g) => {
     near(js[g], labPy[g], `실험실 ${g}`);
     const still = Object.keys(j.c).every(k => !["rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "wolse", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "ctax", "ets", "auction"].includes(k));   // budget·cback만 바꾸면 차이가 없다
     for (const r of [js[g], labPy[g]]) {
       const d = [Object.values(r.series).map(s => s.diff), r.groups];
+      assert.strictEqual(!!r.wide, !!j.wide, `실험실 ${g}: 답의 폭이 없다`);
+      if (r.wide) assert.strictEqual(zero(r.wide), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 답의 폭이 0이 아니다" : "바뀌었는데 답의 폭이 0이다"}`);
       assert.strictEqual(zero(d), still, `실험실 ${g}: 정책이 ${still ? "기준값인데 차이가 0이 아니다" : "바뀌었는데 차이가 모두 0이다"}`);
     }
   });
+  if (part === 1) await longrun(p);
+  assert.deepStrictEqual(errs, []);
+  console.log(`통과: 실험실 ${jobs.length}가지${parts > 1 ? ` (${every.length}가지 중 ${part}/${parts}번째 몫)` : ""} × 시드 30개, 브라우저 안 파이썬의 결과가 파이썬과 같고, 정책이 기준값이면 차이가 정확히 0이에요. 답의 폭 ${jobs.filter(j => j.wide).length}가지도 같아요`);
+  await b.close(); server.close();
+})().catch(e => { console.error(e); process.exit(1); });
+
+async function longrun(p) {
   // 3. 장기 모드(K6·v19): 화면의 인구·연금·건보·장기요양·나라빚·지역 경로 = 파이썬 future.run. 24개월 정책 계속(lab)도 같은지
   const fis = Array.from({ length: 24 }, (_, m) => -0.9 * (m + 1));       // 기초연금을 올린 것 같은 가짜 나라 살림 차이 (조원)
   const longs = [[{}, null], [{ tfr: 1.5, migrate: 2, nps_rate: 0.15, nps_age: 67, nps_return: 0.05, prod: 0.5, hi_cap: 0.09, hi_sub: 0.2, care_share: 0.2, debt_rate: 0.04, fill: "debt" }, null],
@@ -77,7 +90,4 @@ print(json.dumps(out))`], { cwd: sim, input: JSON.stringify(longs), maxBuffer: 1
   assert(longJs[9].policy.mar[10] < 0 && longJs[9].policy.births[25] < longJs[9].base.births[25] && longJs[10].policy.f5[10] > 0 && longJs[10].policy.total[47] > longJs[10].base.total[47], "결혼이민·영주권을 바꿨는데 인구·출생이 안 바뀐다");   // v41
   assert(longJs[6].policy.e74[25] < 0 && longJs[6].policy.births[47] < longJs[6].base.births[47], "E-7-4 쿼터를 줄였는데 정착·출생이 줄지 않는다");
   console.log("통과: 장기 모드(인구·연금·건강보험·장기요양·국가채무·지역, 24개월 정책 계속)가 파이썬과 같아요");
-  assert.deepStrictEqual(errs, []);
-  console.log(`통과: 실험실 ${jobs.length}가지 × 시드 30개, 브라우저 안 파이썬의 결과가 파이썬과 같고, 정책이 기준값이면 차이가 정확히 0이에요`);
-  await b.close(); server.close();
-})().catch(e => { console.error(e); process.exit(1); });
+}

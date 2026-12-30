@@ -10,6 +10,8 @@ const assert = require("assert"), { chromium } = require("playwright"), serve = 
   assert.strictEqual(await p.evaluate(() => getComputedStyle(document.getElementById("zero")).display), "block", "기준값인데 '차이 0' 안내가 없다");
   await p.evaluate(() => { const s = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input")); }; s("rate", 2.25); s("ltv", 0.7); s("coupon", 30); document.getElementById("scenario").value = "worry"; });
   await p.tap("#go"); await done();
+  await p.waitForFunction(() => /^답의 폭:/.test(document.getElementById("spread").textContent), null, { timeout: 300000 });   // 규칙 숫자까지 바꾼 폭 (v59)
+  assert(await p.evaluate(() => [...document.querySelectorAll("[data-at]")].every(e => e.dataset.wide)), "답의 폭으로 안 바뀐 범위가 있다");
   const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tables: [...document.querySelectorAll(".tablewrap")].map(t => t.scrollWidth - t.clientWidth),
     cards: [...document.querySelectorAll("[data-result]")].map(c => !!c.querySelector(".grade") && /한계/.test(c.innerText)) }));
   assert(r.wide <= 360, `가로로 ${r.wide}px까지 넘친다`); assert(r.tables.every(x => x <= 0), "표가 넘친다");
