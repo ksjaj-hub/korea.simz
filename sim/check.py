@@ -34,6 +34,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(numbers="v48", min_wage=1.25), None), (("worry", 1.0, 1000), Policy(min_wage=1.4, pension=0.13, shop_aid=1, shock=3, auto_rate=False, budget="spend"), None),   # 인건비가 얹히는 몫, 실업 때 아끼는 몫 (v49)
          (None, Policy(credit="off", vat=0.15, pension=0.13), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, min_wage=1.3, shock=3, auto_rate=False), None),   # 은행이 대출을 조이는 큰 불황 (v50)
          (None, Policy(invest="off", vat=0.20, pension=0.20), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, corp_rate=3, shock=3, auto_rate=False, budget="spend"), None),   # 투자가 주는 큰 불황 (v54)
+         (None, Policy(wealth="off"), None), (("worry", 1.0, 1000), Policy(wealth="off", shock=3, auto_rate=False, gap_ban=False, cgt="relief"), None),   # 시작 재산 (v57)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 for seed in range(1, 6):
     for word, policy, year in cases:
