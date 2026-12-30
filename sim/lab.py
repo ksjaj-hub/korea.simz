@@ -4,7 +4,7 @@
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다. 답의 폭(wide, v59)은 규칙 숫자까지 새로 뽑은 세계 30쌍의 80% 범위까지 덮는다(bands.py).
 
-실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, boom, crash, oil_up, oil_down, grain_up, metal_up)
+실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, export_up, chip_up, boom, crash, oil_up, oil_down, grain_up, metal_up)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
       python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       python3 lab.py wolse=slow gap=allow   (v46: 전세가 월세로 바뀌는 속도 2026/slow/off)
@@ -51,7 +51,7 @@ def world(homes, seed, c, months=24, rule=None, draw=None):
         w.policy = replace(w.policy, auto_rate=False)
     if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300만 가구가 처음 듣는다
         w.worry[crowd(w.n, 300, seed)] = 0.9
-    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5), 반도체 불황 (v13)
+    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5), 반도체 불황 (v13), 수출 급증·반도체 호황 (v55)
         industry.scenario(w, c["scenario"])
     elif c["scenario"] in stocks.SCENARIOS:               # 주가 급등(+30%)·급락(−30%) (v16)
         w.k_mood = stocks.SCENARIOS[c["scenario"]]
@@ -147,7 +147,7 @@ def experiments(homes, jobs):
 def base_worlds(homes, seeds=range(1, 101), draws=False):
     """화면이 쓸 기준 세계: (상황, 자동 조정) 22가지 × 시드 100개. draws면 규칙 숫자도 시드와 같은 번호로 새로 뽑는다(v59). 엔진을 바꾸면 다시 만든다."""
     from multiprocessing import Pool
-    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
+    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "export_up", "chip_up", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
     with Pool() as pool:
         runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}, 24, None, seed if draws else None) for s, a in keys for seed in seeds])
     n = len(seeds)

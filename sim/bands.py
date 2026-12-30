@@ -12,7 +12,7 @@
 실행: python3 bands.py               숫자와 폭의 표
       python3 band_check.py          폭과 뽑기가 제대로인지, 숫자마다 답을 움직이는지 (약 1분)
       python3 band_check.py house    집값 시험 22년으로 폭이 맞는지 (약 4분)
-      python3 numbers_check.py joint 실험 13가지에서 운만의 폭과 답의 폭, 폭을 가장 크게 만드는 숫자 (약 4분)
+      python3 numbers_check.py joint 실험 15가지에서 운만의 폭과 답의 폭, 폭을 가장 크게 만드는 숫자 (약 4분)
 """
 import contextlib
 import importlib
@@ -31,7 +31,7 @@ def x(place, name, lo, hi, grade, why):
 
 
 NUMBERS = [Number(*n) for n in (                                  # 있는 파일(또는 파일.물건), 이름, 아래 끝, 위 끝, 등급, 폭의 까닭
-    # 논문·통계로 폭을 잰 숫자 21가지 (v48~v54, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
+    # 논문·통계로 폭을 잰 숫자 23가지 (v48~v55, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
     ("Rule", "cut", 0.02, 0.15, "B−", "걱정이 최대일 때 줄이는 소비"),
     ("Rule", "calm", 0.7, 0.9, "B−", "경기 걱정이 다음 달까지 남는 몫"),
     ("korea", "ADJUST", 0.42, 0.8, "B", "세금·지원금·물가에 생활비를 맞추는 몫"),
@@ -53,6 +53,8 @@ NUMBERS = [Number(*n) for n in (                                  # 있는 파�
     ("credit", "LEND", 1.5, 3.2, "B", "불황에 줄어드는 새 가계 대출"),
     ("credit", "SPEND", 0.05, 0.28, "B−", "못 빌린 돈 중 덜 쓰는 몫"),
     ("money", "SLUMP", 0.8, 2.9, "B−", "큰 불황에 줄어드는 투자"),
+    ("company", "HIRE", 0.0, 0.75, "C", "매출이 평소보다 1% 많을 때 늘리는 자리 (1995~2015년 GDP와 취업자, hire_check.py)"),
+    ("industry", "CHIP_JOB", 0.2, 0.5, "B", "반도체 수요 1에 필요한 사람 (제조업 평균 = 1, 취업유발계수)"),
 )]
 MEASURED = len(NUMBERS)                                          # 여기까지가 폭을 자료로 잰 숫자
 NUMBERS += [Number(*n) for n in (

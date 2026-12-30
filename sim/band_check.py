@@ -22,7 +22,7 @@ homes = backtest.homes
 YEARS = range(2004, 2026)
 SINK = dict(rate=4.25, ltv=0.7, coupon=20.0, tax_shift=0.01, pension=0.13, aid=10.0, min_wage=1.2, vat=0.12, corp=2.0, supply=0.2, jongbu="2027", prop_x=2.0, stx=0.05,
             fuel=-10.0, shop_aid=1.0, cgt="relief", elec=10.0, gas=10.0, mcap=1.5, div="old", e9=20.0, e9_stay=6.3, e8=60.0, edu_credit=15.0, edu_voucher=10.0, ctax=50000.0, cback="equal")
-SCENES = ("export", "worry", "chip", "crash", "grain_up", "metal_up", "oil_up")   # 정책을 거의 다 바꾼 나라에 상황을 하나씩 더한다
+SCENES = ("export", "worry", "chip", "crash", "grain_up", "metal_up", "oil_up", "export_up", "chip_up")   # 정책을 거의 다 바꾼 나라에 상황을 하나씩 더한다
 
 
 def alive(i):
