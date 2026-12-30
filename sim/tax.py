@@ -11,6 +11,7 @@ Policy.tax가 "flat"이면 예전처럼 모든 집에 같은 비율(1 - 6152/758
 """
 from dataclasses import replace
 import numpy as np
+import law
 from base import FIFTY, dice
 
 FLAT = 1 - 6152 / 7587                       # v4까지의 세금·보험료 비율: 평균 소득과 처분가능소득의 차이 (2026년 가계금융복지조사)
@@ -64,13 +65,14 @@ def wage_credit(tax, g):
 def person(wage, biz, people, young, policy):
     """한 사람의 1년 소득세(지방소득세 포함)와 사회보험료. wage 총급여, biz 사업소득(필요경비 뺀 값), people 기본공제 인원."""
     pension_rate = policy.pension / 2
-    pension = np.where(young, np.minimum(wage, PENSION_CAP) * pension_rate + np.minimum(biz, PENSION_CAP) * policy.pension, 0)
-    health = wage * (HEALTH + CARE) / 2 + biz * (HEALTH + CARE)                # 직장은 절반, 지역(사업소득)은 전부
+    cap, care = (law.CAP, law.CARE) if law.on(policy) else (PENSION_CAP, CARE)   # 2027년 제도 (v56)
+    pension = np.where(young, np.minimum(wage, cap) * pension_rate + np.minimum(biz, cap) * policy.pension, 0)
+    health = wage * (HEALTH + care) / 2 + biz * (HEALTH + care)                # 직장은 절반, 지역(사업소득)은 전부
     job = wage * JOB
     insure = pension + health + job
     earned = np.maximum(0, wage - wage_deduction(wage)) + biz
     other = OTHER if policy.labor != "off" else OTHER_V6
-    base = np.maximum(0, earned * (1 - other) - BASIC * people - pension - wage * (HEALTH + CARE) / 2 - job)
+    base = np.maximum(0, earned * (1 - other) - BASIC * people - pension - wage * (HEALTH + care) / 2 - job)
     tax = income_tax(base, policy.tax_shift)
     tax = np.maximum(0, tax - wage_credit(tax, wage) * (wage > 0) - np.where(wage > 0, STANDARD[0], STANDARD[1]) * (earned > 0))
     return tax * 1.1, insure                                                    # 지방소득세 = 소득세의 10%
@@ -78,9 +80,12 @@ def person(wage, biz, people, young, policy):
 
 def setup(w):
     """집마다 1년 세금(w.tax_year), 보험료(w.insure_year), 그리고 매달 번 돈에 곱할 비율(w.tax_rate)을 정한다.
-    w.tax_rate0은 2026년 제도 그대로일 때의 비율이다. 정책으로 세수가 얼마나 달라졌나 셀 때 쓴다(government.py)."""
+    w.tax_rate0은 2026년 제도 그대로일 때의 비율이다. 정책으로 세수가 얼마나 달라졌나 셀 때 쓴다(government.py).
+    w.tax_rate_ref는 기준 세계의 제도일 때의 비율이다(v56. w.ref가 없으면 2026년 제도)."""
     w.tax_rate, w.tax_year, w.insure_year = rates(w, w.policy)
-    w.tax_rate0 = rates(w, replace(w.policy, tax_shift=0.0, pension=0.095))[0]
+    w.tax_rate0 = rates(w, replace(w.policy, law="2026", tax_shift=0.0, pension=0.095))[0]
+    r = w.ref
+    w.tax_rate_ref = w.tax_rate0 if r is None else rates(w, replace(w.policy, law=r.law, tax_shift=r.tax_shift, pension=r.pension))[0]
 
 
 def rates(w, policy):

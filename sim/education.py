@@ -62,7 +62,7 @@ def target(w, who):
     if who == "half":
         return (w.kids > 0) & (np.argsort(np.argsort(w.income, kind="stable"), kind="stable") < w.n / 2)
     have = w.pay / 12 + getattr(w, "grant", 0.0) + getattr(w, "other", 0.0)
-    return (w.kids > 0) & (have <= 0.5 * welfare.MEDIAN[w.size])
+    return (w.kids > 0) & (have <= 0.5 * welfare.median(w, w.policy))
 
 
 def spread(m):

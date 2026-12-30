@@ -30,7 +30,7 @@ Policy.foreign이 "off"면 v27과 같다. "2026"이면:
 - 체류 상한 4년 10개월, 회사들이 원하는 체류 기간 평균 6.3년 (중소기업중앙회 조사, Korea Times 2026-12-04) A
 """
 import numpy as np
-import industry
+import industry, law
 
 SECTORS = (0, 1, 2, 3)                                        # 농림어업, 제조업, 건설, 도소매·숙박음식(서비스) (industry.NAMES)
 QUOTA = np.array([17000, 50000, 2000, 1000], float)           # 2026년 업종별 쿼터 (농축산 1만 + 어업 7천) A
@@ -59,13 +59,18 @@ def on(w):
     return w.policy.foreign != "off" and industry.on(w) and w.policy.labor != "off"
 
 
+def quota(p):
+    """기준 쿼터 (합, 그중 탄력배정). 2027년은 업종별 7만이 그대로이고 탄력배정만 5천으로 준다 (v56)."""
+    return law.E9 if law.on(p) else (Q2026, FLEX)
+
+
 def changed(w):
-    return w.policy.e9 != Q2026 / 1000 or w.policy.e9_stay != STAY0
+    return w.policy.e9 != quota(w.policy)[0] / 1000 or w.policy.e9_stay != STAY0
 
 
 def setup(w):
     """industry.setup 다음에 부른다."""
-    w.fw = np.zeros(4)                                        # 정책 - 2026년 제도 (명)
+    w.fw = np.zeros(4)                                        # 정책 - 기준 쿼터 (명)
     w.fw_out = 0.0                                            # 생산 차이 (GDP 대비 %)
     w.fw_n = 0.0                                              # 차이 합 (만 명)
     w.fw_seat = 1.0
@@ -76,10 +81,10 @@ def setup(w):
     w.fw_f0 = F_START.copy()                                  # 2026년 제도
 
 
-def arrivals(want, quota):
-    """업종마다 한 달 입국. 쿼터 안에서 원하는 만큼, 넘치면 탄력배정을 넘친 만큼 나눈다."""
-    q = QUOTA * quota / Q2026
-    flex = FLEX * quota / Q2026
+def arrivals(want, q, now):
+    """업종마다 한 달 입국. 쿼터 q 안에서 원하는 만큼, 넘치면 탄력배정을 넘친 만큼 나눈다. now는 기준 쿼터 (합, 탄력배정)."""
+    flex = now[1] * q / now[0]
+    q = QUOTA * q / now[0]
     take = np.minimum(want, q)
     over = np.maximum(want - q, 0)
     if over.sum() > 0:
@@ -94,11 +99,12 @@ def work(w):
     lv = industry.levels(w)[0][list(SECTORS)]
     want = WANT * np.maximum(lv, 0.1) ** DEM_E
     p = w.policy
-    q = p.e9 * 1000 if w.month > LAG else Q2026
+    now = quota(p)
+    q = p.e9 * 1000 if w.month > LAG else now[0]
     stay = p.e9_stay if w.month > LAG else STAY0
     out = X0 * (1 - EXPIRE + EXPIRE * STAY0 / max(stay, 0.5))
-    w.fw_f = w.fw_f * (1 - out) + arrivals(want, q)
-    w.fw_f0 = w.fw_f0 * (1 - X0) + arrivals(want, Q2026)
+    w.fw_f = w.fw_f * (1 - out) + arrivals(want, q, now)
+    w.fw_f0 = w.fw_f0 * (1 - X0) + arrivals(want, now[0], now)
     w.fw = w.fw_f - w.fw_f0
     if not changed(w):                                        # 정책을 안 바꾸면 차이는 정확히 0
         w.fw = np.zeros(4)

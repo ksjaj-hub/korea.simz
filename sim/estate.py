@@ -203,7 +203,8 @@ def year(w):
     law26 = taxes(w, "2026", price, yr, False)
     w.hold_year = pol[0] + pol[1]                                 # 보유세 (w.tax_year는 소득세라 이름을 나눔, v32)
     w.tax_gap = w.hold_year - (law26[0] + law26[1])               # 법을 바꿔 생긴 몫
-    w.tax_split = pol, law26
+    r = w.ref
+    w.tax_split = pol, law26 if r is None or r.jongbu == "2026" else taxes(w, r.jongbu, price, yr, False)   # 정책, 기준 세계의 법 (v56)
     worth = np.where(w.tenure == OWN, w.value * price[w.region], 0.0) + np.bincount(w.lord[w.lord >= 0], weights=(w.unit_value * price[w.region])[w.lord >= 0], minlength=w.n)
     w.dtau_i = np.divide(w.tax_gap, worth, out=np.zeros(w.n), where=worth > 0)
     for k in range(2):                            # 한 채만 가진 집주인의 평균 (집 한 채를 사려는 세입자가 보는 값)
@@ -215,13 +216,13 @@ def year(w):
 
 
 def pay(w):
-    """이번 달 낼 보유세 (2026년 법·처음 집값과의 차이). 재산세 7·9월, 종부세 12월."""
+    """이번 달 낼 보유세: (2026년 법·처음 집값과의 차이, 그중 기준 세계의 법과 다른 몫). 재산세 7·9월, 종부세 12월."""
     m = w.month % 12
-    (p, j), (p26, j26) = w.tax_split
+    (p, j), (p0, j0) = w.tax_split
     if m in (7, 9):
-        return 0.5 * (p - w.T0[0]), 0.5 * (p - p26)
+        return 0.5 * (p - w.T0[0]), 0.5 * (p - p0)
     if m == 0:
-        return j - w.T0[1], j - j26
+        return j - w.T0[1], j - j0
     return None, None
 
 
