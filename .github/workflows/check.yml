@@ -1,0 +1,79 @@
+# 자동 검사 (v59): 고친 것이 올라올 때마다 돈·집 장부, 화면 = 파이썬, 확인 프로그램의 합격 판정을 돌린다.
+# 오래 걸리는 과거 자료 시험은 한 주에 한 번(일요일 03:17 한국 시간)과 손으로 누를 때만 돈다.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 18 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+env:
+  NUMPY: numpy==2.5.3
+jobs:
+  ledger:
+    name: 장부와 저장소
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install "$NUMPY"
+      - run: python3 repo_check.py
+        working-directory: sim
+      - run: python3 check.py
+        working-directory: sim
+  programs:
+    name: 확인 프로그램 ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install "$NUMPY"
+      - run: python3 check_all.py ${{ matrix.part }}/4
+        working-directory: sim
+  screen:
+    name: 화면 ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v6
+        with: { node-version: "22" }
+      - run: pip install "$NUMPY"
+      - run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node test.js
+        working-directory: web
+        env: { PART: "${{ matrix.part }}/4" }
+      - if: matrix.part == 2
+        run: node mobile_test.js
+        working-directory: web
+  history:
+    name: 과거 자료 시험
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install "$NUMPY"
+      - run: python3 check_all.py slow
+        working-directory: sim

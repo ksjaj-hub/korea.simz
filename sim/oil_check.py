@@ -3,6 +3,7 @@ import numpy as np
 from base import Policy, load
 from korea import build, step
 import oil
+import verdict
 
 homes = load()
 SEEDS = range(1, 21)
@@ -35,9 +36,16 @@ if __name__ == "__main__":
         b = base if p.auto_rate else logs(Policy(auto_rate=False))
         x = logs(p, mood)
         d = {k: mean(x, k) - mean(b, k) for k in KEYS}
+        if name.startswith("유가 급등 +30%"):
+            verdict.within("유가 +30%, 1년 뒤 물가 (%p)", d["cpi"][11], 0.33, 0.60, "KDI 2026-05: 10%에 +0.11~0.20")
+        if name.startswith("유가 급락"):
+            verdict.within("유가 −30%, 1년 뒤 물가 (%p)", d["cpi"][11], -0.60, -0.33, "KDI 2026-05: 10%에 0.11~0.20")
+        if name.startswith("유류세 인하 끝"):
+            verdict.true("유류세 인하가 끝나면 값과 세수가 같이 오름", d["cpi"][11] > 0 and d["fiscal"][11] > 0, "세금이 는 만큼")
         spend = [np.mean([(a["spent"][a["rank"] == q].sum() / c["spent"][c["rank"] == q].sum() - 1) * 100 for a, c in zip(x, b)]) for q in range(5)]
         print(f"{name}: 물가 최대 {max(d['cpi'], key=abs):+.2f}%p({int(np.argmax(np.abs(d['cpi']))) + 1}달) 1년 {d['cpi'][11]:+.2f} 2년 {d['cpi'][-1]:+.2f}, 금리 최대 {max(d['rate'], key=abs):+.2f}%p, "
               f"소비 1년 {d['demand'][11]:+.2f}%p 2년 {d['demand'][-1]:+.2f}, 생산 최대 {max(d['output'], key=abs):+.2f}%p, 실업률 최대 {max(d['jobless'], key=abs):+.2f}%p, "
               f"법인세 2년 {d['corp'].sum():+.1f}조, 주가 2년 {d['kospi'][-1]:+.1f}, 서울 집값 2년 {d['seoul'][-1]:+.2f}% 그 외 {d['rest'][-1]:+.2f}%, 나라 살림 1년 {d['fiscal'][11]:+.1f}조 2년 {d['fiscal'][-1]:+.1f}조, "
               "분위별 2년 소비 " + " ".join(f"{s:+.2f}" for s in spend))
     print("비교: KDI 2026-05 두바이 10%에 물가 +0.11~0.20%p, 고유가 장기화(105달러)면 그해 +1.6%p. 유류세 10% 인하에 세수 1.2~1.8조/년. 휘발유 15% 인하 = 리터당 122원")
+    verdict.done()

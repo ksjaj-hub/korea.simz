@@ -11,7 +11,7 @@
 import csv, os
 from multiprocessing import Pool
 import numpy as np
-import credit, industry, korea, money, self_emp
+import credit, industry, korea, money, self_emp, verdict
 from base import Policy, load, pick, Rule, RULE_V45
 from stocks import EPS, EPS_V45
 
@@ -134,13 +134,23 @@ def parts(seen, *more):
 
 
 def show(name, y, x, old, new, split, block=8):
-    """y = 결과가 평소에서 벗어난 폭, x = 실제로 일어난 일. 예측은 크기(old, new) × x."""
+    """y = 결과가 평소에서 벗어난 폭, x = 실제로 일어난 일. 예측은 크기(old, new) × x.
+    돌려주는 것: 나눔마다 (규칙을 안 쓴 예측의 오차, 새 숫자의 오차)."""
+    err = {}
     for title, first, last, *hole in split:
         t = [k for k in sorted(y) if k in x and first <= k < last and not (hole and hole[0] <= k <= hole[1])]
         a, b = np.array([y[k] for k in t]), np.array([x[k] for k in t])
         lo, hi = spread(a - old * b, a - new * b, block)
+        err[title] = rmse(a), rmse(a - new * b)
         print(f"  {name if title == split[0][0] else '':<24}{title:<16}{len(t):4d}   {rmse(a):6.2f}  {rmse(a - old * b):6.2f}  {rmse(a - new * b):6.2f}   {rmse(a - new * b) - rmse(a - old * b):+.2f} ({lo:+.2f}~{hi:+.2f})"
               f"   {old:+.2f} → {new:+.2f}, 이 기간 자료 {float(a @ b / (b @ b)):+.2f}")
+    return err
+
+
+def beats(name, err, seen, known=None):
+    """규칙을 안 쓴 예측(늘 평소와 같다)보다 덜 틀리나."""
+    none, new = err
+    verdict.true(f"{name} ({seen}): 오차 {new:.2f} < 규칙 없음 {none:.2f}", new < none, "한국은행 ECOS", known=known)
 
 
 def swing(index):
@@ -252,11 +262,12 @@ def crises(spend, turn, jobless, income, gap):
     for (name, *_), v in zip(VERSIONS, size):
         print(f"      {name}: 심리 1포인트 {v[0]:+.2f}, 실업률 1%p 예비적 저축 {v[1]:+.2f}, 일자리를 잃은 집 {v[2]:+.2f}, 소득 1% {v[3]:+.2f}, 생산 1%의 대출 조임 {v[4] * credit.LEND:+.2f}")
     t, y, x = table(4)
-    got = [x @ v for v in size]
+    got, err = [x @ v for v in size], {}
     print(f"  {'평균 오차':<20}개수  규칙 없음" + "".join(f"{name:>8}" for name, *_ in VERSIONS) + f"   v50 − v49 (우연 폭 90%)   ({t[0]}~{t[-1]})")
     for title, keep in (("모두", lambda q: True), ("외환위기 뺌", lambda q: calm(q, 4, WAVES[:1])), ("위기 넷 다 뺌", lambda q: calm(q, 4)), ("~2015년", lambda q: q < TEST), ("2016년~", lambda q: q >= TEST), ("2016년~, 코로나 뺌", lambda q: q >= TEST and calm(q, 4))):
         i = np.array([keep(q) for q in t])
         lo, hi = spread((y - got[-2])[i], (y - got[-1])[i], 8)
+        err[title] = rmse(y[i]), rmse((y - got[-1])[i])
         print(f"  {title:<20}{i.sum():4d}   {rmse(y[i]):6.2f}  " + "".join(f"{rmse((y - g)[i]):8.2f}" for g in got) + f"   {rmse((y - got[-1])[i]) - rmse((y - got[-2])[i]):+.2f} ({lo:+.2f}~{hi:+.2f})")
     for title, a, b in WAVES:
         i = [j for j, q in enumerate(t) if a <= q <= b]
@@ -276,6 +287,7 @@ def crises(spend, turn, jobless, income, gap):
     for title, n, keep in (("분기 변화, 위기 넷 다 뺌", 1, lambda q: calm(q, 1)), ("분기 변화, 모두", 1, lambda q: True), ("분기 변화, 2010년부터 코로나 뺌", 1, lambda q: q >= "2010" and calm(q, 1)), ("1년 변화, 위기 넷 다 뺌", 4, lambda q: calm(q, 4))):
         m, own, lo, hi = fear_size(n, keep)
         print(f"      실업률 1%p에 모두 덜 쓰는 몫을 자료로 재면, {title} ({m}개): {own:.2f}% ({lo:+.2f}~{hi:+.2f}), 엔진 {-size[-1][1]:.1f}")
+    return err
 
 
 def growth(x):
@@ -302,9 +314,15 @@ if __name__ == "__main__":
         show(f"걱정이 {h}달 뒤 남는 몫", {q: before[q] - 100 for q in ago}, ago, old["stay"][h], new["stay"][h], (("안 본 해", "0", "9"),))
         later = {months[i + h]: mind[months[i + h]] - 100 for i in range(len(months) - h)}
         now = {months[i + h]: mind[months[i]] - 100 for i in range(len(months) - h)}
-        show("", later, now, old["stay"][h], new["stay"][h], (("공부", "0", TEST), ("시험", TEST, "9")), block=24)
+        late = show("", later, now, old["stay"][h], new["stay"][h], (("공부", "0", TEST), ("시험", TEST, "9")), block=24)
+        if h == 3:
+            beats("걱정이 석 달 뒤 남는 몫", late["시험"], "2016년~")
+        if h == 6:
+            beats("걱정이 여섯 달 뒤 남는 몫", late["시험"], "2016년~", known="2016년 뒤로는 걱정이 여섯 달이면 거의 사라졌다. 모형은 .7이 남는다고 본다 (v48)")
     spend, turn = off_usual(spent), {**swing(before), **swing(by_quarter(mind))}
-    show("걱정 → 소비 (분기 %)", spend, turn, RULE_V45["cut"], Rule().cut, parts("2008Q3", COVID))
+    err = show("걱정 → 소비 (분기 %)", spend, turn, RULE_V45["cut"], Rule().cut, parts("2008Q3", COVID))
+    beats("걱정 → 소비", err["안 본 해"], "안 본 해")
+    beats("걱정 → 소비", err["시험"], "2016년~")
     for title, *q in EVENTS:
         fall = sum(turn[k] for k in q)
         print(f"      {title} ({q[0]}~{q[-1]}): 소비가 평소에서 벗어난 폭의 합 {sum(spend[k] for k in q):+.2f}%, 옛 숫자 {fall * RULE_V45['cut']:+.2f}, 새 숫자 {fall * Rule().cut:+.2f}")
@@ -314,16 +332,26 @@ if __name__ == "__main__":
             n, size, lo, hi = slope({q: v for q, v in spend.items() if q >= first and not any(a <= q <= b for a, b in holes)}, turn, *others)
             print(f"      {held} 변화의 몫을 떼고 다시 잰 심리 1포인트의 소비, {title} ({n}개): {size:+.3f}% ({lo:+.3f}~{hi:+.3f})")
     lending(off_trend(level))
-    crises(spend, turn, jobless, income, off_trend(level))
+    err = crises(spend, turn, jobless, income, off_trend(level))
+    beats("1년 소비, 규칙 다섯을 모두 넣고", err["모두"], "1997~2026년")
+    beats("1년 소비, 규칙 다섯을 모두 넣고", err["위기 넷 다 뺌"], "위기 넷을 뺀 때")
+    beats("1년 소비, 규칙 다섯을 모두 넣고", err["2016년~, 코로나 뺌"], "2016년~, 코로나 뺌", known="조용한 때의 소비는 거의 안 움직였는데 규칙은 실업률과 심리의 잔물결에 반응한다 (v48부터)")
     print()
     more, push = {q: jobless[q] - jobless[back(q, 4)] for q in jobless if back(q, 4) in jobless}, off_usual(grow)
-    show("생산 → 실업률 (1년 %p)", more, push, old["jobs"], new["jobs"], parts("2003Q3", COVID))
+    err = show("생산 → 실업률 (1년 %p)", more, push, old["jobs"], new["jobs"], parts("2003Q3", COVID))
     print(f"      외환위기 때 실업률이 가장 크게 오른 1998Q3: 1년 사이 {more['1998Q3']:+.2f}%p, 옛 숫자 {push['1998Q3'] * old['jobs']:+.2f}, 새 숫자 {push['1998Q3'] * new['jobs']:+.2f}")
-    show("생산 → 임금 (1년 %)", off_usual(wage), slack, old["wage"], new["wage"], (("공부", "0", TEST), ("시험", TEST, "9"), COVID))
-    show("생산 → 물가 (1년 %)", off_usual(year(by_quarter(read("ecos_cpi.csv", "0")))), slack, old["price"], new["price"], parts("2004Q1", COVID, SURGE))
+    beats("생산 → 실업률", err["안 본 해"], "안 본 해 1991~2003년")
+    beats("생산 → 실업률", err["시험"], "2016년~", known="실업률이 실제의 두 배쯤 움직인다. 거의 비긴다 (v48)")
+    err = show("생산 → 임금 (1년 %)", off_usual(wage), slack, old["wage"], new["wage"], (("공부", "0", TEST), ("시험", TEST, "9"), COVID))
+    beats("생산 → 임금", err["시험"], "2016년~")
+    err = show("생산 → 물가 (1년 %)", off_usual(year(by_quarter(read("ecos_cpi.csv", "0")))), slack, old["price"], new["price"], parts("2004Q1", COVID, SURGE))
+    beats("생산 → 물가", err["시험"], "2016년~")
+    beats("생산 → 물가", err["안 본 해"], "안 본 해 1990~2003년", known="1990년대 물가는 경기보다 환율과 원자재로 움직였다 (v48)")
     show("생산 → 근원 물가 (1년 %)", off_usual(year(read("ecos_macro.csv", "DB"))), slack, old["price"], new["price"], (("공부", "2004Q1", TEST), ("시험", TEST, "9"), COVID, SURGE))
     stock, profit = growth(read(LONG, "1070000")), growth(read(LONG, "ZZZ00"))   # 연말 코스피는 다음 해 이익을 미리 본다. 평소 = 그 기간 평균
     for title, first, last in (("안 본 해", 2009, 2016), ("본 해", 2017, 2024)):
         a, b = (np.array([x[str(y + ahead)] for y in range(first, last + 1)]) for x, ahead in ((stock, 0), (profit, 1)))
         a, b = a - a.mean(), b - b.mean()
+        beats("다음 해 이익 → 연말 주가", (rmse(a), rmse(a - EPS * b)), title)
         print(f"  {'다음 해 이익 → 연말 주가 (%)' if title == '안 본 해' else '':<24}{title:<16}{len(a):4d}   {rmse(a):6.2f}  {rmse(a - EPS_V45 * b):6.2f}  {rmse(a - EPS * b):6.2f}   {'':20}   {EPS_V45:+.2f} → {EPS:+.2f}, 이 기간 자료 {float(a @ b / (b @ b)):+.2f}")
+    verdict.done()

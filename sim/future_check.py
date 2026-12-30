@@ -5,6 +5,7 @@ import sys
 import numpy as np
 import future as F
 import longrun as L
+import verdict
 from base import load
 
 
@@ -84,3 +85,13 @@ if __name__ == "__main__":
     region_table(r)
     bridge_table(r, cells, pop)
     carry_table(H, cells, r)
+    moef, nabo = "기재부 제3차 장기재정전망 (2025-09)", "국회예산정책처 (2025-09)"
+    verdict.within("건강보험 준비금이 바닥나는 해", r["hi_empty"], 2031, 2035, f"{moef} 2033 ± 2")
+    verdict.within("장기요양 준비금이 바닥나는 해", r["ltc_empty"], 2029, 2031, f"{moef} 2030 ± 1")
+    verdict.near("장기요양 2065년 지출 (조)", at(r, "ltc_spend", 2065), 203, 0.15, "건보공단 추계 203")
+    verdict.near("장기요양 인정자 2025년 (만)", at(r, "ltc_who", 2025), 123.5, 0.05, "건보공단 123.5")
+    verdict.within("나랏빚 2030년 (GDP의 %)", at(r, "debt_ratio", 2030), 48.0, 49.0, "국가재정운용계획 48.5 (맞춤)")
+    verdict.near("나랏빚 2065년 (GDP의 %)", at(r, "debt_ratio", 2065), 156.3, 0.15, moef)
+    verdict.near("나랏빚 2072년 (GDP의 %)", at(r, "debt_ratio", 2072), 173.0, 0.15, nabo)
+    verdict.near("서울 인구 2052년 (만)", at(r, "seoul", 2052), 793, 0.02, "통계청 시도별 장래인구추계")
+    verdict.done()

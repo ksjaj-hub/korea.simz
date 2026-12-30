@@ -11,7 +11,7 @@
 """
 from multiprocessing import Pool
 import numpy as np
-import credit, industry, korea, money, self_emp
+import credit, industry, korea, money, self_emp, verdict
 from base import Policy, load
 from macro_backtest import LONG, WAVES, again, back, off_trend, read, rmse
 
@@ -90,6 +90,7 @@ if __name__ == "__main__":
         own, all_ = (fit(inv, gdp, [q for q in deep if q in inv and not inside(q, name, *skip)])[0] for skip in (("외환위기", "코로나"), ()))
         guess = lambda k: rmse([inv[q] - k * (gdp[q] + credit.CALM) for q in t])
         low = min(t, key=lambda q: inv[q])
+        verdict.true(f"{name}의 투자: 규칙이 규칙 없음보다 덜 틀림", guess(money.SLUMP) < guess(0), "한국은행 국민계정")
         print(f"      {name} ({len(t)}개): 규칙 없음 {guess(0):.1f}, 엔진 {money.SLUMP}이면 {guess(money.SLUMP):.1f}, 이 위기를 빼고 같은 방법으로 고른 {own:.2f}이면 {guess(own):.1f} (외환위기·코로나도 넣고 고른 {all_:.2f}이면 {guess(all_):.1f})."
               f" 가장 적던 {low}: 실제 {inv[low]:+.1f}, 엔진 {money.SLUMP * (gdp[low] + credit.CALM):+.1f}")
     calm = [q for q in inv if q in gdp and q not in deep]
@@ -117,7 +118,11 @@ if __name__ == "__main__":
         for k, title in enumerate(("규칙 없음 (v53)", *WIDTH)):
             e = run(k, s) - run(k, 0)
             print(f"      {name} {title!s:<14}" + "".join(f"{v:7.2f}" for v in e[11, :5]) + "  |" + "".join(f"{v:7.2f}" for v in e[23]))
+    verdict.true("상황이 없으면 규칙이 있어도 없어도 같음", all((run(k, 0) == run(0, 0)).all() for k in range(1, 4)), "평소에는 0인 규칙")
     print("      기준 세계가 규칙 없음과 끝자리까지 같은가:", all((run(k, 0) == run(0, 0)).all() for k in range(1, 4)))
     print("\n5. 연구 (산출·매출이 1% 줄 때 투자)")
     for row in STUDIES:
         print("      {}: {}. {}. {}".format(*row))
+    waves = [fit(inv, gdp, [q for q in deep if q in inv and inside(q, n)])[0] for n in names]
+    verdict.within("money.SLUMP", money.SLUMP, min(waves), max(waves), "위기 넷에서 따로 잰 값의 폭")
+    verdict.done()

@@ -7,6 +7,7 @@ from base import Policy, Rule, load
 from korea import build, retax, step
 from self_emp import SEEN_U, U0
 import labor
+import verdict
 
 REAL_BINS = [9.6, 9.9, 30.6, 22.4, 11.2, 16.3]        # 2025 상반기 지역별고용조사 (%)
 
@@ -18,6 +19,9 @@ def show(w):
     print("월 임금 구간(만원)  <100  100~200  200~300  300~400  400~500  500+")
     print("모형              " + "  ".join(f"{x:5.1f}" for x in h))
     print("실제              " + "  ".join(f"{x:5.1f}" for x in REAL_BINS))
+    verdict.within("임금 구간이 어긋난 사람 몫 (%)", np.abs(h - REAL_BINS).sum() / 2, 0, 10, "2025년 상반기 지역별고용조사. 10%는 v59가 정함")
+    verdict.within("최저임금 미만율 (%)", labor.below(w) * 100, 11.4, 13.4, "경제활동인구조사 부가조사 12.4 (맞춤)")
+    verdict.within("2026년 영향률 (%)", labor.impact(w) * 100, 3.5, 5.5, "보도 4.5 (맞춤)")
     hw = w.hourly[w.hourly > 0]
     print(f"최저임금 미만율(2025년 10,030원 기준) {labor.below(w) * 100:.1f}% (실제 12.4%, 맞춤)")
     print(f"2026년 영향률(최저임금을 지키는 사람 중 10,030~10,320원) {labor.impact(w) * 100:.1f}% (보도 4.5%, v15부터 SPIKE로 맞춤 C. v14 2.2%)")
@@ -91,6 +95,8 @@ if __name__ == "__main__":
     for mw, name in ((1.07, "2027년 10,700원 (+3.7%)"), (1.201, "+16.4% (2018년 같은 인상)")):
         y1, y2 = effect(mw)
         print(f"{name}: 일하는 사람 1년 뒤 {np.median(y1):+.2f}% (80% 범위 {np.percentile(y1, 10):+.2f}~{np.percentile(y1, 90):+.2f}), 2년 뒤 {np.median(y2):+.2f}%")
+        if mw > 1.1:
+            verdict.within("+16.4%에 1년 뒤 일하는 사람 (%)", np.median(y1), -1.74, 0, "한국 연구 5편의 폭 (강창희 2021 −1.74 ~ 홍민기·황선웅 2019 뚜렷한 감소 없음)")
     print("연구(2018년 +16.4%): KDI 사전 추정 −0.2~−0.4%(외국 탄력성을 빌림), 강창희(2021) −1.50~−1.74%, 김낙년(2019) 약 −0.8%(최저임금 1%에 −0.05%), "
           "김태훈(2019) 약 −0.5%(뚜렷하지 않음), 홍민기·황선웅(2019) 뚜렷한 감소 없음. 연구별 단위 바꾸기는 elast_check.py (v51)")
     with Pool() as pool:
@@ -100,3 +106,11 @@ if __name__ == "__main__":
     u = okun(Rule().okun)
     print(f"가계 소비 2% 감소 → 매출 1% 감소당 일자리를 잃는 몫 {u / SEEN_U:.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C), "
           f"그중 {SEEN_U:.0%}만 실업자로 잡혀 실업률 {u:+.2f}%p (v48, 견줄 것: GDP 1%에 0.05~0.09%p, 2003~2026년 분기)")
+    study = "김재호·정주연 2020, 노동패널 (계수 ± 1.96 × 표준오차)"
+    verdict.within("최저임금 근처 집이 더 번 폭 (%)", income, 3.4 - 1.96 * 2.7, 3.4 + 1.96 * 2.7, f"{study} 표 5")
+    verdict.within("최저임금 근처 집이 더 쓴 폭 (%), 첫 식", spent, -0.4 - 1.96 * 1.9, -0.4 + 1.96 * 1.9, f"{study} 표 5")
+    verdict.within("최저임금 근처 집이 더 쓴 폭 (%), 둘째 식", spent, -1.8 - 1.96 * 1.7, -1.8 + 1.96 * 1.7, f"{study} 표 6",
+                   known="모형의 소비가 더 는다. 표본이 작아 두 식이 서로 다르고, 옮기는 몫 MW_ADJUST의 폭(0~1)이 답의 폭에 들어 있다")
+    verdict.within("매출 1%에 잃는 일자리 (%p)", u / SEEN_U, 0.25, 0.5, "오쿤 계수 2~4")
+    verdict.within("매출 1%에 실업률 (%p)", u, 0.045, 0.095, "GDP 1%에 0.05~0.09%p (2003~2026년 분기)")
+    verdict.done()

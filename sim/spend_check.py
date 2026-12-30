@@ -8,6 +8,7 @@
 from multiprocessing import Pool
 import numpy as np
 import korea, lab, labor_check
+import verdict
 from base import load
 
 
@@ -51,7 +52,7 @@ if __name__ == "__main__":
     print("최저임금으로 소득이 1% 는 집의 소비 % (괄호는 표준오차)")
     for name, x, s, note in DIRECT:
         print(f"  {x:+.2f} ({s:.2f})  {name}: {note}")
-    x, s = pooled(DIRECT)
+    x, s = x_all, s_all = pooled(DIRECT)
     print(f"  넷을 합치면 {x:.2f}, 95% {x - 1.96 * s:.2f}~{x + 1.96 * s:.2f}")
     print("  소득이 뚜렷이 늘지 않아 몫을 셈할 수 없는 한국 연구: " + " / ".join(NONE))
     print("한국 가구가 오래가는 소득 변화 1%를 소비로 옮기는 %")
@@ -65,3 +66,6 @@ if __name__ == "__main__":
     for k, (y, c, m12, m24) in zip(K, got):
         print(f"  {k:.2f} | {y:+.1f} {c:+.1f} | {m12:+.2f} {m24:+.2f}")
     print("소비가 0이 되는 몫: " + ", ".join(f"{name} {np.interp(0, got[:, i], K):.2f}" for name, i in (("12번째 달", 2), ("24번째 달", 3))))
+    verdict.within("korea.MW_ADJUST", korea.MW_ADJUST, x_all - 1.96 * s_all, x_all + 1.96 * s_all, "연구 넷을 합친 평균의 95% 폭")
+    verdict.within("korea.ADJUST", korea.ADJUST, min(r[1] for r in LASTING), max(r[1] for r in LASTING), "한국 가구 연구 넷의 폭")
+    verdict.done()

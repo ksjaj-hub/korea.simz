@@ -4,6 +4,7 @@ import functools
 import numpy as np
 from multiprocessing import Pool
 import korea, lab, self_emp
+import verdict
 from base import Policy, load
 
 homes = load()
@@ -37,9 +38,11 @@ if __name__ == "__main__":
     print(f"   견줄 것: 닫은 주인 취업 41.4%·재창업 26.9%·쉼 29.3% (중기부 조사), 새 주인 중 '일자리 못 구해서' 21.7% (2026-08 부가조사)")
     with Pool(4) as pool:
         print("\n2. 기준 세계 (시드 20개, 2년 평균): 켬 / 끔")
+        calm = {}
         for mode in ("on", "off"):
             runs = pool.map(one, [(s, lab.BASE, mode) for s in SEEDS])
             L = lambda k: np.mean([r["series"][k] for r in runs], 0)
+            calm[mode] = [L(k).mean() for k in ("shut", "jobless", "demand")]
             print(f"   {mode:<3} 폐업률 {L('shut').mean():.2f}%, 가게 이익 {L('shop').mean():.1f}, 실업률 {L('jobless').mean():.3f}%, 새로 연 가게 1년 {L('shop_new').sum() / 2:.1f}만, 소비 {L('demand').mean():.2f}")
         print("\n3. 정책·상황 하나만 바꿨을 때 차이 (시드 20개 평균). 위 줄 = 이동 켬(v35), 아래 줄 = 끔(v28)")
         for name, c, base in (("금리 +1%p (고정)", dict(rate=4.25, auto=False), None), ("경기 소문 300만 가구", dict(scenario="worry"), dict(scenario="none")),
@@ -47,6 +50,12 @@ if __name__ == "__main__":
                               ("이자 지원 1%p", dict(shop_aid=1.0), None)):
             for mode in ("on", "off"):
                 d, spend = diff(pool, c, base, mode)
+                if mode == "on" and name != "이자 지원 1%p":
+                    verdict.true(f"{name}: 폐업률이 오르고 실업률이 안 내림", d["shut"][:12].mean() > 0 and d["jobless"][:12].mean() > 0, "가게에 나쁜 일")
                 print(f"{name if mode == 'on' else '':<20}{mode:<4} 가게 이익 1년 {d['shop'][11]:+.2f}% 2년 {d['shop'][23]:+.2f}%, 폐업률 1년 {d['shut'][:12].mean():+.2f}%p, 새 가게 1년 {d['shop_new'][:12].sum():+.2f}만, "
                       f"실업률 1년 평균 {d['jobless'][:12].mean():+.3f}%p 최대 {max(d['jobless'], key=abs):+.3f}, 소비 1년 {d['demand'][11]:+.2f}%p, 생산 1년 {d['output'][11]:+.2f}%p, 2년 살림 {d['fiscal'][-1]:+.1f}조, "
                       f"분위별 2년 소비 " + " ".join(f"{v:+.2f}" for v in spend))
+    verdict.within("폐업률 (%)", calm["on"][0], 8.56, 9.56, "국세청 2025 9.06 (맞춤) ± .5")
+    verdict.within("실업률 (%)", calm["on"][1], 2.3, 3.3, "경제활동인구조사 2.8 ± .5")
+    verdict.within("이동을 켜고 끌 때 평소 소비의 차이 (%)", calm["on"][2] - calm["off"][2], -0.05, 0.05, "평소 흐름은 이미 실제 실업률 안에 있다")
+    verdict.done()

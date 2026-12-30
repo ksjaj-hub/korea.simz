@@ -10,6 +10,7 @@ from collections import defaultdict
 from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
+import verdict
 import base, industry, korea, lab, tax_flow
 from base import JEONSE, OWN, RENT
 
@@ -174,3 +175,9 @@ if __name__ == "__main__":
     jn = np.array([r["jeonse"] for (s, c, p, _), r in zip(jobs, runs) if not c and p == "2026"])
     print(f"   모형 기준 세계(시드 10개 중앙값): 서울 집값 12달 {np.median(b[:, 11]) - 100:+.1f}%, 24달 {np.median(b[:, 23]) - 100:+.1f}%, "
           f"서울 전세 12달 {np.median(jn[:, 11]) - 100:+.1f}%. 서울 세입자 중 월세 {wolse:.1f}% (주거실태조사 바탕 재고, 새 계약 몫과 다름)")
+    off = lambda a, real: np.abs(a - real).mean()
+    for name, real, key in (("부가세", real_vat, "vat"), ("법인세", real_corp, "corp")):
+        verdict.within(f"{name}가 들어오는 달, 어긋난 폭 (%p)", off(after[key], real), 0, off(before[key], real) / 2, "열린재정 월별 국세 2014~2025. 넣기 전의 절반보다 작아야 한다")
+    verdict.within("기준 세계 한 해 소득세 (조)", inc, 68.4, cum[("소득세", 2025, 12)], "근로소득세만보다 많고 양도·이자·배당까지 친 2025년 실적보다 적어야 한다")
+    verdict.within("기준 세계 한 해 가계 소비 부가세 (조)", vat_m, 0.6 * cum[("부가가치세", 2025, 12)], cum[("부가가치세", 2025, 12)], "2025년 부가세 실적에는 정부·투자 쪽도 있다. 아래 끝 .6은 v59가 정함")
+    verdict.done()

@@ -20,6 +20,7 @@ import numpy as np
 from base import JEONSE, Policy, Rule, load
 from korea import run
 import estate
+import verdict
 from variables import ALL
 from variables.answer import grew
 
@@ -124,7 +125,16 @@ if __name__ == "__main__":
     print(f"안 본 세 시기 평균 오차: 모형 {error(r[:, 1], r[:, 0]):.1f}, 끔 {error(r[:, 2], r[:, 0]):.1f}, 안 변한다 {error(0, r[:, 0]):.1f}")
     total = lambda i: (np.prod([1 + x[i] / 100 for x in rows]) ** 5 - 1) * 100
     print(f"2005 → 2025년 20년 통째로: 총조사 {total(0):+.0f}%, 모형 {total(1):+.0f}%, 끔 {total(2):+.0f}%")
+    for p, span in ((STUDY, "2004~2015"), (EXAM, "2016~2025")):
+        for k, name in ((0, "서울"), (1, "그 외")):
+            m, calm = error(got[p][:, 1:3], truth[p])[k], error(np.zeros_like(truth[p]), truth[p])[k]
+            verdict.true(f"1년 뒤 전세 {name} {span}: 오차 {m:.2f} < 안 변한다 {calm:.2f}", m < calm, "부동산원 전세가격지수. 아무것도 안 하는 예측보다는 나아야 한다")
+    for k, name in ((0, "서울"), (1, "그 외")):
+        verdict.within(f"1년 뒤 전세 {name} 방향 2016~2025 (10번 중)", ok[k], 7, 10, "동전 던지기로 7번 넘게 맞힐 확률은 17%")
+    verdict.true(f"안 본 세 시기 전세 가구 수: 오차 {error(r[:, 1], r[:, 0]):.1f} < 안 변한다 {error(0, r[:, 0]):.1f}", error(r[:, 1], r[:, 0]) < error(0, r[:, 0]), "인구주택총조사 2005~2020년",
+                 known="다섯 해마다 빨랐다 느렸다 한 것을 못 맞힌다 (v46 시험 불합격)")
     print("\n해    서울 실제  모형   그 외 실제  모형")
     for p in (STUDY, EXAM):
         for i, y in enumerate(p):
             print(y, f"{R[y][0]:+9.1f} {got[p][i, 1]:+6.1f} {R[y][1]:+11.1f} {got[p][i, 2]:+6.1f}")
+    verdict.done()

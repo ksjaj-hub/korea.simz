@@ -2,6 +2,7 @@
 변수 고르기는 2004~2015년으로만 하고, 고른 다음에 시험을 본다."""
 from itertools import combinations
 import numpy as np
+import verdict
 from base import Policy, Rule, load
 from korea import run
 from variables import ALL
@@ -83,3 +84,11 @@ if __name__ == "__main__":
     print("\n해    실제  " + "  ".join(answers) + "  | 서울 차이: 실제  " + "  ".join(answers))
     for i, y in enumerate(EXAM):
         print(y, f"{real[EXAM][i]:+6.1f}", *(f"{v[EXAM][i, 0]:+6.1f}" for v in answers.values()), " | ", f"{far[i]:+6.1f}", *(f"{v[EXAM][i, 1]:+6.1f}" for v in answers.values()))
+    model = answers["v32 조합"]                                       # 화면과 봉인이 쓰는 조합
+    for p, span in ((STUDY, "2004~2015"), (EXAM, "2016~2025")):
+        m, calm = error(model[p][:, 0], real[p]), error(0, real[p])
+        verdict.true(f"1년 뒤 전국 집값 {span}: 오차 {m:.2f} < 안 변한다 {calm:.2f}", m < calm, "국제결제은행 집값. 아무것도 안 하는 예측보다는 나아야 한다")
+    m, calm = error(model[EXAM][:, 1] / (1 - SEOUL_SHARE), side[EXAM]), error(0, side[EXAM])
+    verdict.true(f"서울 - 그 외 2016~2025: 오차 {m:.2f} < 차이 없다 {calm:.2f}", m < calm, "한국부동산원")
+    verdict.within("전국 집값 방향 2016~2025 (10번 중)", (np.sign(model[EXAM][:, 0]) == np.sign(real[EXAM])).sum(), 7, 10, "동전 던지기로 7번 넘게 맞힐 확률은 17%")
+    verdict.done()

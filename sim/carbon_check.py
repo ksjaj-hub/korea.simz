@@ -4,6 +4,7 @@ from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
 import carbon, korea
+import verdict
 from base import Policy, load
 
 H = load()
@@ -51,6 +52,9 @@ if __name__ == "__main__":
         b = r["기준 (탄소 끔)" if kw.get("carbon") == "off" else "기준"]
         x = r[n]
         d = lambda k: np.mean([p[k] - a[k] for a, p in zip(b, x)])
+        if n in ("탄소세 1만원", "탄소세 5만원"):
+            k = 5 if "5" in n else 1
+            verdict.within(f"{n}, 1년 뒤 물가 (%p)", d("cpi"), 0.15 * k, 0.234 * k, "박종욱 2024: 5만원에 생산비용 서비스업 +0.75 ~ 전산업 +1.17%")
         q = np.mean([[(p["q"][g] / a["q"][g] - 1) * 100 for g in range(5)] for a, p in zip(b, x)], 0)
         print(f"{n:<22}{d('cpi'):>+8.2f}{d('demand'):>+9.2f}{d('output'):>+9.2f}{d('jobless'):>+9.2f}{d('rate'):>+9.2f}{d('fiscal'):>+9.2f}{d('corp'):>+10.1f}{d('co2'):>+9.2f}{d('co2_2'):>+9.2f}{np.mean([p["paid"] for p in x]):>10.2f}조  " + " ".join(f"{v:+.2f}" for v in q))
     a, b = r["기준"], r["기준 (탄소 끔)"]
@@ -60,3 +64,7 @@ if __name__ == "__main__":
         g = carbon.goal(Policy(**kw))
         print(f"   {name:<14} 오래 가면 전환 −{g[0] * 100:.1f}% 산업 −{g[1] * 100:.1f}% 수송 −{g[2] * 100:.1f}% 건물 −{g[3] * 100:.1f}%, 모두 −{(carbon.E * g).sum() / carbon.E.sum() * 100:.2f}% ({(carbon.E * g).sum():.1f}백만 톤)")
     print(f"\n3. 기준 세계가 탄소를 넣기 전과 끝자리까지 같나: {same}")
+    g = carbon.goal(Policy(ctax=10 * carbon.EUR))
+    verdict.within("탄소 값 10유로에 오래 가면 주는 배출 (%)", -(carbon.E * g).sum() / carbon.E.sum() * 100, -4.7, -2.7, "OECD 2022: −3.7 (± 1은 v59가 정함)")
+    verdict.true("탄소를 꺼도 기준 세계가 같음", same, "지금 제도와의 차이만 내는 규칙")
+    verdict.done()

@@ -1,11 +1,11 @@
 """v48~v54 확인: 논문·통계로 바꾼 숫자(Policy.numbers)를 모두 껐을 때(v45), v49의 셋만 껐을 때(v48), v49의 셋까지 켰을 때(v49), 은행의 대출 조임(Policy.credit)까지 켰을 때(v50), 최저임금에 줄어드는 일자리(labor.ELAST)까지 바꿨을 때(v51), 줄어드는 근로시간(labor.HOURLOSS)까지 넣었을 때(v52), 큰 불황에 줄어드는 투자(Policy.invest)까지 넣었을 때(v54) 같은 실험의 답을 나란히 낸다.
 기준 세계와의 차이, 시드 8개 평균. 실행: python3 numbers_check.py (코어 4개로 약 2분)
 python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 16분)
-python3 numbers_check.py joint 200: 숫자 85개를 한꺼번에 200번 새로 뽑아 답의 폭과, 폭을 가장 크게 가르는 숫자를 낸다 (v59, 약 15분. 수를 안 적으면 화면과 같은 30번)"""
+python3 numbers_check.py joint 200: bands.py의 숫자를 한꺼번에 200번 새로 뽑아 답의 폭과, 폭을 가장 크게 가르는 숫자를 낸다 (v59, 약 15분. 수를 안 적으면 화면과 같은 30번)"""
 import functools, sys
 from multiprocessing import Pool
 import numpy as np
-import bands, korea, lab
+import bands, korea, lab, verdict
 from base import Policy, load
 
 homes = load()
@@ -18,6 +18,11 @@ CASES = {                                                         # 이름: (기
     "수출 급감": ({}, dict(scenario="export")), "반도체 불황": ({}, dict(scenario="chip")), "유가 +30%": ({}, dict(scenario="oil_up"))}
 SHOW = (("소비 1년%", "demand", 12), ("소비 2년%", "demand", 24), ("실업 2년%p", "jobless", 24), ("물가 1년%p", "cpi", 12),
         ("서울집값 2년%", "seoul", 24), ("코스피 1년%", "kospi", 12), ("살림 2년 조", "fiscal", 24))
+# 경제학 교과서와 연구가 방향을 두고 다투지 않는 것만 (v59): 실험마다 (보는 것, 오르면 1, 내리면 −1). 최저임금의 소비처럼 연구가 엇갈리는 것은 넣지 않는다
+SIGNS = {"금리 +1%p (고정)": (("demand", -1), ("cpi", -1), ("seoul", -1)), "소득세 +1%p": (("demand", -1), ("fiscal", 1)), "국민연금 13%": (("demand", -1), ("fiscal", 1)),
+         "부가세 12%": (("demand", -1), ("cpi", 1), ("fiscal", 1)), "재산세 2배": (("demand", -1), ("seoul", -1), ("fiscal", 1)), "탄소세 5만원": (("demand", -1), ("cpi", 1), ("fiscal", 1)),
+         "최저임금 12,000원": (("cpi", 1), ("jobless", 1)), "서울 LTV 70%": (("seoul", 1),), "경기 걱정": (("demand", -1), ("cpi", -1)), "경기 걱정에 쿠폰 20만": (("demand", 1), ("fiscal", -1)),
+         "수출 급감": (("demand", -1), ("jobless", 1), ("fiscal", -1)), "반도체 불황": (("demand", -1), ("jobless", 1), ("kospi", -1), ("fiscal", -1)), "유가 +30%": (("demand", -1), ("cpi", 1))}
 RANGE = [n[:4] for n in bands.NUMBERS[:bands.MEASURED]]          # 자료로 폭을 잰 숫자: 있는 파일, 이름, 낮은 끝, 높은 끝 (v59부터 bands.py 한 곳에 적는다)
 
 
@@ -94,3 +99,7 @@ if __name__ == "__main__":
         for name, mode in MODES:
             d = (got[key({**b, **p}), key(mode)] - got[key(b), key(mode)]).mean(0)
             print(f"  {title if name == 'v45' else '':<16}{name}  " + "  ".join(f"{n} {v:+.2f}" for v, (n, _, _) in zip(d, SHOW)))
+        now = {k: (n, x) for x, (n, k, _) in reversed(list(zip(d, SHOW)))}   # 지금 판의 답 (소비는 1년, 실업은 2년)
+        for k, sign in SIGNS[title]:
+            verdict.true(f"{title}: {now[k][0]} {now[k][1]:+.2f}, {'오름' if sign > 0 else '내림'}", now[k][1] * sign > 0, "방향을 두고 다투지 않는 것")
+    verdict.done()

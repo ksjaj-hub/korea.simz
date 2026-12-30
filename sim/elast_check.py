@@ -12,6 +12,7 @@
 (유진성 2021 −4.1~−4.6%p, 양지연 2017, 김주영 2011, 이병희 2008. 그 자리에 다른 사람이 들어오면 일자리는 안 준다), 새로 생긴 공장의 크기(Baek 외 2019).
 """
 import numpy as np
+import labor, verdict
 
 BELOW, APPLY, REAL10 = 0.917, 0.37, 3.76 / 14.74 * 10          # 빌린 임금 쪽 숫자: 미만율 1%p, 적용률 1%p, 실질 최저임금 10%에 평균 시급 %
 
@@ -61,3 +62,6 @@ if __name__ == "__main__":
     print(f"근로시간까지 친 {sum(s[4] is not None for s in STUDIES)}편의 가운데 값 {np.median([s[4] for s in STUDIES if s[4]]):.2f}")
     print("외국: 헝가리 회사 0.16(0.02) 2년, 0.23(0.03) 4년 (Harasztosi·Lindner 2019 표 2). 최저임금을 받는 집단의 임금 1%에 고용 0.13% (논문 72편의 가운데 값, Dube·Zipperer 2024) "
           f"→ 그 사람들이 평균의 56%를 버는 모형에서 {0.13 / 0.56:.2f}")
+    verdict.within("labor.ELAST, 연구의 가운데 절반", labor.ELAST, *np.percentile(x, (25, 75)), "숫자가 있는 한국 연구 10편")
+    verdict.within("labor.ELAST, 표준오차 있는 연구", labor.ELAST, *pooled(*zip(*[(s[2], s[3]) for s in STUDIES if s[3]]))[1:], "표준오차가 있는 5편 평균의 95% 폭")
+    verdict.done()

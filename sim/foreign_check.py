@@ -7,6 +7,7 @@ from multiprocessing import Pool
 from base import Policy, load
 from korea import run
 import foreign as F
+import verdict
 
 homes = load()
 
@@ -44,3 +45,10 @@ if __name__ == "__main__":
         for kw in cases:
             m = np.mean(pool.map(pair, [(s, kw) for s in range(1, 11)]), 0)
             print(f"{str(kw):<22}" + "".join(f"{v:>+10.3f}" for v in m))
+            if kw.get("e9", 0) > 80:
+                verdict.within(f"쿼터 {kw['e9']}천 명으로 늘릴 때 외국인 차이 (만 명)", m[0], 0, 0, "쿼터는 천장이다: 2025년 쿼터 13만에 발급 약 5.3만")
+            if kw == dict(e9=0):
+                verdict.true("쿼터가 0이면 외국인도 GDP도 준다", m[0] < 0 and m[1] < 0, "일하는 사람이 주니까")
+    verdict.near("출발점 외국인 노동자 (명)", F.F_START.sum(), 287424, 0.01, "2026년 7월 E-9 체류 287,424")
+    verdict.within("1년 동안 느는 몫 (%)", (f.sum() / F.F_START.sum() - 1) * 100, 2, 5, "2024→2025년 +4.0%, 2025→2026년 7월 한 해로 +2.8%")
+    verdict.done()

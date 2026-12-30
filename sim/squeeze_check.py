@@ -8,6 +8,7 @@ from multiprocessing import Pool
 import numpy as np
 from base import load
 import commodity, industry, korea, lab, oil, squeeze
+import verdict
 
 H = load()
 SEEDS = range(1, 21)
@@ -59,6 +60,13 @@ if __name__ == "__main__":
                 korea.step(w)
             print(f"{name}: 떠안은 비용 {squeeze.absorbed(w):.1f}조/년 (인건비의 {w.sq * 100:.2f}%), 업종별 s % " + " ".join(f"{x * 100:.2f}" for x in w.sq_k)
                   + " │ 12번째 달 업종별 임금 % " + " ".join(f"{x * 100:+.3f}" for x in w.sq_wage_k))
+            verdict.true(f"{name}: 떠안은 비용이 0보다 큼", squeeze.absorbed(w) > 0, "값에 다 못 얹은 몫")
+            if "탄소세" in name:
+                verdict.true(f"{name}: 제조업이 가장 많이 떠안음", np.argmax(w.sq_k) == industry.NAMES.index("제조업"), "배출 자료: 산업 부문이 가장 크고 거의 제조업")
+            worst = []
             for label, mode, split in MODES:
                 m, s = diff(c, mode, split, pool)
+                worst.append(m[3])
                 print(f"{label:<26}{m[0]:>+8.2f}{m[1]:>+7.2f}{m[2]:>+8.2f}{m[3]:>+7.2f} │ " + " ".join(f"{x:+.2f}" for x in s))
+            verdict.true(f"{name}: 경로를 넣으면 2년째 실업률이 안 내림", worst[-1] >= worst[0], "비용을 떠안은 회사가 사람을 더 뽑지는 않는다")
+    verdict.done()

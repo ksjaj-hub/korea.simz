@@ -4,6 +4,7 @@
 (그러면 무엇을 고쳐도 불합격이 되고, 틀린 답도 합격이 된다).
 
     within("이름", 값, 아래, 위, "기준의 근거")     값이 아래~위 안인가
+    near("이름", 값, 실제, .15, "기준의 근거")      실제 값의 ±15% 안인가 (출발점을 통계와 견줄 때. 한 해 조사와 행정 통계가 이만큼은 서로 다르다)
     true("이름", 참거짓, "기준의 근거")             맞는 말인가
     done()                                        끝에 한 번. 합격 수를 세고, 새 불합격이 있으면 종료 코드 1 (자동 검사가 여기서 멈춘다)
 
@@ -12,28 +13,36 @@ known="까닭"을 주면 '이미 아는 약점'이다. 불합격이어도 멈추
 """
 import sys
 
-rows = []                                                        # (판정, 줄)
+rows = []                                                        # (판정, 보여 줄 줄)
+
+
+def show(x):
+    return f"{x:,.0f}" if abs(x) >= 1000 else f"{x:.1f}" if abs(x) >= 10 else f"{x:.3g}"
 
 
 def judge(name, ok, shown, source, known):
-    mark = ("합격" if ok else "불합격") if not known else ("고쳐짐" if ok else "아는 약점")
-    rows.append(mark)
-    if len(rows) == 1:
-        print("\n판정")
-    print(f"  [{mark}] {name}: {shown}   근거: {source}" + (f"   까닭: {known}" if known and not ok else "") + ("   (known을 지우세요)" if known and ok else ""))
-    return ok
+    mark = ("고쳐짐" if ok else "아는 약점") if known else ("합격" if ok else "불합격")
+    tail = "" if not known else "   이제 합격이니 known을 지우세요" if ok else f"   까닭: {known}"
+    rows.append((mark, f"  [{mark}] {name}: {shown}   근거: {source}{tail}"))
 
 
 def within(name, value, lo, hi, source, known=None):
-    value = float(value)
-    return judge(name, lo <= value <= hi, f"{value:+.2f} (기준 {lo:+g} ~ {hi:+g})", source, known)
+    judge(name, lo <= value <= hi, f"{show(value)} (기준 {show(lo)} ~ {show(hi)})", source, known)
+
+
+def near(name, value, real, share, source, known=None):
+    """실제 값의 ±share 안인가."""
+    within(name, value, real - abs(real) * share, real + abs(real) * share, source, known)
 
 
 def true(name, ok, source, known=None):
-    return judge(name, bool(ok), "맞음" if ok else "아님", source, known)
+    judge(name, bool(ok), "맞음" if ok else "아님", source, known)
 
 
 def done():
-    count = {m: rows.count(m) for m in ("합격", "불합격", "아는 약점", "고쳐짐")}
+    print("\n판정")
+    for _, line in rows:
+        print(line)
+    count = {m: sum(r[0] == m for r in rows) for m in ("합격", "불합격", "아는 약점", "고쳐짐")}
     print("판정 합계: " + ", ".join(f"{m} {n}" for m, n in count.items() if n or m in ("합격", "불합격")))
     sys.exit(1 if count["불합격"] else 0)
