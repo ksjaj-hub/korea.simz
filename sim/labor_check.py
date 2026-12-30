@@ -3,7 +3,7 @@
 from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
-from base import Policy, Rule, load
+from base import Policy, load
 from korea import build, retax, step
 from self_emp import SEEN_U, U0
 import labor
@@ -65,22 +65,20 @@ def near(seed, mw=1.201):
     return out
 
 
-def okun(k, seeds=range(1, 13), cut=0.02):
-    """가계 소비를 처음부터 cut만큼 줄였을 때 12개월 평균 '매출 1% 감소당 실업률 변화(%p)'. Rule.okun = k."""
-    homes, out = load(), []
-    for s in seeds:
-        runs = []
-        for c in (0, cut):
-            w = build(homes, s, Policy(auto_rate=False), replace(Rule(), okun=k), None)
-            w.usual = w.usual * (1 - c)
-            for _ in range(12):
-                step(w)
-            runs.append(w)
-        a, b = runs
-        du = np.mean([y["jobless"] - x["jobless"] for x, y in zip(a.log, b.log)])
-        dl = np.mean([x["demand"] - y["demand"] for x, y in zip(a.log, b.log)]) * 0.49   # 회사 매출의 49%가 가계 소비
-        out.append(du / dl)
-    return float(np.median(out))
+def okun(seed, cut=0.02):
+    """가계 소비를 처음부터 cut만큼 줄였을 때 첫해 평균: 생산(w.level)이 1% 줄 때 실업률이 오르는 폭 (%p).
+    v58까지는 소비 × 0.49로 나눴다(산업을 넣기 전의 몫). 지금 생산은 소비가 1% 줄 때 0.30%만 주니 반응이 실제보다 작아 보였다 (v59)."""
+    homes, runs = load(), []
+    for c in (0, cut):
+        w = build(homes, seed, Policy(auto_rate=False), None, None)
+        w.usual = w.usual * (1 - c)
+        got = []
+        for _ in range(12):
+            step(w)
+            got.append((w.log[-1]["jobless"], 100 * w.level))
+        runs.append(np.mean(got, 0))
+    jobless, level = runs[1] - runs[0]
+    return jobless / -level
 
 
 if __name__ == "__main__":
@@ -103,14 +101,16 @@ if __name__ == "__main__":
         income, spent = np.mean(pool.map(near, range(1, 9)), 0)
     print(f"+16.4%에 최저임금 근처 집이 나머지 집보다 첫해에 더 번 폭 {income:+.1f}%, 더 쓴 폭 {spent:+.1f}% "
           "(2018년 실제, 노동패널 이중차분, 괄호는 표준오차: 소득 +3.4%(2.7)·+2.9%(2.7), 소비 −0.4%(1.9)·−1.8%(1.7). 김재호·정주연 2020 표 5·6)")
-    u = okun(Rule().okun)
-    print(f"가계 소비 2% 감소 → 매출 1% 감소당 일자리를 잃는 몫 {u / SEEN_U:.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p, 맞춤 C), "
+    with Pool() as pool:
+        u = float(np.mean(pool.map(okun, range(1, 25))))
+    print(f"가계 소비 2% 감소 → 생산 1% 감소당 일자리를 잃는 몫 {u / SEEN_U:.2f}%p (오쿤 계수 2~4 → 0.25~0.5%p), "
           f"그중 {SEEN_U:.0%}만 실업자로 잡혀 실업률 {u:+.2f}%p (v48, 견줄 것: GDP 1%에 0.05~0.09%p, 2003~2026년 분기)")
     study = "김재호·정주연 2020, 노동패널 (계수 ± 1.96 × 표준오차)"
     verdict.within("최저임금 근처 집이 더 번 폭 (%)", income, 3.4 - 1.96 * 2.7, 3.4 + 1.96 * 2.7, f"{study} 표 5")
     verdict.within("최저임금 근처 집이 더 쓴 폭 (%), 첫 식", spent, -0.4 - 1.96 * 1.9, -0.4 + 1.96 * 1.9, f"{study} 표 5")
     verdict.within("최저임금 근처 집이 더 쓴 폭 (%), 둘째 식", spent, -1.8 - 1.96 * 1.7, -1.8 + 1.96 * 1.7, f"{study} 표 6",
                    known="모형의 소비가 더 는다. 표본이 작아 두 식이 서로 다르고, 옮기는 몫 MW_ADJUST의 폭(0~1)이 답의 폭에 들어 있다")
-    verdict.within("매출 1%에 잃는 일자리 (%p)", u / SEEN_U, 0.25, 0.5, "오쿤 계수 2~4")
-    verdict.within("매출 1%에 실업률 (%p)", u, 0.045, 0.095, "GDP 1%에 0.05~0.09%p (2003~2026년 분기)")
+    strong = "Rule.okun 0.6을 소비 × 0.49로 나눠 맞춘 탓에 생산으로 재면 세다. 0.4면 일자리 0.35%, 실업률 0.10%p. 낮추면 불황 답이 모두 바뀌어 따로 고칠 일이다 (docs/model_spec.md 6장 okun)"
+    verdict.within("생산 1%에 잃는 일자리 (%p)", u / SEEN_U, 0.25, 0.5, "오쿤 계수 2~4 (유경준·류덕현 2012)", known=strong)
+    verdict.within("생산 1%에 실업률 (%p)", u, 0.045, 0.095, "GDP 1%에 0.05~0.09%p (2003~2026년 분기)", known=strong)
     verdict.done()
