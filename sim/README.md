@@ -31,7 +31,7 @@
     python3 invest_check.py   # 큰 불황에 줄어드는 투자(money.SLUMP, v54): 위기마다 실제 투자, 안 본 위기 맞히기, 금융위기 다시 돌리기, 폭의 양 끝에서의 답 (코어 4개로 약 20초)
     python3 tune.py      # 규칙 숫자 자동으로 찾기 (몇 분)
     python3 price_fit.py # 집값 속도를 2004~2015년 실제 집값으로 확인 (약 10분)
-    python3 backtest.py  # 실제 2004~2025년 집값으로 시험 (약 4분)
+    python3 backtest.py score  # 실제 2004~2025년 집값으로 시험하고 판정 (코어 4개로 약 6분). score를 빼면 변수 조합 128가지도 다시 골라 40분 넘게 걸림
     python3 jeonse_backtest.py  # 실제 2004~2025년 부동산원 전세지수로 시험하고, 전세 가구 수를 2005~2025년 총조사와 비교 (코어 4개로 약 4분, grid를 붙이면 손잡이 고르기)
     python3 macro_backtest.py  # 실제 1990~2026년 심리·소비·소득·실업·가계 빚·임금·물가·주가로 v48~v50 숫자를 시험 (코어 4개로 약 20초)
     python3 sensitivity.py  # 가정한 규칙 18개 민감도 분석, 모리스 방법 (코어 4개로 약 5분)

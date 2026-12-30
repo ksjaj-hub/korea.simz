@@ -5,7 +5,7 @@
       python3 check_all.py oil tax    이름을 고른 것만
 돈·집 장부(check.py)와 화면(web/test.js)은 따로 돈다. 새 확인 프로그램은 이름만 맞으면 저절로 들어온다.
 """
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import os, subprocess, sys, time
 
@@ -41,7 +41,8 @@ def run(name):
 if __name__ == "__main__":
     bad, table = [], []
     with ThreadPoolExecutor(2) as pool:                          # 둘씩: 코어를 하나만 쓰는 프로그램이 많다
-        for name, r, sec in pool.map(run, programs(sys.argv[1:])):
+        for job in as_completed([pool.submit(run, n) for n in programs(sys.argv[1:])]):   # 끝나는 대로 보여 준다
+            name, r, sec = job.result()
             text = r.stdout[r.stdout.rfind("\n판정\n") + 1:] if "\n판정\n" in r.stdout else ""
             last = text.strip().split("\n")[-1] if text else "판정 없음"
             print(f"\n=== {name} ({sec:.0f}초){'' if r.returncode == 0 else '  ← 불합격'}\n{text.strip() or r.stdout[-1500:]}", flush=True)

@@ -1,6 +1,7 @@
 """백테스트: 매년 실제 한국에서 다시 출발해 1년 뒤 집값을 맞힌다. 변수를 켜고 꺼서 무엇이 도움이 되는지 본다.
 변수 고르기는 2004~2015년으로만 하고, 고른 다음에 시험을 본다."""
 from itertools import combinations
+import sys
 import numpy as np
 import verdict
 from base import Policy, Rule, load
@@ -38,22 +39,24 @@ def error(a, b):
 
 if __name__ == "__main__":
     real = {p: np.array([grew(y) for y in p]) for p in (STUDY, EXAM)}
-    sets = [c for k in range(len(ALL) + 1) for c in combinations(ALL, k)]
     from multiprocessing import Pool                             # 조합마다 따로 계산해 코어 여러 개에 나눈다 (결과는 같다)
-    with Pool() as pool:
-        study = dict(zip(sets, pool.starmap(table, [(c, STUDY, range(1, 9)) for c in sets])))
-        study = {c: error(v[:, 0], real[STUDY]) for c, v in study.items()}
-        best = min(study, key=study.get)
-        exam = dict(zip(sets, pool.starmap(table, [(c, EXAM, range(1, 9)) for c in sets])))   # 고른 뒤에 확인만 한다
-        exam = {c: error(v[:, 0], real[EXAM]) for c, v in exam.items()}
+    best = None
+    if sys.argv[1:] != ["score"]:                                # score면 변수 고르기(40분 넘게)를 건너뛰고 점수와 판정만 낸다 (6분쯤)
+        sets = [c for k in range(len(ALL) + 1) for c in combinations(ALL, k)]
+        with Pool() as pool:
+            study = dict(zip(sets, pool.starmap(table, [(c, STUDY, range(1, 9)) for c in sets])))
+            study = {c: error(v[:, 0], real[STUDY]) for c, v in study.items()}
+            best = min(study, key=study.get)
+            exam = dict(zip(sets, pool.starmap(table, [(c, EXAM, range(1, 9)) for c in sets])))   # 고른 뒤에 확인만 한다
+            exam = {c: error(v[:, 0], real[EXAM]) for c, v in exam.items()}
 
-    print("변수를 켜면 전국 집값 오차가 얼마나 변하나 (%p, 빼기면 도움. 괄호는 32가지 조합 중 도움 된 수)")
-    for n in ALL:
-        diff = lambda e: [e[tuple(x for x in ALL if x in c or x == n)] - e[c] for c in sets if n not in c]
-        print(f"  {n:<8}" + "   ".join(f"{t} {np.mean(diff(e)):+5.2f} ({sum(x < 0 for x in diff(e))})" for t, e in (("공부", study), ("시험", exam))))
-    print("고른 변수:", ", ".join(best) or "없음", f"(오차 {study[best]:.2f})")
+        print(f"변수를 켜면 전국 집값 오차가 얼마나 변하나 (%p, 빼기면 도움. 괄호는 나머지 변수 조합 {2 ** (len(ALL) - 1)}가지 중 도움 된 수)")
+        for n in ALL:
+            diff = lambda e: [e[tuple(x for x in ALL if x in c or x == n)] - e[c] for c in sets if n not in c]
+            print(f"  {n:<8}" + "   ".join(f"{t} {np.mean(diff(e)):+5.2f} ({sum(x < 0 for x in diff(e))})" for t, e in (("공부", study), ("시험", exam))))
+        print("고른 변수:", ", ".join(best) or "없음", f"(오차 {study[best]:.2f})")
 
-    pick = {"금리만 (지난번)": ("금리",), "v32 조합": V32, "고른 변수": best, "변수 전부": tuple(ALL)}
+    pick = {"금리만 (지난번)": ("금리",), "v32 조합": V32, **({"고른 변수": best} if best else {}), "변수 전부": tuple(ALL)}
     with Pool() as pool:
         got = pool.starmap(table, [(v, p, FRESH) for v in pick.values() for p in (STUDY, EXAM)])
     answers = {k: {p: got[2 * i + j] for j, p in enumerate((STUDY, EXAM))} for i, k in enumerate(pick)}
