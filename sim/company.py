@@ -6,6 +6,7 @@ import industry, labor, squeeze
 
 BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
 PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
+HIRE = 0.5                      # 매출이 평소보다 1% 많으면 늘리는 자리 (%, v55, C, 폭 0~0.75). 1995~2015년 GDP와 취업자, 외환위기 앞뒤 뺌 (hire_check.py)
 
 
 def setup(w):
@@ -67,11 +68,14 @@ def step(w):
     w.firm_cash[reopen] = 4 * w.payroll[reopen]                  # 6개월 뒤 새 회사가 들어선다
 
     at = np.maximum(w.firm, 0)
-    short = np.maximum(0, 1 - sales)                             # 안 팔린 만큼 사람을 줄인다
+    need = sales - industry.chip_gap(w)[w.sector] if w.policy.hire != "off" and industry.on(w) else sales   # 반도체는 같은 매출에 사람이 적게 든다 (v55)
+    short = np.maximum(0, 1 - need)                              # 안 팔린 만큼 사람을 줄인다
     seats = w.seats
     extra = 0.0
     if w.policy.labor != "off":                                  # 인건비가 오른 회사는 필요한 사람 수(target)로 1년에 걸쳐 줄인다
         seats = w.target * w.fw_seat * squeeze.jobs(w)           # 외국인 노동자가 늘면 함께 일할 내국인 자리도 조금 는다 (foreign.py). 회사가 떠안은 비용만큼 덜 쓴다 (v34)
+        if w.policy.hire != "off":                               # 더 팔린 만큼 자리를 늘린다 (v55). 자리는 실업자가 일을 찾는 빠르기(아래 find_now)로 채워지고, 매출이 돌아오면 1년에 걸쳐 준다(extra)
+            seats = seats * (1 + HIRE * np.maximum(0, need - 1))
         filled = np.bincount(w.firm[w.firm >= 0], minlength=len(f))
         extra = (np.maximum(0, filled - seats) / np.maximum(filled, 1) / 12)[at]
     k = r.okun if w.policy.labor != "off" else 1.0               # 오쿤 계수에 맞춘 반응 크기 (labor_check.py)
