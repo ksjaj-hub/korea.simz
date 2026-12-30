@@ -4,7 +4,7 @@
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
 시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
 
-실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, boom, crash, oil_up, oil_down, grain_up, metal_up)
+실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, export_up, chip_up, boom, crash, oil_up, oil_down, grain_up, metal_up)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
       python3 lab.py supply=0.3 jongbu=2027 prop_x=1.5 gap=allow   (v14: 입주 물량 변화, 종부세 법 2026/2027/none, 재산세 배수, 서울 갭투자)
       python3 lab.py wolse=slow gap=allow   (v46: 전세가 월세로 바뀌는 속도 2026/slow/off)
@@ -35,7 +35,7 @@ import commodity, estate, industry, law, oil, seasonal, stocks
 # 기준 세계의 정책 = 2027년 제도 (v56). 금액(min_wage, basic, child)은 2027년 원화이고, world()가 모형의 돈(2026년 12월 돈)으로 바꾼다
 BASE = dict(law="2027", rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.10, basic=35.91, child=10.0, aid=0.0, aid_who="all", min_wage=1.07, vat=0.10, corp=0.0,
             supply=0.0, jongbu="2027", prop_x=1.0, gap="ban", wolse="2026", stx=0.0, fuel=0.0, shop_aid=0.0, cgt="2027", acq=1.0, elec=0.0, gas=0.0, voucher=1.0, mcap=1.0, mfloor=1.4, fresh=1.0, fresh_cut=0.73, div="2026", edu_credit=0.0, edu_voucher=0.0, edu_who="low50", ctax=0.0, ets=1.0, auction=0.0, cback="none", e9=75.0, e9_stay=4.83, e8=117.1, budget="save", auto=True, scenario="none")
-LAW26 = dict(law="2026", pension=0.095, basic=34.97, min_wage=1.032, jongbu="2026", cgt="2026", e9=80.0, e8=109.1)   # 2026년 제도의 값 (v54까지의 기준)
+LAW26 = dict(law="2026", pension=0.095, basic=34.97, min_wage=1.032, jongbu="2026", cgt="2026", e9=80.0, e8=109.1)   # 2026년 제도의 값 (v55까지의 기준)
 BASE26 = {**BASE, **LAW26}                                                                # 2026년 실제 숫자와 맞대는 검증 스크립트가 쓴다
 WON = ("min_wage", "basic", "child")                                                      # 원화 금액 손잡이
 POLICIES = ("law", "rate", "ltv", "dsr", "coupon", "tax_shift", "pension", "basic", "child", "aid", "aid_who", "min_wage", "vat", "corp", "supply", "jongbu", "prop_x", "gap", "wolse", "stx", "fuel", "shop_aid", "cgt", "acq", "elec", "gas", "voucher", "mcap", "mfloor", "fresh", "fresh_cut", "div", "e9", "e9_stay", "e8", "edu_credit", "edu_voucher", "edu_who", "ctax", "ets", "auction", "cback", "budget")   # 화면에서 움직이는 정책. auto와 scenario는 두 세계가 같이 쓴다
@@ -70,7 +70,7 @@ def world(homes, seed, c, months=24, rule=None):
         w.policy = replace(w.policy, auto_rate=False)
     if c["scenario"] == "worry":                         # 경기가 나빠진다는 소문을 300만 가구가 처음 듣는다
         w.worry[crowd(w.n, 300, seed)] = 0.9
-    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5), 반도체 불황 (v13)
+    elif c["scenario"] in industry.SCENARIOS:             # 수출 급감(세계 수요 −10%), 원화 약세(환율 +10%) (K5), 반도체 불황 (v13), 수출 급증·반도체 호황 (v55)
         industry.scenario(w, c["scenario"])
     elif c["scenario"] in stocks.SCENARIOS:               # 주가 급등(+30%)·급락(−30%) (v16)
         w.k_mood = stocks.SCENARIOS[c["scenario"]]
@@ -136,7 +136,7 @@ def experiment(homes, c, seeds=SEEDS, months=24):
 def base_worlds(homes, seeds=range(1, 101)):
     """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
     from multiprocessing import Pool
-    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
+    keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "export_up", "chip_up", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
     with Pool() as pool:
         runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
     n = len(seeds)

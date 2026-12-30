@@ -26,19 +26,19 @@ def debt_table(r, cells):
     print("\n국가채무 (D1, GDP 대비 %)                              [모형 / 기관]")
     years = (2025, 2027, 2030, 2040, 2050, 2065, 2072)
     line = lambda x: "".join(f"{at(x, 'debt_ratio', y):7.1f}" for y in years)
-    old = F.run(dict(plan="v54"), cells=cells)
+    old = F.run(dict(plan="v55"), cells=cells)
     print("  해                            2025   2027   2030   2040   2050   2065   2072")
     print("  모형                        " + line(r))
-    print("  모형, 반도체 값이 되돌아가면" + line(old) + "   (GDP가 옛 전망대로. v54까지의 기본)")
+    print("  모형, 반도체 값이 되돌아가면" + line(old) + "   (GDP가 옛 전망대로. v55까지의 기본)")
     print("  기관, 새 GDP                   -   41.9   42.5      -      -      -      -   (정부 1,509.5조 ÷ 3,602조 / 예산정책처 중기 전망)")
     print("  기관, 옛 GDP                49.0   48.0   49.0      -      -  156.3  173.0   (결산·확정 예산·계획 / 기재부 2065 / 예산정책처 2072)")
     print(f"  2065년 빚 {at(r, 'debt', 2065):,.0f}조 (옛 GDP 전망 {at(old, 'debt', 2065):,.0f}조), 건강보험 수지/GDP를 옛 GDP로 나누면 {at(old, 'hi_bal_gdp', 2065):.2f}% (기재부 −2.99)")
     print(f"  관리재정수지/GDP 2040년 {at(r, 'balance', 2040):.1f}%, 2065년 {at(r, 'balance', 2065):.1f}% (기재부 2065년 −5.9%)")
     print(f"  실질 성장률 2040년 {at(r, 'growth', 2040):.2f}%, 2065년 {at(r, 'growth', 2065):.2f}% (기재부 2065년 0.3%)")
-    m = F.run(dict(plan="v54"), cells=cells, start=(2025, 0.491, -0.042))
+    m = F.run(dict(plan="v55"), cells=cells, start=(2025, 0.491, -0.042))
     print(f"  기재부와 같은 출발(2025년 49.1%, 관리재정수지 −4.2%, 옛 GDP)이면 2065년 {at(m, 'debt_ratio', 2065):.0f}% (기재부 156.3%)")
     for name, c in (("생산성 +0.9%p (기재부 성장률쯤)", dict(prod=0.9)), ("국채 금리 2.5%", dict(debt_rate=0.025)), ("둘 다", dict(prod=0.9, debt_rate=0.025))):
-        m = F.run(dict(c, plan="v54"), cells=cells, start=(2025, 0.491, -0.042))
+        m = F.run(dict(c, plan="v55"), cells=cells, start=(2025, 0.491, -0.042))
         print(f"    └ {name:<24s} {at(m, 'debt_ratio', 2065):5.0f}%")
 
 
