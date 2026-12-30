@@ -15,8 +15,8 @@ homes = load()
 def pair(e8):
     out = []
     for seed in range(1, 11):
-        b = lab.world(homes, seed, dict(lab.BASE))
-        p = lab.world(homes, seed, {**lab.BASE, "e8": e8})
+        b = lab.world(homes, seed, dict(lab.BASE26))
+        p = lab.world(homes, seed, {**lab.BASE26, "e8": e8})
         s = p.get("seasonal", [0.0] * 4)
         d = lambda k: p["series"][k][-1] - b["series"][k][-1]
         q = [(p["spent"][g] - b["spent"][g]) / b["spent"][g] * 100 for g in (0, 4)]

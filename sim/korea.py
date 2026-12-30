@@ -3,8 +3,9 @@
 실행: python3 korea.py            여러 사건을 비교한 표
       from korea import run       다른 코드에서 쓰기
 """
+from dataclasses import replace
 import numpy as np
-import basket, carbon, commodity, company, corp, credit, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
+import basket, carbon, commodity, company, corp, credit, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, law, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
 from base import OWN, JEONSE, RULE_V45, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
@@ -46,6 +47,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     money.rescue(w, start=True)                                  # 이미 채무조정 중인 집 (v15)
     education.reset(w)                                           # 학원비 세액공제·교육 바우처 (v29)
     w.usual = habit(w)
+    w.firm0 = w.firm.copy()                                      # 처음 직원 (new_year가 인건비를 다시 셀 때, v56)
     w.total = (w.usual + w.fee_usual).sum()
     w.spent = np.zeros(w.n)                                      # 집마다 쓴 돈의 합 (화면의 분위별 영향에 쓴다)
     w.normal = w.demand = w.last_demand = (w.usual * np.where(w.firm < 0, np.where(w.works, pick(w, LOST, LOST_V45), 1), 1) + w.fee_usual).sum() / w.total
@@ -81,6 +83,30 @@ def retax(w):
     new = habit(w)
     k = np.where(getattr(w, "mw_gain", 0) > 0, MW_ADJUST, ADJUST)   # 최저임금으로 번 돈이 는 집은 따로 (v53, 지금은 두 값이 같다)
     w.usual = pick(w, w.usual + k * (new - w.usual), new)
+
+
+def new_year(w):
+    """13번째 달(2028년 1월): 법에 이미 적힌 2028년 제도로 바꾼다 (v56, law.py): 국민연금 +0.5%p, 아동수당 11세 미만, 새 근로장려금.
+    지원금은 지금 집 상태에서 두 해 제도로 각각 셈한 차이만 더한다(그사이 이사해서 달라진 몫이 섞이지 않게). 회사 인건비는 처음 직원으로 다시 셈한다."""
+    names = ("grant", "counted", "grant_ref", "counted_ref")
+    now, usual = [getattr(w, k) for k in names], habit(w)
+    w.month = 12
+    welfare.reset(w)
+    old = [getattr(w, k) for k in names]
+    w.month = 13
+    w.policy = replace(w.policy, pension=w.policy.pension + law.STEP)
+    if w.ref is not None and law.on(w.ref):
+        w.ref = replace(w.ref, pension=w.ref.pension + law.STEP)
+    firm, w.firm = w.firm, w.firm0
+    labor.wages(w); welfare.reset(w)
+    w.pay = w.market
+    labor.firms(w); tax.setup(w)
+    w.firm = firm
+    for k, a, b in zip(names, now, old):
+        setattr(w, k, np.maximum(0, a + getattr(w, k) - b))
+    more = ADJUST * (habit(w) - usual)
+    w.usual = w.usual + more
+    w.law_dip += more.sum() / w.total
 
 
 def payment(w):
@@ -136,6 +162,8 @@ def household(w):
 
 def step(w):
     w.month += 1
+    if w.month == 13 and law.on(w.policy) and w.policy.welfare != "off" and w.policy.labor != "off":
+        new_year(w)                                              # 2028년에 바뀌는 제도 (v56)
     for v in w.outside:
         v.step(w)
     rumor.step(w); stocks.step(w); company.step(w); foreign.work(w); seasonal.work(w); self_emp.step(w); government.step(w); school.step(w); housing.step(w); estate.step(w); dividend.step(w); household(w); foreign.spend(w); seasonal.spend(w); money.step(w); rate.step(w)
