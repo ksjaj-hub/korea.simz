@@ -62,7 +62,7 @@ def setup(w):
     # 65세 이상: 가구주 60세 이상 집 중 시장소득이 낮은 쪽(잡음 섞어서)부터 가구주가 65세 이상이라고 본다. 60~64세가 더 많이 일하기 때문 (D).
     # 전체 인원이 OLD_PEOPLE이 될 때까지 늘린다
     u1, u2 = dice(7, 0, 150, w.ids), dice(7, 0, 151, w.ids)
-    score = np.argsort(np.argsort(w.market)) / w.n + 0.5 * u1
+    score = np.argsort(np.argsort(w.market, kind="stable")) / w.n + 0.5 * u1
     score = np.where(w.age == OLD, score, np.inf)
     order = np.argsort(score, kind="stable")
     add = (1 + ((people >= 2) & (u2 < SPOUSE)))[order]
@@ -75,7 +75,7 @@ def setup(w):
     share = NPS_PEOPLE / (w.old65.sum() * w.scale)
     got = (dice(7, 0, 152, w.ids) < share).astype(int) + ((w.old65 == 2) & (dice(7, 0, 153, w.ids) < share))
     got = np.minimum(got, w.old65)
-    pct = np.argsort(np.argsort(w.market)) / w.n
+    pct = np.argsort(np.argsort(w.market, kind="stable")) / w.n
     tilt = 0.4 + 1.2 * pct
     w.nps = got * NPS_PAY * tilt / np.average(tilt, weights=got)  # 월
     w.nps_people = got
