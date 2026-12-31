@@ -1,7 +1,7 @@
 """v48~v57 확인: 논문·통계로 바꾼 숫자(Policy.numbers)를 모두 껐을 때(v45), v49의 셋만 껐을 때(v48), v49의 셋까지 켰을 때(v49), 은행의 대출 조임(Policy.credit)까지 켰을 때(v50), 최저임금에 줄어드는 일자리(labor.ELAST)까지 바꿨을 때(v51), 줄어드는 근로시간(labor.HOURLOSS)까지 넣었을 때(v52), 큰 불황에 줄어드는 투자(Policy.invest)까지 넣었을 때(v54), 매출이 늘면 더 뽑는 회사(Policy.hire)까지 넣었을 때(v55) 같은 실험의 답을 나란히 낸다.
 기준 세계와의 차이, 시드 8개 평균. 실행: python3 numbers_check.py (코어 4개로 약 2분)
-python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 16분)
-python3 numbers_check.py joint 200: bands.py의 숫자를 한꺼번에 200번 새로 뽑아 답의 폭과, 폭을 가장 크게 가르는 숫자를 낸다 (v59, 약 15분. 수를 안 적으면 화면과 같은 30번)"""
+python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 35분)
+python3 numbers_check.py joint 200: bands.py의 숫자를 한꺼번에 200번 새로 뽑아 답의 폭과, 폭을 가장 크게 가르는 숫자를 낸다 (v59, 약 15분. 수를 안 적으면 화면과 같은 30번, 약 4분)"""
 import functools, sys
 from multiprocessing import Pool
 import numpy as np
