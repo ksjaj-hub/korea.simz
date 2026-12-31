@@ -20,7 +20,7 @@ from verdict import done, true, within
 
 homes = backtest.homes
 YEARS = range(2004, 2026)
-SINK = dict(rate=4.25, ltv=0.7, coupon=20.0, tax_shift=0.01, pension=0.13, aid=10.0, min_wage=1.2, vat=0.12, corp=2.0, supply=0.2, jongbu="2027", prop_x=2.0, stx=0.05,
+SINK = dict(rate=4.25, ltv=0.7, coupon=20.0, tax_shift=0.01, pension=0.13, aid=10.0, min_wage=1.2, vat=0.12, corp=2.0, supply=0.2, jongbu="2026", prop_x=2.0, stx=0.05,
             fuel=-10.0, shop_aid=1.0, cgt="relief", elec=10.0, gas=10.0, mcap=1.5, div="old", e9=20.0, e9_stay=6.3, e8=60.0, edu_credit=15.0, edu_voucher=10.0, ctax=50000.0, cback="equal")
 SCENES = ("export", "worry", "chip", "crash", "grain_up", "metal_up", "oil_up", "export_up", "chip_up")   # 정책을 거의 다 바꾼 나라에 상황을 하나씩 더한다
 
@@ -68,9 +68,9 @@ def past(errors):
 def structure():
     draws = [bands.draw(k) for k in range(1, bands.DRAWS + 1)]
     for n in bands.NUMBERS:
-        lo, mid, hi = (np.hstack([bands.at(n, u)]).astype(float) for u in (0.0, 0.5, 1.0))
+        lo, mid, hi = (bands.flat(bands.at(n, u)) for u in (0.0, 0.5, 1.0))
         inside = ((np.minimum(lo, hi) <= mid) & (mid <= np.maximum(lo, hi))).all()
-        got = np.array([np.hstack([d[n.place, n.name]]) for d in draws], float)[:, 0]
+        got = np.array([bands.flat(d[n.place, n.name]) for d in draws])[:, 0]
         if not inside or lo[0] == hi[0] or (got < mid[0]).sum() > bands.DRAWS / 2 or (got > mid[0]).sum() > bands.DRAWS / 2:
             true(f"{n.place} {n.name}: 지금 값이 폭 안에 있고 뽑기의 가운데다", False, "bands.py 규칙 1·2")
     before = [bands.now(n.place, n.name) for n in bands.NUMBERS]

@@ -21,8 +21,8 @@ def one(args):
 
 
 def diff(pool, c, base, mode):
-    c = {**lab.BASE, **c}
-    b = {**lab.BASE, **(base or {"auto": c["auto"]})}
+    c = {**lab.BASE26, **c}
+    b = {**lab.BASE26, **(base or {"auto": c["auto"]})}
     x = pool.map(one, [(s, b, mode) for s in SEEDS])
     y = pool.map(one, [(s, c, mode) for s in SEEDS])
     d = {k: np.mean([np.array(q["series"][k]) - np.array(p["series"][k]) for p, q in zip(x, y)], 0) for k in KEYS}
@@ -40,7 +40,7 @@ if __name__ == "__main__":
         print("\n2. 기준 세계 (시드 20개, 2년 평균): 켬 / 끔")
         calm = {}
         for mode in ("on", "off"):
-            runs = pool.map(one, [(s, lab.BASE, mode) for s in SEEDS])
+            runs = pool.map(one, [(s, lab.BASE26, mode) for s in SEEDS])
             L = lambda k: np.mean([r["series"][k] for r in runs], 0)
             calm[mode] = [L(k).mean() for k in ("shut", "jobless", "demand")]
             print(f"   {mode:<3} 폐업률 {L('shut').mean():.2f}%, 가게 이익 {L('shop').mean():.1f}, 실업률 {L('jobless').mean():.3f}%, 새로 연 가게 1년 {L('shop_new').sum() / 2:.1f}만, 소비 {L('demand').mean():.2f}")

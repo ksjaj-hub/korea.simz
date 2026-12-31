@@ -78,6 +78,8 @@ NUMBERS += [Number(*n) for n in (
     ("estate", "RSUP", 1.0, 3.0, "D", "집이 1% 더 있으면 월세·전세가 내리는 %"),
     ("estate", "PASS", 0.125, 0.375, "C", "대출금리 변화 중 전월세전환율로 가는 몫"),
     ("deal", "LOCK", 0.9, 2.7, "C", "양도세가 늘 때 덜 내놓는 정도"),
+    ("estate", "SPREAD_L", 3.0, 9.0, "D", "다주택자를 고를 때 자산 순위에 섞는 운 (크면 종부세 대상이, 작으면 역전세 때 빚내는 집주인이 실제에 가깝다)"),
+    ("estate", "C1", 0.0, 0.4, "D", "1주택자 종부세 세액공제 평균 몫"),
     # 물가·금리·바깥 (연구가 준 폭: EXPORT 0.35~1.13)
     ("money", "INVEST", 0.5, 1.5, "C", "실질금리 1%p에 투자가 주는 %"),
     ("money", "ADAPT", 0.15, 0.45, "D", "지난 물가가 기대에 들어가는 몫"),
@@ -130,6 +132,7 @@ NUMBERS += [Number(*n) for n in (
 NUMBERS += [                                                      # 묶음에 같이 곱하는 숫자
     x("korea", "SHARE", 0.85, 1.1, "D", "분위별로 번 돈 중 쓰는 몫"),
     x("korea", "MPC", 0.75, 1.5, "A", "쿠폰·지원금 중 새 소비 (한국은행 2026 0.20, KDI 2020 0.26~0.36)"),
+    x("estate", "SPEED", 0.4, 1.5, "C", "만기가 된 전세가 월세로 바뀌는 확률 (아래 끝은 Policy.wolse의 느린 쪽)"),
     x("money", "TAYLOR", 0.5, 1.5, "B", "중앙은행이 물가·경기·가계 빚에 반응하는 정도"),
     x("carbon", "SEMI", 0.5, 1.5, "B·C", "탄소 값에 배출이 주는 정도"),
     x("education", "EPS", 0.5, 1.5, "D", "학원비의 값 탄력성"),
@@ -164,7 +167,14 @@ def now(place, name):
 
 
 def times(value, k):
+    if isinstance(value, dict):
+        return {name: times(v, k) for name, v in value.items()}
     return tuple(v * k for v in value) if isinstance(value, tuple) else value * k
+
+
+def flat(value):
+    """값 하나, 묶음, 사전, 배수를 모두 숫자 한 줄로."""
+    return np.hstack(list(value.values()) if isinstance(value, dict) else [getattr(value, "k", value)]).astype(float)
 
 
 def between(a, b, u):
@@ -215,7 +225,7 @@ def ends(n):
 
 
 if __name__ == "__main__":
-    text = lambda v: f"×{v.k:g}" if isinstance(v, X) else "·".join(f"{x:g}" for x in np.atleast_1d(v)) if np.size(v) < 4 else "묶음"
+    text = lambda v: f"×{v.k:g}" if isinstance(v, X) else "·".join(f"{x:g}" for x in flat(v)) if len(flat(v)) < 4 else "묶음"
     for n in NUMBERS:
         print(f"{n.place + '.' + '·'.join(np.atleast_1d(n.name)):<26}{text(now(n.place, n.name)):>16}{text(n.lo):>12} ~ {text(n.hi):<12}{n.grade:<5}{n.why}")
     print(f"{len(NUMBERS)}개 (자료로 폭을 잰 것 {MEASURED}개)")

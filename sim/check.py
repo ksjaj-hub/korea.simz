@@ -1,7 +1,8 @@
 """검사: 돈, 집, 보증금이 저절로 생기거나 사라지지 않는지 매달 확인한다."""
+from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
-import bands, estate
+import bands, estate, lab
 from base import OWN, RENT, Policy, load
 from korea import build, crowd, run, step
 from variables import ALL
@@ -9,6 +10,7 @@ from variables.answer import pace
 
 homes = load()
 n = len(homes["income"])
+L27 = lab.policy(Policy(), lab.settle(lab.BASE))                 # 화면의 기준 세계 (v56)
 cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1000), Policy(benefit=False), None), (("hope", -1.0, 1000), Policy(coupon=20), None),
          (None, Policy(shock=3, auto_rate=False), None), (None, Policy(ltv=(0.9, 0.9), dsr=(0.9, 0.9)), None),
          (None, Policy(tax="flat"), None), (("worry", 0.9, 300), Policy(tax_shift=0.03, pension=0.13), None),
@@ -35,7 +37,9 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(numbers="v48", min_wage=1.25), None), (("worry", 1.0, 1000), Policy(min_wage=1.4, pension=0.13, shop_aid=1, shock=3, auto_rate=False, budget="spend"), None),   # 인건비가 얹히는 몫, 실업 때 아끼는 몫 (v49)
          (None, Policy(credit="off", vat=0.15, pension=0.13), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, min_wage=1.3, shock=3, auto_rate=False), None),   # 은행이 대출을 조이는 큰 불황 (v50)
          (None, Policy(invest="off", vat=0.20, pension=0.20), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, corp_rate=3, shock=3, auto_rate=False, budget="spend"), None),   # 투자가 주는 큰 불황 (v54)
+         (None, Policy(wealth="off"), None), (("worry", 1.0, 1000), Policy(wealth="off", shock=3, auto_rate=False, gap_ban=False, cgt="relief"), None),   # 시작 재산 (v57)
          (None, Policy(hire="off", vat=0.05, corp_rate=-3), None), (("hope", 0.9, 300), Policy(vat=0.0, corp_rate=-3, shock=-2, auto_rate=False, tax_shift=-0.03, budget="spend"), None),   # 매출이 늘어 더 뽑는 호황 (v55)
+         (None, L27, None), (("worry", 1.0, 1000), replace(L27, coupon=20, min_wage=1.25, pension=0.13, tax_shift=0.02, budget="spend"), None), (("hope", 0.9, 300), replace(L27, jongbu="2026", cgt="relief", acq_x=0.5, gap_ban=False, shock=2, auto_rate=False), None),   # 2027년 제도와 13번째 달의 2028년 몫 (v56)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 
 

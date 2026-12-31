@@ -44,7 +44,7 @@ def one(args):
     """옮기는 몫 k일 때: 최저임금 근처 집의 첫해 소득·소비(+16.4%, labor_check.near)와 12,000원의 12·24번째 달 소비(기준 세계와의 차이, %)."""
     k, seed = args
     korea.MW_ADJUST = k
-    a, b = (lab.world(load(), seed, {**lab.BASE, **p})["series"]["demand"] for p in ({}, dict(min_wage=1.2)))
+    a, b = (lab.world(load(), seed, {**lab.BASE26, **p})["series"]["demand"] for p in ({}, dict(min_wage=1.2)))
     return *labor_check.near(seed), b[11] - a[11], b[23] - a[23]
 
 

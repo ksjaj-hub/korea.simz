@@ -12,7 +12,7 @@ from dataclasses import replace
 from multiprocessing import Pool
 import numpy as np
 from base import Rule, load, dice
-from lab import BASE, world
+from lab import BASE26 as BASE, world
 
 # 이름: (아래, 위). 가운데 근처가 지금 값. find, buy, sell은 다른 값을 바꾸면 다시 맞추는(C) 값이라 뺀다
 RANGE = {"pull": (1.5, 4.5), "push": (1.0, 3.0), "hope": (1.25, 3.75), "fear": (0.75, 2.25), "rate": (0.05, 0.3), "price": (0.5, 1.5),

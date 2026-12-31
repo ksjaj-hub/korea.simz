@@ -22,13 +22,14 @@ Policy.welfare가 "off"면 v5처럼 공적이전이 소득 안에 섞여 일하�
 - 재산의 소득환산: 기초연금 연 4%, 기본재산 대도시 1.35억·그 밖 0.85억, 금융재산 2천만 공제 A(단순화). 생계·주거급여 주거용 재산 월 1.04% A, 기본재산 서울 9,900만·그 밖 6,900만 B
 """
 import numpy as np
-from base import FORTY, OLD, SEOUL, OWN, dice
-import tax
+from base import FORTY, OLD, SEOUL, OWN, dice, start
+import law, tax
 
 MEDIAN = np.array([256.4238, 419.9292, 535.9036, 649.4738])     # 2026년 기준중위소득 월 (1~4인)
 # 아래 둘은 실제 수급자·지출에 맞춘 값이다 (C, fit()으로 다시 찾는다). 가상 가구의 소득이 사람 단위 행정 자료와 달라서 필요하다
-OWN_INCOME = 0.8502                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
-TAKE = 0.6516                                                 # 근로·자녀장려금을 받는 몫(신청·심사). 연간 약 5.4조(2024년 귀속 정기 3.01조 + 반기 약 2.4조 어림)에 맞춤
+OWN_INCOME = 0.8530                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
+TAKE = 0.6672                                                 # 근로·자녀장려금을 받는 몫(신청·심사). 연간 약 5.4조(2024년 귀속 정기 3.01조 + 반기 약 2.4조 어림)에 맞춤
+OWN_V56, TAKE_V56 = 0.8502, 0.6516                             # Policy.wealth를 끄면 쓰는 v56까지의 값 (v57)
 OWN_V6, TAKE_V6 = 1.064, 0.6079                                # 노동(K3)을 끄면 쓰는 v6 값
 ASSET_SEEN = 1.0                                               # v14 방식(calib off, 주거급여)에서 재산 환산을 다 본다. v14는 재산을 0으로 봐도 생계급여 가구가 실제보다 적었다(112만 < 133.8만): 아동수당·장려금을 소득으로 세고 근로소득 공제가 없어서
 # v15(Policy.calib): 생계·주거급여 소득인정액을 법대로. 2026년 국민기초생활보장사업안내(찾기 쉬운 생활법령 정리)·지자체 안내 A/B
@@ -61,7 +62,7 @@ def setup(w):
     # 65세 이상: 가구주 60세 이상 집 중 시장소득이 낮은 쪽(잡음 섞어서)부터 가구주가 65세 이상이라고 본다. 60~64세가 더 많이 일하기 때문 (D).
     # 전체 인원이 OLD_PEOPLE이 될 때까지 늘린다
     u1, u2 = dice(7, 0, 150, w.ids), dice(7, 0, 151, w.ids)
-    score = np.argsort(np.argsort(w.market)) / w.n + 0.5 * u1
+    score = np.argsort(np.argsort(w.market, kind="stable")) / w.n + 0.5 * u1
     score = np.where(w.age == OLD, score, np.inf)
     order = np.argsort(score, kind="stable")
     add = (1 + ((people >= 2) & (u2 < SPOUSE)))[order]
@@ -74,19 +75,15 @@ def setup(w):
     share = NPS_PEOPLE / (w.old65.sum() * w.scale)
     got = (dice(7, 0, 152, w.ids) < share).astype(int) + ((w.old65 == 2) & (dice(7, 0, 153, w.ids) < share))
     got = np.minimum(got, w.old65)
-    pct = np.argsort(np.argsort(w.market)) / w.n
+    pct = np.argsort(np.argsort(w.market, kind="stable")) / w.n
     tilt = 0.4 + 1.2 * pct
     w.nps = got * NPS_PAY * tilt / np.average(tilt, weights=got)  # 월
     w.nps_people = got
     # 9세 미만 아이: 39세 이하·40대 3인 이상 집에 (3인 1명, 4인 이상 2명까지) 전체가 KIDS9가 되게
     can = np.where(w.age <= FORTY, np.array([0, 0, 1, 2])[w.size], 0)
     u3 = dice(7, 0, 154, w.ids)
-    lo, hi = 0.0, 1.0
-    for _ in range(40):
-        p = (lo + hi) / 2
-        kid = np.where(u3 < p, can, 0)
-        lo, hi = (p, hi) if kid.sum() * w.scale < KIDS9 else (lo, p)
-    w.kid9 = kid
+    w.kid9 = kids(w, can, u3, KIDS9)
+    w.kid_can = can, u3                                        # 아동수당 나이가 오르면 같은 순서로 더 뽑는다 (v56)
     cum = np.cumsum(BIRTHS) / BIRTHS.sum()                     # 나이는 그해 출생아 수에 비례
     a1, a2 = (np.searchsorted(cum, dice(7, 0, 155 + j, w.ids)) for j in range(2))
     first, second = (w.kid9 >= 1), (w.kid9 >= 2)
@@ -99,12 +96,27 @@ def setup(w):
     w.prop_y = w.market - w.wage_y - w.biz_y                       # 재산·사적이전 소득 (연)
     w.asset_month = asset_income(w)
     from dataclasses import replace
-    base = replace(w.policy, basic=34.97, child=10.0, eitc=1.0, floor=0.32)
+    base = replace(w.policy, law="2026", basic=34.97, child=10.0, eitc=1.0, floor=0.32)
     w.grant0 = grants(w, base)                                 # 2026년 제도 그대로일 때 (나머지를 정하는 기준)
     w.part0, w.counted0 = w.part, w.counted
-    w.top0 = top_up(w, w.market / 12, w.grant0, base.floor, counted=w.counted0)    # 검증용: 시장소득만 있을 때 생계급여를 받을 집과 금액
+    w.top0 = top_up(w, w.market / 12, w.grant0, base, counted=w.counted0)    # 검증용: 시장소득만 있을 때 생계급여를 받을 집과 금액
     w.other = np.maximum(0, w.pub_survey - w.grant0)           # 그 밖 공적이전 (월, 고정). 조사의 공적이전에는 이미 받는 생계급여가 들어 있다
     reset(w)
+
+
+def kids(w, can, u, target):
+    """아이가 있을 수 있는 집(can명까지)에서 아이 수의 합이 target(만 명)이 되게 u가 작은 집부터 뽑는다."""
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        p = (lo + hi) / 2
+        kid = np.where(u < p, can, 0)
+        lo, hi = (p, hi) if kid.sum() * w.scale < target else (lo, p)
+    return kid
+
+
+def median(w, p):
+    """정책 p의 기준중위소득 (월, 집마다)."""
+    return (law.MEDIAN if law.on(p) else MEDIAN)[w.size]
 
 
 def reset(w):
@@ -114,6 +126,10 @@ def reset(w):
     w.wage_y, w.wage2_y, w.biz_y, _, _, _ = tax.split(w)
     w.wage_y = w.wage_y + w.wage2_y
     w.prop_y = w.market - w.wage_y - w.biz_y
+    w.grant_ref, w.counted_ref = w.grant0, w.counted0          # 기준 세계의 제도로 받을 돈 (v56)
+    if w.ref is not None:
+        w.grant_ref = grants(w, w.ref)
+        w.counted_ref = w.counted
     w.grant = grants(w, w.policy)
 
 
@@ -126,10 +142,9 @@ def asset_income(w):
     현금은 생활준비금을 빼고 금융(6.26%). 빚은 일반 → 금융 → 주거용 순서로, 기본재산액은 주거용 → 일반 → 금융 순서로 뺀다.
     부동산은 공시가격(시세 × OFFICIAL)으로 본다. 자동차는 없다고 본다 (D)."""
     k = np.where(w.region == SEOUL, 0, 1)
-    real = np.maximum(0, w.asset - w.fin) * OFFICIAL
-    home = np.where(w.tenure == OWN, real, w.deposit)
+    home = np.where(w.tenure == OWN, np.maximum(0, w.house) * OFFICIAL, w.deposit)
     cap = np.array(HOME_CAP)[k]
-    H, G, F = np.minimum(home, cap), np.maximum(0, home - cap) + np.where(w.tenure == OWN, 0, real), np.maximum(0, w.cash - FIN_KEEP)
+    H, G, F = np.minimum(home, cap), np.maximum(0, home - cap) + np.maximum(0, w.land) * OFFICIAL, np.maximum(0, w.cash - FIN_KEEP)
     D = w.debt.copy()
     for X in (G, F, H):
         c = np.minimum(X, D); X -= c; D -= c
@@ -147,11 +162,11 @@ def recognized(w, monthly_income, v14=False):
     return monthly_income + np.maximum(0, w.net_asset - base) * 0.0104 * ASSET_SEEN
 
 
-def top_up(w, earn_month, grant, floor_rate, paid=0, counted=None):
-    """생계급여: 소득인정액이 기준중위소득 floor_rate보다 낮으면 차이를 채운다. 그 밖 공적이전(w.other)도 소득으로 센다.
+def top_up(w, earn_month, grant, policy, paid=0, counted=None):
+    """생계급여: 소득인정액이 기준중위소득의 policy.floor보다 낮으면 차이를 채운다. 그 밖 공적이전(w.other)도 소득으로 센다.
     earn_month는 시장소득, paid는 실업급여. v15(법대로): 근로·사업소득은 30% 공제하고, 규칙 지원금 중 국민연금·기초연금만 소득으로 센다
     (아동수당·부모급여·근로·자녀장려금·주거급여는 소득에서 뺀다). counted는 소득으로 세는 지원금(없으면 지금 정책의 w.counted)."""
-    line = MEDIAN[w.size] * floor_rate
+    line = median(w, policy) * policy.floor
     if legal(w):
         counted = w.counted if counted is None else counted
         have = recognized(w, earn_month * (1 - WORK_CUT * w.work_frac) + paid + counted + getattr(w, "other", 0))
@@ -162,7 +177,7 @@ def top_up(w, earn_month, grant, floor_rate, paid=0, counted=None):
 
 def basic_pension(w, amount):
     """기초연금 (월, 집 합계)."""
-    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * (OWN_INCOME if w.policy.labor != "off" else OWN_V6) + w.nps
+    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * (start(w, OWN_INCOME, OWN_V56) if w.policy.labor != "off" else OWN_V6) + w.nps
     base = np.where(w.region == SEOUL, 13500, 8500)
     asset = np.maximum(0, w.net_asset - base - np.minimum(w.fin, 2000)) * 0.04 / 12
     line = np.where(w.old65 == 2, 395.2, 247.0)
@@ -171,14 +186,14 @@ def basic_pension(w, amount):
     return np.where(ok, amount * w.old65 * np.where(w.old65 == 2, 0.8, 1), 0)
 
 
-def eitc(w, scale):
+def eitc(w, scale, table=EITC):
     """근로·자녀장려금 (월로 나눠 줌. 실제는 1년에 한두 번)."""
     earned = w.wage_y + w.biz_y
     total = earned + w.prop_y + w.nps * 12                         # 총소득에는 재산·연금 소득도 들어간다 (단순화)
     people = np.array([1, 2, 3, 4])[w.size]
     kind = np.where(people == 1, 0, np.where(w.dual, 2, 1))
     amt = np.zeros(w.n)
-    for k, (up, flat, cap, top) in enumerate(EITC.values()):
+    for k, (up, flat, cap, top) in enumerate(table.values()):
         a = np.select([total < up, total < flat, total < cap], [top * total / up, top, top * (cap - total) / (cap - flat)], 0)
         a = np.where(earned > 0, a, 0)
         amt = np.where(kind == k, a, amt)
@@ -186,7 +201,7 @@ def eitc(w, scale):
     kids = getattr(w, "kids", 0) + w.kid9
     ctc = np.where((total < 7000) & (earned > 0) & (kids > 0), kids * np.clip(100 - 50 * (total - 2100) / 4900, 50, 100), 0)
     w.eitc_homes, w.ctc_homes = (amt * asset_cut > 0), (ctc * asset_cut > 0)
-    take = dice(7, 0, 158, w.ids) < (TAKE if w.policy.labor != "off" else TAKE_V6)                           # 신청해서 받는 집
+    take = dice(7, 0, 158, w.ids) < (start(w, TAKE, TAKE_V56) if w.policy.labor != "off" else TAKE_V6)                           # 신청해서 받는 집
     w.eitc_homes, w.ctc_homes = w.eitc_homes & take, w.ctc_homes & take
     return (amt + ctc) * asset_cut * take * scale / 12
 
@@ -194,18 +209,19 @@ def eitc(w, scale):
 def grants(w, policy):
     """생계급여를 뺀 규칙 지원금의 합 (월). 각 제도 금액은 w.part에 남긴다(검증용)."""
     rest = 0.6                                                   # 비수도권 추가분 평균 (10.5만 + 인구감소지역 일부, D)
-    child = w.kid9 * (policy.child + np.where(w.region == SEOUL, 0, rest))
+    y = law.year(w) if law.on(policy) else 2026                  # 어느 해 제도인가 (v56)
+    child = (w.kid9 if y == 2026 else kids(w, *w.kid_can, law.KIDS[y])) * (policy.child + np.where(w.region == SEOUL, 0, rest))
     parent = w.baby0 * 100 + w.baby1 * 50
     basic = basic_pension(w, policy.basic)
-    credit = eitc(w, policy.eitc)
+    credit = eitc(w, policy.eitc, law.EITC if y == 2028 else EITC)
     renter = w.tenure != OWN
     w.counted = w.nps + basic                                    # 생계·주거급여 소득인정액에 들어가는 지원금 (v15)
     w.work_frac = np.divide(w.wage_y + w.biz_y, w.market, out=np.zeros(w.n), where=w.market > 0)
     # 주거급여는 v14 방식 그대로 둔다: 법대로 세면 213만 가구로 늘어나는데 실제 수급 가구 수를 아직 못 찾아 맞는지 모른다 (v15)
     have = recognized(w, w.market / 12 + w.nps + basic + child + parent + credit, v14=True)
-    line = MEDIAN[w.size] * 0.48
-    house = np.where(renter & (have <= line), np.maximum(0, RENT_BASE[np.where(w.region == SEOUL, 0, 1), w.size]
-                                                          - 0.3 * np.maximum(0, have - MEDIAN[w.size] * 0.32)), 0)
+    line = median(w, policy)
+    rent = (law.RENT_BASE if law.on(policy) else RENT_BASE)[np.where(w.region == SEOUL, 0, 1), w.size]
+    house = np.where(renter & (have <= line * 0.48), np.maximum(0, rent - 0.3 * np.maximum(0, have - line * 0.32)), 0)
     w.part = dict(nps=w.nps, basic=basic, child=child, parent=parent, credit=credit, house=house)
     return w.nps + basic + child + parent + credit + house
 

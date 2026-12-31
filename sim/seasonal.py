@@ -20,7 +20,7 @@ Policy.seasonal이 "off"거나 배정이 2026년 값이면 v39와 끝자리까�
 - 계절근로자 임금: 최저임금 수준 월 약 220만원 (C)
 """
 import numpy as np
-import industry
+import industry, law
 from base import pick
 
 E8 = 109.1                                   # 2026년 배정 (천 명/년) A
@@ -40,8 +40,13 @@ SPEND_IN = 0.3                               # 임금 중 한국에서 쓰는 �
 VAT_IN = 0.655 * 0.10 / 1.10                 # 쓴 돈 중 부가세 (foreign.VAT_IN과 같게)
 
 
+def now(w):
+    """기준 배정. 2026년은 처음 10.9만이었다가 11.7만으로 늘었고 2027년도 11.7만이다 (v56)."""
+    return law.E8 if law.on(w.policy) else E8
+
+
 def changed(w):
-    return w.policy.seasonal != "off" and w.policy.e8 != E8 and industry.on(w)
+    return w.policy.seasonal != "off" and w.policy.e8 != now(w) and industry.on(w)
 
 
 def arrivals(q):
@@ -60,7 +65,7 @@ def work(w):
     """foreign.work 다음에 부른다. 일손과 농산물 값."""
     if not changed(w):
         return
-    target = (arrivals(w.policy.e8) - arrivals(E8)) * MONTHS / 12 if w.month > LAG else 0.0
+    target = (arrivals(w.policy.e8) - arrivals(now(w))) * MONTHS / 12 if w.month > LAG else 0.0
     w.s8 += FOLLOW * (target - w.s8)
     x = w.s8 / (industry.EMP[0] * 1000)
     dq = OUT_E * x

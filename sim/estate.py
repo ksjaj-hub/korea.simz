@@ -47,7 +47,7 @@
 - 갱신 때 법정 전환율 상한: 주택임대차보호법 제7조의2, 시행령 제9조 A
 """
 import numpy as np
-from base import OWN, JEONSE, RENT, SEOUL, dice
+from base import OWN, JEONSE, RENT, SEOUL, dice, start
 import deal, stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
@@ -60,17 +60,18 @@ PASS = 0.25                 # 대출금리 1%p 변화 중 전환율로 가는 �
 JSPEED = 0.1                # 새 계약 전세금이 목표를 따라가는 속도 (달마다, v43에서 다시 골라도 그대로, C)
 RSUP = 2.0                  # 집이 1% 더 있으면 월세·전세 −2% (D)
 REAL = 0.69                 # 공시가격 / 시세 (B). 재산세에 쓴다
-TAIL = (0.8, 0.6)        # 종부세에 쓰는 공시가격 / 모형 집값 (서울, 그 외, C). 모형 집값은 실물자산 전체로 만들어 비싼 집 꼬리가 실제보다
-                            # 두껍다. 2026년 고지 개인 주택분(1.33조, 66.9만명, 서울 63%)에 맞춤
-SPREAD_L = 3.0              # 다주택자를 고를 때 자산 순위에 섞는 운 (클수록 자산과 덜 엮인다, D. 1주택 종부세 몫 28%에 맞춤)
-C1 = 0.4                    # 1주택자 종부세 고령·장기보유 세액공제 평균 몫 (D, 고지 평균세액에 맞춤)
+TAIL, TAIL_V56 = (1.0, 1.0), (0.8, 0.6)   # 종부세·거래세에 쓸 때 비싼 집 꼬리를 줄이는 제곱 (서울, 그 외). v57: 집값을 조사에 맞추자 줄일 까닭이 없어져 뺐다.
+                            # v56까지는 모형 집값을 실물자산 전체로 만들어 비싼 집이 너무 많았고, 2026년 고지에 맞추려고 줄였다 (C)
+SPREAD_L, SPREAD_L_V56 = 6.0, 3.0    # 다주택자를 고를 때 자산 순위에 섞는 운 (클수록 자산과 덜 엮인다, D). v57: 키우면 종부세 대상이 고지에, 줄이면 역전세 때 빚내는 집주인이 실제에 가까워 그 가운데
+C1, C1_V56 = 0.2, 0.4       # 1주택자 종부세 고령·장기보유 세액공제 평균 몫 (D, 고지 평균세액에 맞춤)
 TREND = 0.024              # 전망 경로의 연 물가 상승률 (money.CPI0)
 GROW = (0.053, 0.014)       # 최근 2년 전세금 연 상승률 (서울, 그 외). 부동산원 주택종합 전세지수 2024-10→2026-10 (A, v43. v14까지 5%·2% D)
 DONE = (17197, 216323 - 17197)   # 2027년 아파트 입주 예정 (가구, A)
 # 전세→월세 (v46, 위 5번)
 FRESH = 0.686               # 갭투자로 새로 나온 셋집 중 월세로 놓는 몫 (숫자는 전국 전월세 거래의 월세 몫 A, 갭투자 집에 그대로 쓰는 건 C)
-SPEED = {"2026": (0.037, 0.069), "slow": (0.0155, 0.037)}   # 만기가 된 전세가 월세로 바뀔 확률 (서울, 그 외, C). 24개월 뒤 전세 가구가 총조사의
+SPEED = {"2026": (0.035, 0.060), "slow": (0.0135, 0.029)}   # 만기가 된 전세가 월세로 바뀔 확률 (서울, 그 외, C). 24개월 뒤 전세 가구가 총조사의
                             # 전세 '비중' 속도(서울 −6.4%, 그 외 −5.6%)만큼, slow는 전세 가구 '수' 속도(−4.5%, −2.6%)만큼 줄게 맞춤 (estate_check.py 4)
+SPEED_V56 = {"2026": (0.037, 0.069), "slow": (0.0155, 0.037)}
 TURN = 0.5                  # 그중 세입자가 바뀌는 새 계약의 몫 (D. 1/3·2/3로 바꿔도 전세 감소는 거의 같다)
 NEW = (0.70, 0.84)          # 새 계약에서 전세금 중 월세로 돌리는 몫 (서울, 그 외, B)
 KEEP = 0.16                 # 갱신에서 전세금 중 월세로 돌리는 몫 (서울 B, 그 외는 서울에서 옮긴 C)
@@ -110,7 +111,7 @@ def setup(w):
     for k in range(2):
         own = np.flatnonzero((w.tenure == OWN) & (w.region == k))
         ren = np.flatnonzero((w.tenure != OWN) & (w.region == k))
-        score = np.log(w.asset[own]) + SPREAD_L * (dice(7, 0, 140, own) - 0.5) * 2
+        score = np.log(w.asset[own]) + start(w, SPREAD_L, SPREAD_L_V56) * (dice(7, 0, 140, own) - 0.5) * 2
         lords = own[np.argsort(-score, kind="stable")[:round(MULTI * len(own))]]
         t = ren[np.argsort(dice(7, 0, 141, ren), kind="stable")[:min(len(ren), round(EXTRA * len(own)))]]
         first = min(len(lords), len(t))
@@ -182,16 +183,16 @@ def taxes(w, law, price, yr, knob=True):
         base = np.where(multi, G - 40000 - 50000 * share, one_base).clip(0) * fair
         jong = bands(base, T28) if yr >= 2 else np.where(homes >= 3, bands(base, T26M), bands(base, T27))
     if law != "none":
-        jong = np.maximum(0, jong - 0.0024 * base) * np.where(multi, 1, 1 - C1) * (homes > 0)
+        jong = np.maximum(0, jong - 0.0024 * base) * np.where(multi, 1, 1 - start(w, C1, C1_V56)) * (homes > 0)
     if knob:
         return prop * w.policy.prop_x, jong * w.policy.jongbu_x
     return prop, jong
 
 
 def gong(w, v, price):
-    """종부세용 공시가격: 중간값은 REAL, 꼬리는 TAIL제곱으로 줄인다 (모형 집값 꼬리가 실제보다 두꺼워서, C)."""
+    """종부세용 공시가격: 중간값은 REAL, 꼬리는 TAIL제곱으로 줄인다 (v57부터 1이라 줄이지 않는다)."""
     m = np.array(w.mid)[w.region] * price[w.region]
-    return REAL * m * (np.maximum(v, 0) / m) ** np.array(TAIL)[w.region]
+    return REAL * m * (np.maximum(v, 0) / m) ** np.array(start(w, TAIL, TAIL_V56))[w.region]
 
 
 def year(w):
@@ -202,7 +203,8 @@ def year(w):
     law26 = taxes(w, "2026", price, yr, False)
     w.hold_year = pol[0] + pol[1]                                 # 보유세 (w.tax_year는 소득세라 이름을 나눔, v32)
     w.tax_gap = w.hold_year - (law26[0] + law26[1])               # 법을 바꿔 생긴 몫
-    w.tax_split = pol, law26
+    r = w.ref
+    w.tax_split = pol, law26 if r is None or r.jongbu == "2026" else taxes(w, r.jongbu, price, yr, False)   # 정책, 기준 세계의 법 (v56)
     worth = np.where(w.tenure == OWN, w.value * price[w.region], 0.0) + np.bincount(w.lord[w.lord >= 0], weights=(w.unit_value * price[w.region])[w.lord >= 0], minlength=w.n)
     w.dtau_i = np.divide(w.tax_gap, worth, out=np.zeros(w.n), where=worth > 0)
     for k in range(2):                            # 한 채만 가진 집주인의 평균 (집 한 채를 사려는 세입자가 보는 값)
@@ -214,13 +216,13 @@ def year(w):
 
 
 def pay(w):
-    """이번 달 낼 보유세 (2026년 법·처음 집값과의 차이). 재산세 7·9월, 종부세 12월."""
+    """이번 달 낼 보유세: (2026년 법·처음 집값과의 차이, 그중 기준 세계의 법과 다른 몫). 재산세 7·9월, 종부세 12월."""
     m = w.month % 12
-    (p, j), (p26, j26) = w.tax_split
+    (p, j), (p0, j0) = w.tax_split
     if m in (7, 9):
-        return 0.5 * (p - w.T0[0]), 0.5 * (p - p26)
+        return 0.5 * (p - w.T0[0]), 0.5 * (p - p0)
     if m == 0:
-        return j - w.T0[1], j - j26
+        return j - w.T0[1], j - j0
     return None, None
 
 
@@ -284,7 +286,7 @@ def to_rent(w, t, full, part, annual):
 
 def renew(w, i, new, cv):
     """만기가 된 전세 i 중 SPEED만큼을 월세로 바꾸고, 그 집의 새 보증금(new)을 낮춘다 (v46). 모형 안 집주인이 월세로 돌린 전세금의 합을 돌려준다."""
-    take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(SPEED[w.policy.wolse])[w.region[i]]) & (new >= 1))     # 1만원 미만은 계산 찌꺼기라 브라우저와 파이썬이 다를 수 있다
+    take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(start(w, SPEED, SPEED_V56)[w.policy.wolse])[w.region[i]]) & (new >= 1))     # 1만원 미만은 계산 찌꺼기라 브라우저와 파이썬이 다를 수 있다
     t = i[take]
     k = w.region[t]
     turn = dice(w.seed, w.month, 253, t) < TURN    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다

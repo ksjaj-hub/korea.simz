@@ -10,13 +10,19 @@ FIRST = 0.33                    # 생애최초로 집을 사는 사람 몫. 2025
 
 
 def setup(w):
-    real = np.maximum(w.asset - w.fin, 3000.0)
-    w.value = np.zeros(w.n)
-    for k in range(2):
-        own = (w.tenure == OWN) & (w.region == k)
-        w.value[own] = real[own] * PIR[k] / np.median(real[own] / w.income[own])
-    share = np.array([0, w.rule.jeonse, 0.25])[w.tenure]                   # 통계의 금융자산에는 보증금이 들어 있어 떼어낸다 (비율은 가정)
-    w.deposit, w.cash = w.fin * share, w.fin * (1 - share)
+    if w.policy.wealth != "off":                                 # v57: 가계금융복지조사에 맞춘 거주주택(house)·보증금(bond)·저축(saving)·그 밖 실물자산(land)과, 지역 평균까지 맞춘 소득·빚(loan)을 그대로 쓴다 (make_korea.py)
+        w.income, w.debt = w.income57.copy(), w.loan.copy()
+        w.value, w.deposit, w.cash = w.house.copy(), w.bond.copy(), w.saving.copy()
+        w.fin, w.asset = w.saving + w.bond, w.house + w.bond + w.saving + w.land
+    else:
+        real = np.maximum(w.asset - w.fin, 3000.0)
+        w.value = np.zeros(w.n)
+        for k in range(2):
+            own = (w.tenure == OWN) & (w.region == k)
+            w.value[own] = real[own] * PIR[k] / np.median(real[own] / w.income[own])
+        share = np.array([0, w.rule.jeonse, 0.25])[w.tenure]               # 통계의 금융자산에는 보증금이 들어 있어 떼어낸다 (비율은 가정)
+        w.deposit, w.cash = w.fin * share, w.fin * (1 - share)
+        w.house, w.land = np.where(w.tenure == OWN, w.asset - w.fin, 0.0), np.where(w.tenure == OWN, 0.0, w.asset - w.fin)
     w.price, w.price_move, w.rent_level = np.ones(2), np.zeros(2), np.ones(2)
     w.rent_usual = np.where(w.tenure == RENT, w.income / 12 * np.array(RIR)[w.region], 0)
     w.late = np.zeros(w.n, int)                                  # 돈을 못 낸 지 몇 달째

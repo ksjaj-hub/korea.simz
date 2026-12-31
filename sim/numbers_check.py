@@ -1,4 +1,4 @@
-"""v48~v55 확인: 논문·통계로 바꾼 숫자(Policy.numbers)를 모두 껐을 때(v45), v49의 셋만 껐을 때(v48), v49의 셋까지 켰을 때(v49), 은행의 대출 조임(Policy.credit)까지 켰을 때(v50), 최저임금에 줄어드는 일자리(labor.ELAST)까지 바꿨을 때(v51), 줄어드는 근로시간(labor.HOURLOSS)까지 넣었을 때(v52), 큰 불황에 줄어드는 투자(Policy.invest)까지 넣었을 때(v54), 매출이 늘면 더 뽑는 회사(Policy.hire)까지 넣었을 때(v55) 같은 실험의 답을 나란히 낸다.
+"""v48~v57 확인: 논문·통계로 바꾼 숫자(Policy.numbers)를 모두 껐을 때(v45), v49의 셋만 껐을 때(v48), v49의 셋까지 켰을 때(v49), 은행의 대출 조임(Policy.credit)까지 켰을 때(v50), 최저임금에 줄어드는 일자리(labor.ELAST)까지 바꿨을 때(v51), 줄어드는 근로시간(labor.HOURLOSS)까지 넣었을 때(v52), 큰 불황에 줄어드는 투자(Policy.invest)까지 넣었을 때(v54), 매출이 늘면 더 뽑는 회사(Policy.hire)까지 넣었을 때(v55) 같은 실험의 답을 나란히 낸다.
 기준 세계와의 차이, 시드 8개 평균. 실행: python3 numbers_check.py (코어 4개로 약 2분)
 python3 numbers_check.py range: 새 숫자를 하나씩 폭의 양 끝으로 옮겨, 시드 폭과 숫자 폭을 따로 낸다 (약 16분)
 python3 numbers_check.py joint 200: bands.py의 숫자를 한꺼번에 200번 새로 뽑아 답의 폭과, 폭을 가장 크게 가르는 숫자를 낸다 (v59, 약 15분. 수를 안 적으면 화면과 같은 30번)"""
@@ -10,7 +10,7 @@ from base import Policy, load
 
 homes = load()
 SEEDS = range(1, 9)
-MODES = (("v45", dict(numbers="off", credit="off", invest="off", hire="off")), ("v48", dict(numbers="v48", credit="off", invest="off", hire="off")), ("v49", dict(numbers="v50", credit="off", invest="off", hire="off")), ("v50", dict(numbers="v50", invest="off", hire="off")), ("v51", dict(numbers="v51", invest="off", hire="off")), ("v52", dict(invest="off", hire="off")), ("v54", dict(hire="off")), ("v55", {}))
+MODES = (("v45", dict(numbers="off", credit="off", invest="off", hire="off", wealth="off")), ("v48", dict(numbers="v48", credit="off", invest="off", hire="off", wealth="off")), ("v49", dict(numbers="v50", credit="off", invest="off", hire="off", wealth="off")), ("v50", dict(numbers="v50", invest="off", hire="off", wealth="off")), ("v51", dict(numbers="v51", invest="off", hire="off", wealth="off")), ("v52", dict(invest="off", hire="off", wealth="off")), ("v54", dict(hire="off", wealth="off")), ("v55", dict(wealth="off")), ("v57", {}))
 CASES = {                                                         # 이름: (기준에도 넣는 것, 정책)
     "금리 +1%p (고정)": (dict(auto=False), dict(rate=4.25)), "소득세 +1%p": ({}, dict(tax_shift=0.01)), "국민연금 13%": ({}, dict(pension=0.13)),
     "부가세 12%": ({}, dict(vat=0.12)), "재산세 2배": ({}, dict(prop_x=2.0)), "탄소세 5만원": ({}, dict(ctax=50000.0)), "최저임금 12,000원": ({}, dict(min_wage=1.2)),
@@ -31,10 +31,11 @@ def key(c):
 
 
 def one(args):
-    c, mode, seed, *change = args                                 # change: 바꿀 숫자 (있는 곳, 이름, 값)
-    korea.Policy = functools.partial(Policy, **dict(mode))        # lab.world가 만드는 기본 정책의 스위치만 바꾼다
+    c, mode, seed, *change = args                                 # change: 바꿀 숫자 (있는 곳, 이름, 값). mode가 None이면 화면의 기준(2027년 제도), 아니면 판끼리 견주려고 2026년 제도
+    korea.Policy = functools.partial(Policy, **dict(mode or ()))  # lab.world가 만드는 기본 정책의 스위치만 바꾼다
+    base = lab.BASE if mode is None else lab.BASE26
     with bands.moved({change[:2]: change[2]} if (change := tuple(change)) else {}) as rule:
-        s = lab.world(homes, seed, {**lab.BASE, **dict(c)}, 24, rule)["series"]
+        s = lab.world(homes, seed, {**base, **dict(c)}, 24, rule)["series"]
     return [s[k][m - 1] for _, k, m in SHOW]                      # 첫 칸이 한 달 뒤
 
 
@@ -50,10 +51,10 @@ def joint(draws):
     """실험마다: 지금 숫자의 답과 운만의 80% 범위(시드 30개), 숫자까지 새로 뽑은 80% 범위, 그 범위를 가장 크게 가르는 숫자 셋(뽑은 자리와 답의 순위 상관)."""
     worlds = list(dict.fromkeys(key(c) for b, p in CASES.values() for c in (b, {**b, **p})))
     with Pool() as pool:
-        luck = np.array(pool.map(one, [(c, (), s) for s in range(1, 31) for c in worlds], chunksize=2)).reshape(30, len(worlds), -1)
+        luck = np.array(pool.map(one, [(c, None, s) for s in range(1, 31) for c in worlds], chunksize=2)).reshape(30, len(worlds), -1)
         far = np.array(pool.map(drawn, [(c, k, draws) for k in range(1, draws + 1) for c in worlds], chunksize=2)).reshape(draws, len(worlds), -1)
     rank = lambda a: np.argsort(np.argsort(a, 0), 0)
-    place = rank(np.array([[np.mean(np.hstack([getattr(v, "k", v)])) for v in bands.draw(k, draws).values()] for k in range(1, draws + 1)]))
+    place = rank(np.array([[np.mean(bands.flat(v)) for v in bands.draw(k, draws).values()] for k in range(1, draws + 1)]))
     names = ["·".join(np.atleast_1d(n.name)) for n in bands.NUMBERS]
     q = lambda a: np.quantile(a, (0.1, 0.5, 0.9))
     for title, (b, p) in CASES.items():
@@ -72,7 +73,7 @@ def spans():
     changes = [()] + [(place, name, v) for place, name, *ends in RANGE for v in ends]
     worlds = list(dict.fromkeys(key(c) for b, p in CASES.values() for c in (b, {**b, **p})))
     with Pool(4) as pool:
-        got = np.array(pool.map(one, [(c, (), s, *x) for x in changes for c in worlds for s in SEEDS], chunksize=4)).reshape(len(changes), len(worlds), len(SEEDS), -1)
+        got = np.array(pool.map(one, [(c, None, s, *x) for x in changes for c in worlds for s in SEEDS], chunksize=4)).reshape(len(changes), len(worlds), len(SEEDS), -1)
     for title, (b, p) in CASES.items():
         d = got[:, worlds.index(key({**b, **p}))] - got[:, worlds.index(key(b))]
         print(title)

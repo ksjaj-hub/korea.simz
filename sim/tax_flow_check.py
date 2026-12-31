@@ -57,10 +57,10 @@ def model_months(paid):
             w.month = m
             c = tax_flow.cal(m)
             if kind == "vat":
-                e, _ = tax_flow.month(w, 0.0, 1 / 12, (0.0, 0.0), (0.0, 0.0))
+                e, _ = tax_flow.month(w, 0.0, 0.0, 1 / 12, (0.0, 0.0), (0.0, 0.0))
             else:
                 late = 1 if paid == "off" else 0                    # 넣기 전에는 corp.py가 3월 말·8월 말에 정해 4월·9월에 셌다
-                e, _ = tax_flow.month(w, 0.0, 0.0, (0.5 if c in (3 + late, 8 + late) else 0.0, 0.0), (0.0, 0.0))
+                e, _ = tax_flow.month(w, 0.0, 0.0, 0.0, (0.5 if c in (3 + late, 8 + late) else 0.0, 0.0), (0.0, 0.0))
             if m > 24:
                 got[c - 1] += e * 50
         out[kind] = got
@@ -78,7 +78,7 @@ def world(args):
     lab.build = build
     try:
         H = base.load()
-        r = lab.world(H, seed, {**lab.BASE, **c}, months)
+        r = lab.world(H, seed, {**lab.BASE26, **c}, months)
     finally:
         lab.build = orig
     return r["series"]

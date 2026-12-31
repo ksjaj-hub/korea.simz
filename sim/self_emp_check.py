@@ -19,8 +19,8 @@ def one(args):
 
 
 def diff(pool, c, base=None):
-    c = {**lab.BASE, **c}
-    b = {**lab.BASE, **(base or {"auto": c["auto"]})}
+    c = {**lab.BASE26, **c}
+    b = {**lab.BASE26, **(base or {"auto": c["auto"]})}
     x = pool.map(one, [(s, b) for s in SEEDS])
     y = pool.map(one, [(s, c) for s in SEEDS])
     d = {k: np.mean([np.array(q["series"][k]) - np.array(p["series"][k]) for p, q in zip(x, y)], 0) for k in KEYS}
@@ -42,7 +42,7 @@ if __name__ == "__main__":
     print(f"가게 대출 {w.shop_loan0.sum() * w.scale * 1e-4:,.0f}조 (자영업자 대출 1,095.5조 중 사업자대출 몫 어림 712조), 빌린 가게 {(w.shop_loan0 > 0).mean() * 100:.1f}% (320.1만/578.4만 = 55.3%)")
     print(f"모형 전체 사업소득 중 가게 몫 {w.shop_biz.sum() / (w.income * w.share[:, 1]).sum() * 100:.1f}%, 소득 분위별 가게 주인 몫 " + " ".join(f"{((w.rank[s] == q).sum() / (w.rank == q).sum()) * 100:.0f}%" for q in range(5)))
     with Pool(4) as pool:
-        runs = pool.map(one, [(s, lab.BASE) for s in SEEDS])
+        runs = pool.map(one, [(s, lab.BASE26) for s in SEEDS])
         L = lambda k: np.mean([r["series"][k] for r in runs], 0)
         print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.68%), 가게 이익 {L('shop').mean():.1f}, 새출발기금 약정 1년 {L('fresh').sum() / 2:.1f}조 (2026년 월 5,072억 → 6.1조)")
         bok, nts = "한국은행 금융안정보고서 2026년 1분기", "국세청 2025"

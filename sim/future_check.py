@@ -2,6 +2,7 @@
 실행: python3 future_check.py          (정책 50년 계속 표는 24개월 실험을 시드 8개로 돌려 1분쯤 걸린다)
       python3 future_check.py fit      (HI_X, LTC_X를 기재부 2065년 수지에 다시 맞춘다)"""
 import sys
+from multiprocessing import Pool
 import numpy as np
 import future as F
 import longrun as L
@@ -24,15 +25,21 @@ def funds_table(r):
 
 def debt_table(r, cells):
     print("\n국가채무 (D1, GDP 대비 %)                              [모형 / 기관]")
-    print("  해      2025   2027   2030   2040   2050   2065   2072")
-    print("  모형  " + "".join(f"{at(r, 'debt_ratio', y):7.1f}" for y in (2025, 2027, 2030, 2040, 2050, 2065, 2072)))
-    print("  기관    49.0   48.3   48.5      -      -  156.3  173.0   (결산·예산·계획 / 기재부 2065 / 예산정책처 2072)")
+    years = (2025, 2027, 2030, 2040, 2050, 2065, 2072)
+    line = lambda x: "".join(f"{at(x, 'debt_ratio', y):7.1f}" for y in years)
+    old = F.run(dict(plan="v55"), cells=cells)
+    print("  해                            2025   2027   2030   2040   2050   2065   2072")
+    print("  모형                        " + line(r))
+    print("  모형, 반도체 값이 되돌아가면" + line(old) + "   (GDP가 옛 전망대로. v55까지의 기본)")
+    print("  기관, 새 GDP                   -   41.9   42.5      -      -      -      -   (정부 1,509.5조 ÷ 3,602조 / 예산정책처 중기 전망)")
+    print("  기관, 옛 GDP                49.0   48.0   49.0      -      -  156.3  173.0   (결산·확정 예산·계획 / 기재부 2065 / 예산정책처 2072)")
+    print(f"  2065년 빚 {at(r, 'debt', 2065):,.0f}조 (옛 GDP 전망 {at(old, 'debt', 2065):,.0f}조), 건강보험 수지/GDP를 옛 GDP로 나누면 {at(old, 'hi_bal_gdp', 2065):.2f}% (기재부 −2.99)")
     print(f"  관리재정수지/GDP 2040년 {at(r, 'balance', 2040):.1f}%, 2065년 {at(r, 'balance', 2065):.1f}% (기재부 2065년 −5.9%)")
     print(f"  실질 성장률 2040년 {at(r, 'growth', 2040):.2f}%, 2065년 {at(r, 'growth', 2065):.2f}% (기재부 2065년 0.3%)")
-    m = F.run({}, cells=cells, start=(2025, 0.491, -0.042))
-    print(f"  기재부와 같은 출발(2025년 49.1%, 관리재정수지 −4.2%)이면 2065년 {at(m, 'debt_ratio', 2065):.0f}% (기재부 156.3%)")
+    m = F.run(dict(plan="v55"), cells=cells, start=(2025, 0.491, -0.042))
+    print(f"  기재부와 같은 출발(2025년 49.1%, 관리재정수지 −4.2%, 옛 GDP)이면 2065년 {at(m, 'debt_ratio', 2065):.0f}% (기재부 156.3%)")
     for name, c in (("생산성 +0.9%p (기재부 성장률쯤)", dict(prod=0.9)), ("국채 금리 2.5%", dict(debt_rate=0.025)), ("둘 다", dict(prod=0.9, debt_rate=0.025))):
-        m = F.run(c, cells=cells, start=(2025, 0.491, -0.042))
+        m = F.run(dict(c, plan="v55"), cells=cells, start=(2025, 0.491, -0.042))
         print(f"    └ {name:<24s} {at(m, 'debt_ratio', 2065):5.0f}%")
 
 
@@ -58,15 +65,20 @@ def bridge_table(r, cells, pop):
               f"          {(f[i] @ np.where(np.arange(10) >= 8, cells['grant'], 0)) / cells['grant'][8:].sum():.3f}               {basic[i] / basic[0]:.3f}")
 
 
-def carry_table(H, cells, base):
+def trial(c):
     import lab
+    return lab.experiment(load(), c, seeds=range(1, 9))
+
+
+def carry_table(H, cells, base):
     print("\n24개월 정책을 50년 계속하면: 국가채무/GDP 차이 (%p, 시드 8개 중앙값)")
     print("  정책                         2년 살림   2030   2050   2072")
-    cases = [("기초연금 34.97→45만원", {"basic": 45.0}), ("소득세 모든 구간 +1%p", {"tax_shift": 0.01}), ("부가세 10→12%", {"vat": 0.12}),
+    cases = [("기초연금 35.91→45만원", {"basic": 45.0}), ("소득세 모든 구간 +1%p", {"tax_shift": 0.01}), ("부가세 10→12%", {"vat": 0.12}),
              ("아동수당 10→20만원", {"child": 20.0}), ("경기 걱정 + 쿠폰 20만원", {"coupon": 20.0, "scenario": "worry"}),
-             ("소득세 +1%p, 더 걷은 만큼 씀", {"tax_shift": 0.01, "budget": "spend"}), ("국민연금 9.5→11% (연금 몫 뺌)", {"pension": 0.11})]
-    for name, c in cases:
-        r = lab.experiment(H, c, seeds=range(1, 9))
+             ("소득세 +1%p, 더 걷은 만큼 씀", {"tax_shift": 0.01, "budget": "spend"}), ("국민연금 10→11.5% (연금 몫 뺌)", {"pension": 0.115})]
+    with Pool() as pool:
+        results = pool.map(trial, [c for _, c in cases], chunksize=1)
+    for (name, c), r in zip(cases, results):
         fis = [m[1] for m in r["series"]["fiscal"]["diff"]]
         out = F.run({}, cells=cells, lab=dict(c=c, fiscal=fis, homes=H))
         print(f"  {name:<28s} {fis[23]:+7.1f}조 " + "".join(f"{at(out, 'debt_ratio', y) - at(base, 'debt_ratio', y):+7.2f}" for y in (2030, 2050, 2072)))

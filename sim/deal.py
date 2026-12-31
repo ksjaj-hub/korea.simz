@@ -8,7 +8,8 @@
    - 다주택: 조정대상지역 집이면 2026-05-10부터 다시 중과(2주택 +20%p, 3주택 이상 +30%p, 장기보유특별공제 없음). 그 밖은
      기본세율에 장기보유특별공제 해마다 2%, 30%까지.
    - 1년 안에 팔면 70%, 2년 안이면 60%(주택 단기 세율).
-   Policy.cgt: "2026" 지금 법(중과 시행), "relief" 중과 유예(2022-05~2026-05 상태).
+   Policy.cgt: "2026" 2026년 법(중과 시행), "relief" 중과 유예(2022-05~2026-05 상태), "2027" 2026-12-02 통과한 법(v56, 화면의 기준):
+   중과가 2027년 +5/+10%p, 2028년 +10/+15%p로 낮고, 10년 넘게 갖고 산 30억 이하 1세대1주택은 2027년에 기본공제가 2,500만원.
 3. 모든 금액은 '2026년 법'으로 낸 세금과의 차이만 가계가 더(덜) 낸다(보유세 v14와 같은 방식). 그래서 기준 세계의 가계는 v21과 같다.
    나라 살림에는 거래가 늘고 줄어 달라진 세수도 들어간다: 이번 달 걷은 거래세 - 기준 세계의 평소 거래세(R0).
 4. 집을 묶어 두는 효과(동결효과): 지금 팔면 낼 양도세가 2026년 법보다 집값의 x만큼 많으면 내놓을 마음이 exp(−LOCK × x)배.
@@ -29,15 +30,16 @@
 - 경기 조정대상지역 12곳 인구 약 323만 / 서울 밖 4,190만 = 7.7% (주민등록인구 어림, B)
 """
 import numpy as np
-from base import OWN, SEOUL, dice
+import law as laws
+from base import OWN, SEOUL, dice, start
 
 ADJ = 0.077              # 서울 밖 집 중 조정대상지역 몫 (B)
 GROW = (0.055, 0.03)     # 처음 집을 산 뒤 해마다 오른 집값 (서울, 그 밖, B/D)
-LOCK = 1.8               # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
-R0 = (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
+LOCK, LOCK_V56 = 1.9, 1.8 # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
+R0, R0_V56 = (52096.0, 84476.0), (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
 FIRST_CUT = 200          # 생애최초 취득세 감면 한도 (만원)
 BR = ((1400, .06), (5000, .15), (8800, .24), (15000, .35), (30000, .38), (50000, .40), (100000, .42), (np.inf, .45))
-CGT = ("2026", "relief")
+CGT = ("2026", "2027", "relief")
 
 
 def on(w):
@@ -47,10 +49,10 @@ def on(w):
 
 def real(w, v, k):
     """세금에 쓰는 집값: 모형 집값은 실물자산 전체로 만들어 비싼 집 꼬리가 실제보다 두꺼워서, 중간값은 그대로 두고 꼬리만
-    estate.TAIL제곱으로 줄인다(종부세 공시가격과 같은 방법, C). 산 값도 같은 비율로 줄인다."""
+    estate.TAIL제곱으로 줄인다(종부세 공시가격과 같은 방법, C). 산 값도 같은 비율로 줄인다. v57부터 TAIL이 1이라 줄이지 않는다."""
     import estate
     m = np.array(w.mid)[k] * w.price[k]
-    return m * (np.maximum(v, 1e-9) / m) ** np.array(estate.TAIL)[k]
+    return m * (np.maximum(v, 1e-9) / m) ** np.array(start(w, estate.TAIL, estate.TAIL_V56))[k]
 
 
 def setup(w):
@@ -89,17 +91,20 @@ def acq(v, n, adj, first, x=1.0):
     return t * x
 
 
-def cgt(v, basis, n, adj, years, law):
-    """양도소득세 + 지방소득세 (만원). n 팔기 전 집 수, years 가진 햇수."""
+def cgt(v, basis, n, adj, years, law, year=2027):
+    """양도소득세 + 지방소득세 (만원). n 팔기 전 집 수, years 가진 햇수, year 파는 해("2027"년 법은 해마다 다르다)."""
     v, basis, n, adj, years = np.broadcast_arrays(np.asarray(v, float), basis, n, adj, years)
     gain = np.maximum(v - basis, 0)
     one = n <= 1
     free = one & (years >= 2)
     part = np.where(free, np.divide(np.maximum(v - 120000, 0), v, out=np.zeros_like(v), where=v > 0), 1.0)
-    heavy = ~one & adj & (law == "2026")
+    heavy = ~one & adj & (law != "relief")
     ltd = np.where(years < 3, 0.0, np.where(one, np.minimum(0.8, 0.08 * years), np.where(heavy, 0.0, np.minimum(0.3, 0.02 * years))))
-    base = np.maximum(gain * part * (1 - ltd) - 250, 0)
-    tax = bands(base) + np.where(heavy, np.where(n == 2, 0.2, 0.3), 0.0) * base
+    cut, (h2, h3) = 250, laws.HEAVY[year if law == "2027" else 2026]
+    if law == "2027" and year == 2027:
+        cut = np.where(free & (years >= 10) & (v <= laws.ONE_CUT_MAX), laws.ONE_CUT, cut)
+    base = np.maximum(gain * part * (1 - ltd) - cut, 0)
+    tax = bands(base) + np.where(heavy, np.where(n == 2, h2, h3), 0.0) * base
     tax = np.maximum(tax, np.select([years < 1, years < 2], [0.7, 0.6], 0.0) * base)
     return tax * 1.1
 
@@ -119,15 +124,16 @@ def month_start(w):
     if not on(w) or w.policy.cgt == "2026":
         return
     yrs = lambda got: (w.month - got) / 12
+    year = 2027 if w.month <= 12 else 2028
     own = np.flatnonzero(w.tenure == OWN)
     v = w.value[own] * w.price[w.region[own]]
     n = homes(w, own)
     vt = real(w, v, w.region[own])
     basis = w.basis[own] * vt / np.maximum(v, 1e-9)
     v = vt
-    d = cgt(v, basis, n, w.adj[own], yrs(w.got[own]), w.policy.cgt) - cgt(v, basis, n, w.adj[own], yrs(w.got[own]), "2026")
+    d = cgt(v, basis, n, w.adj[own], yrs(w.got[own]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[own], yrs(w.got[own]), "2026")
     w.lock_own = np.ones(w.n)
-    w.lock_own[own] = np.exp(-LOCK * d / np.maximum(v, 1))
+    w.lock_own[own] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
     t = np.flatnonzero(w.lord >= 0)
     L = w.lord[t]
     v = w.unit_value[t] * w.price[w.region[t]]
@@ -135,9 +141,9 @@ def month_start(w):
     vt = real(w, v, w.region[t])
     basis = w.ubasis[t] * vt / np.maximum(v, 1e-9)
     v = vt
-    d = cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), w.policy.cgt) - cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), "2026")
+    d = cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), "2026")
     w.lock_unit = np.ones(w.n)
-    w.lock_unit[t] = np.exp(-LOCK * d / np.maximum(v, 1))
+    w.lock_unit[t] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
 
 
 def acq_more(w, v, buyer, home):
@@ -166,14 +172,17 @@ def trade(w, b, s, v, home, kind):
     yrs = (w.month - got) / 12
     basis = basis * vt / max(v, 1e-9)
     c26 = float(cgt(vt, basis, ns, w.adj[home], yrs, "2026"))
-    c = c26 if p.cgt == "2026" else float(cgt(vt, basis, ns, w.adj[home], yrs, p.cgt))
+    near = yrs < 10 and (ns <= 1 or not w.adj[home])             # 법이 달라도 세금이 같은 집 (중과도, 10년 넘은 1주택 공제도 아님). 다시 안 센다
+    by = lambda law: c26 if near or law == "2026" else float(cgt(vt, basis, ns, w.adj[home], yrs, law, 2027 if w.month <= 12 else 2028))
+    ref = w.ref.cgt if w.ref else "2026"
+    c = by(p.cgt)
     w.cash[b] -= a - a26
     w.cash[s] -= c - c26
     w.deal_flow += a - a26 + c - c26
     w.deal_acq += a
     w.deal_cgt += c
     w.deal_sum += a + c
-    w.deal_gap += a - a26 + c - c26
+    w.deal_gap += a - a26 + c - (c if p.cgt == ref else by(ref))   # 기준 세계의 법과 다른 몫 (v56)
     if a != a26 or c != c26:
         w.deal_who += [b, s]
 
@@ -186,4 +195,4 @@ def month_end(w):
     if w.deal_who:                                               # 더 낸 세금으로 현금이 모자라면 주식을 팔고 빚을 낸다
         import estate
         estate.owe(w, w.deal_who)
-    w.deal_extra = w.deal_sum - sum(R0)
+    w.deal_extra = w.deal_sum - sum(start(w, R0, R0_V56))
