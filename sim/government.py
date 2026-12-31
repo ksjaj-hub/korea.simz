@@ -43,7 +43,7 @@ def aid(w):
         return np.zeros(w.n)
     old = w.old65 if hasattr(w, "old65") else (w.age == 3).astype(int)
     kids = w.kids + getattr(w, "kid9", 0)
-    who = dict(all=w.people, low70=w.people * (np.argsort(np.argsort(w.income)) < 0.7 * w.n), kids=kids, old=old)[p.aid_who]
+    who = dict(all=w.people, low70=w.people * (np.argsort(np.argsort(w.income, kind="stable")) < 0.7 * w.n), kids=kids, old=old)[p.aid_who]
     return p.aid * who
 
 

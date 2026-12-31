@@ -83,6 +83,54 @@ has = np.zeros(N, bool); has[np.argsort(rng.random(N) / np.array([.35, .8, 1, 1.
 f = 7009 / 9679
 debt = money(has * rng.lognormal(0, .8, N), 7009, [(g, np.array(t) * f) for g, t in debt_t])
 
+# v57: 재산을 거주주택·보증금·저축·그 밖 실물자산(땅·상가·차)으로 나눠 조사 표에 하나씩 맞춘다. 위 asset·fin은 v56까지의 값이라 그대로 둔다(Policy.wealth "off").
+# v56까지는 실물자산 전체에 집값/소득 배수(PIR)를 곱해 서울 밖 집값이 실제의 1.9배였고, 금융자산을 전체 평균에만 맞춰 전세금이 절반이었다.
+# 가계금융복지조사 2026 (KOSIS DT_1HDAAA01·03·06·10) A. 서울 집값은 부동산원 주택종합 2026-11 (평균 10억 3,552만, 가운데 8억 3,456만) A.
+# 전세금의 서울:그 외 비율 2.5는 부동산원 평균 전세(5억 98만, 2억 19만 셈) B. 월세 보증금에도 같은 비율을 썼다 (D)
+r57 = np.random.default_rng(57)
+inc57 = np.empty(N)                                          # 소득의 순위만 바꿔 지역 평균까지 맞춘다 (서울 8,335만, 서울 밖 7,416만). 위 inc는 서울이 7,178만이었다
+for _ in range(400):
+    inc57[np.argsort(latent)] = ladder
+    for g, t in ((A, t_age), (T, t_ten), (R, np.array([8335, 7416]))):
+        latent += .15 * np.log(t / np.array([inc57[g == k].mean() for k in range(len(t))]))[g]
+Q57 = np.empty(N, int); Q57[np.argsort(inc57, kind="stable")] = np.arange(N) // per
+RHO = .5                                                     # 재산이 많은 집은 집·보증금·저축이 함께 많은 정도 (C, 집 형태별 자산 가운데 값 5.04억·2.93억에 맞춤)
+rich = r57.normal(size=N)
+luck = lambda wide: np.exp(wide * (RHO * rich + (1 - RHO ** 2) ** .5 * r57.normal(size=N)))
+def survey(x, who, means, skews=()):
+    """who에 드는 집의 금액을 묶음별 평균(means)과 평균/가운데 값(skews)에 번갈아 맞춘다."""
+    x = np.where(who, x, 0.0)
+    part = lambda g: [(k, np.flatnonzero(who & (g == k))) for k in np.unique(g[who])]
+    means, skews = [(part(g), t) for g, t in means], [(part(g), t) for g, t in skews]
+    for _ in range(300):
+        for groups, t in skews:
+            for k, i in groups:
+                m = np.median(x[i])
+                x[i] = m * (x[i] / m) ** np.clip((np.log(t[k]) / np.log(x[i].mean() / m)) ** .4, .8, 1.25)
+        for groups, t in means:
+            for k, i in groups:
+                x[i] *= t[k] / x[i].mean()
+    return x
+own = T == 0
+own_q, own_a = np.array([.403, .478, .554, .668, .773]), np.array([.262, .584, .634, .676])   # 조사의 자가 몫. 표는 모든 집의 평균이라 가진 집의 평균으로 바꿀 때 나눈다
+home_q, home_a = np.array([8913, 14212, 19512, 28288, 54649]) / own_q, np.array([12176, 30639, 28457, 26632]) / own_a
+dep_q, dep_a = np.array([1691, 2538, 3931, 4345, 6719]) / (1 - own_q), np.array([6749, 5918, 3675, 1796]) / (1 - own_a)
+rest = (43687 - 103552 * (R[own] == 0).mean()) / (R[own] == 1).mean()      # 전국 자가 평균 4억 3,687만이 되는 서울 밖 평균 (3억 4천만, 부동산원으로 셈하면 약 3억 3천만)
+noise, lo, hi = luck(.7), 1.0, 2.0
+for _ in range(12):                                          # 서울 밖 평균/가운데 값은 전국 자가 가운데 값이 2억 8,000만이 되게 찾는다
+    skew = (lo + hi) / 2
+    home = survey(noise, own, [(Q57, home_q), (A, home_a), (R, [103552, rest])], [(R, [103552 / 83456, skew])])
+    lo, hi = (skew, hi) if np.median(home[own]) > 28000 else (lo, skew)
+dep = survey(luck(.8), ~own, [(Q57, dep_q), (A, dep_a), (2 * T + R, [0, 0, 38700, 15500, 5494, 2197])], [(T, [0, 22564 / 17000, 2949 / 560])])
+save = survey(luck(1.2), T >= 0, [(Q57, [2702, 5258, 8214, 11545, 27497]), (A, [6889, 12028, 15170, 10279]), (R, [12018, 10821]), (T, [14116, 10885, 5085])],
+              [(T, [14116 / 6576, 10885 / 5356, 5085 / 1600])])
+per_home = lambda x, tables: [(g, np.array(t) / [(x[g == k] > 0).mean() for k in range(len(t))]) for g, t in tables]   # 모든 집의 평균 → 가진 집의 평균
+loan = survey(debt, debt > 0, per_home(debt, [(Q57, np.array(debt_t[2][1]) * f), (A, np.array(debt_t[1][1]) * f), (T, np.array(debt_t[0][1]) * f), (R, [8001, 6782])]))   # 금융부채도 지역 평균까지 (서울 8,001만)
+lot = r57.random(N) < np.array([.388, .26, .145])[T] * (np.array([14.7, 23.5, 27.5, 34, 50.3]) / 30)[Q57]      # 거주주택 말고 다른 부동산이 있는 집
+car = r57.random(N) < np.array([.825, .686, .526])[T]                                                          # 차 같은 기타 실물자산이 있는 집
+other = lot * 25000 * luck(1.0) + car * 2000 * luck(.8)
+other = survey(other, other > 0, per_home(other, [(Q57, [3382, 8303, 13575, 21194, 50889]), (A, [7263, 17730, 22617, 23857]), (R, [23530, 18540]), (T, [22338, 27143, 10385])]))
+
 # 실제와 비교
 rows = []
 def add(name, made, real, unit): rows.append([name, round(float(made), 1), real, unit])
@@ -95,10 +143,19 @@ for k in range(4): add(f"{AGE[k]} 평균 소득", inc[A == k].mean(), int(t_age[
 for k in range(3): add(f"{TEN[k]} 평균 소득", inc[T == k].mean(), int(t_ten[k]), "만원")
 add("평균 금융자산", fin.mean(), 14890, "만원"); add("금융자산 중앙값", np.median(fin), 6548, "만원")
 add("금융부채 있는 집", (debt > 0).mean() * 100, 50.8, "%"); add("평균 금융부채", debt.mean(), 7009, "만원")
+worth = home + dep + save + other                            # 아래 '(확인)'은 맞추는 데 쓰지 않은 값
+mid = lambda x: np.median(x)
+for name, made, real in (("자가 집값 평균", home[own].mean(), 43687), ("자가 집값 가운데 값", mid(home[own]), 28000), ("서울 자가 집값 평균", home[own & (R == 0)].mean(), 103552),
+                         ("서울 자가 집값 가운데 값", mid(home[own & (R == 0)]), 83456), ("전세금 평균", dep[T == 1].mean(), 22564), ("전세금 가운데 값", mid(dep[T == 1]), 17000),
+                         ("월세·기타 보증금 평균", dep[T == 2].mean(), 2949), ("저축액 평균", save.mean(), 11044), ("저축액 가운데 값 (확인)", mid(save), 4608),
+                         ("자가 자산 가운데 값", mid(worth[own]), 50410), ("전세 자산 가운데 값", mid(worth[T == 1]), 29300),
+                         ("소득 1분위 자가 집값 가운데 값 (확인)", mid(home[own & (Q57 == 0)]), 13500), ("소득 5분위 자가 집값 가운데 값 (확인)", mid(home[own & (Q57 == 4)]), 50000)):
+    add(name, made, real, "만원")
+add("서울 평균 소득", inc57[R == 0].mean(), 8335, "만원"); add("서울 밖 평균 소득", inc57[R == 1].mean(), 7416, "만원"); add("서울 평균 금융부채", loan[R == 0].mean(), 8001, "만원")
 for r in rows: print(f"{r[0]:<18} 만든 값 {r[1]:>9}  실제 {r[2]:>8} {r[3]}  차이 {100*(r[1]/r[2]-1):+.1f}%")
 order = rng.permutation(N)
 data = np.stack([A, R, S, T, inc.round(), fin.round(), debt.round()], 1)[order].astype(int).tolist()
 json.dump({"homes": data, "check": rows}, open("../web/real_check.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
-np.savetxt("homes.csv", np.stack([A, R, S, T, inc, asset, fin, debt], 1)[order].round(1), delimiter=",", fmt="%g",
-           header="age,region,size,tenure,income,asset,fin,debt", comments="")
+np.savetxt("homes.csv", np.hstack([np.stack([A, R, S, T, inc, asset, fin, debt], 1).round(1), np.stack([inc57, loan, home, dep, save, other], 1).round()])[order], delimiter=",", fmt="%g",
+           header="age,region,size,tenure,income,asset,fin,debt,income57,loan,house,bond,saving,land", comments="")

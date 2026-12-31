@@ -110,6 +110,7 @@ class Policy:
     invest: str = "2026"     # 큰 불황에 줄어드는 투자(v54, money.py): "2026" 생산이 평소보다 1% 넘게 적으면 더 적은 1%마다 투자가 1.5% 준다. "off" v53처럼
     hire: str = "2026"       # 매출이 늘면 더 뽑는 회사(v55, company.HIRE): "2026" 매출이 평소보다 1% 많으면 자리를 0.5% 늘리고, 반도체 매출에는 사람이 덜 따라간다(industry.CHIP_JOB). "off" v54처럼
     numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개, v51 1개, v52 1개): "2026" 모두 새 값. "v51" 최저임금이 올라도 근로시간은 그대로(labor.HOURLOSS 없음), "v50" labor.ELAST도 옛 값(이름_V50), "v48" v49의 셋도 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
+    wealth: str = "2026"     # 시작할 때 집값·전세금·저축(v57, make_korea.py): "2026" 가계금융복지조사 2026의 거주주택·보증금·저축에 맞춘 값, "off" v56처럼(실물자산 × PIR, 금융자산 × 0.7)
     budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
 
 
@@ -124,10 +125,10 @@ class Rule:
     cut: float = 0.05           # 걱정이 최대일 때 줄이는 소비 (v48, B−, 폭 0.02~0.15). 심리지수 10포인트에 소비 0.5~0.7%(2008~2026년, 이번에 잼). 외환위기부터 재면 0.9~1.0%라 작을 수 있다(macro_backtest.py). 기분이 좋을 때 늘리는 몫은 그 절반. v45까지 0.2
     quit: float = 0.006         # 매달 일을 그만두거나 잃는 비율
     okun: float = 0.6           # 매출이 줄 때 해고(0.25)와 취업(4)이 반응하는 정도에 곱하는 값. 노동(K3)을 켰을 때만. 매출 1% 감소에 일하는 집의 0.34%p가 일을 잃게 맞춤(오쿤 계수 2~4, 유경준·류덕현 2012) (C). v48부터 그중 30%만 실업률에 잡힌다(self_emp.SEEN_U)
-    find: float = 0.2335         # 매달 새 일을 찾는 비율 (맞춤)
-    buy: tuple = (0.0462, 0.0111)    # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
+    find: float = 0.2387         # 매달 새 일을 찾는 비율 (맞춤)
+    buy: tuple = (0.0219, 0.0084)    # 세입자가 집을 보러 가는 비율, 서울과 그 외 (맞춤)
     sell: float = 0.0037         # 집주인이 집을 내놓는 비율 (맞춤)
-    gap: float = 0.0087          # 집주인이 갭투자로 집을 보러 가는 비율 (맞춤, v14)
+    gap: float = 0.0070          # 집주인이 갭투자로 집을 보러 가는 비율 (맞춤, v14)
     price: float = 1.0          # 살 사람이 많을 때 집값이 오르는 속도
     rate: float = 0.15          # 대출금리 1%p가 오르면 집 보러 가는 사람이 줄어드는 정도
     memory: float = 0.1         # 시작할 때 지난 분기 집값 변화를 얼마나 믿나 (variables/mood.py)
@@ -142,6 +143,7 @@ class Rule:
     react: tuple = (0.5, 0.1)   # 중앙은행이 소비 격차, 집값 상승률에 반응하는 정도
 
 
+RULE_V56 = dict(find=0.2335, buy=(0.0462, 0.0111), sell=0.0037, gap=0.0087)   # Policy.wealth가 "off"일 때 쓰는 v56까지의 맞춤 값 (korea.build)
 RULE_V45 = dict(cut=0.2, calm=0.9)     # Policy.numbers가 "off"일 때 쓰는 v45까지의 규칙 (korea.build)
 
 
@@ -149,6 +151,11 @@ def pick(w, new, old, since=48):
     """근거를 찾아 바꾼 숫자. Policy.numbers가 "off"면 옛 값. v49에 바꾼 숫자(since=49)는 "v48"일 때도, v51에 바꾼 숫자(since=51)는 "v48"과 "v50"일 때도 옛 값.
     이름에 든 번호보다 뒤에 바꾼 숫자는 모두 옛 값이다."""
     return old if since > {"off": 0, "v48": 48, "v50": 50, "v51": 51}.get(w.policy.numbers, 99) else new
+
+
+def start(w, new, old):
+    """시작 재산(v57)을 바꾸며 다시 맞춘 숫자. Policy.wealth가 "off"면 옛 값."""
+    return old if w.policy.wealth == "off" else new
 
 
 @dataclass
