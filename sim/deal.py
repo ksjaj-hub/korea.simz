@@ -31,12 +31,12 @@
 """
 import numpy as np
 import law as laws
-from base import OWN, SEOUL, dice
+from base import OWN, SEOUL, dice, start
 
 ADJ = 0.077              # 서울 밖 집 중 조정대상지역 몫 (B)
 GROW = (0.055, 0.03)     # 처음 집을 산 뒤 해마다 오른 집값 (서울, 그 밖, B/D)
-LOCK = 1.8               # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
-R0 = (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
+LOCK, LOCK_V56 = 1.9, 1.8 # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
+R0, R0_V56 = (52096.0, 84476.0), (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
 FIRST_CUT = 200          # 생애최초 취득세 감면 한도 (만원)
 BR = ((1400, .06), (5000, .15), (8800, .24), (15000, .35), (30000, .38), (50000, .40), (100000, .42), (np.inf, .45))
 CGT = ("2026", "2027", "relief")
@@ -49,10 +49,10 @@ def on(w):
 
 def real(w, v, k):
     """세금에 쓰는 집값: 모형 집값은 실물자산 전체로 만들어 비싼 집 꼬리가 실제보다 두꺼워서, 중간값은 그대로 두고 꼬리만
-    estate.TAIL제곱으로 줄인다(종부세 공시가격과 같은 방법, C). 산 값도 같은 비율로 줄인다."""
+    estate.TAIL제곱으로 줄인다(종부세 공시가격과 같은 방법, C). 산 값도 같은 비율로 줄인다. v57부터 TAIL이 1이라 줄이지 않는다."""
     import estate
     m = np.array(w.mid)[k] * w.price[k]
-    return m * (np.maximum(v, 1e-9) / m) ** np.array(estate.TAIL)[k]
+    return m * (np.maximum(v, 1e-9) / m) ** np.array(start(w, estate.TAIL, estate.TAIL_V56))[k]
 
 
 def setup(w):
@@ -133,7 +133,7 @@ def month_start(w):
     v = vt
     d = cgt(v, basis, n, w.adj[own], yrs(w.got[own]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[own], yrs(w.got[own]), "2026")
     w.lock_own = np.ones(w.n)
-    w.lock_own[own] = np.exp(-LOCK * d / np.maximum(v, 1))
+    w.lock_own[own] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
     t = np.flatnonzero(w.lord >= 0)
     L = w.lord[t]
     v = w.unit_value[t] * w.price[w.region[t]]
@@ -143,7 +143,7 @@ def month_start(w):
     v = vt
     d = cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), "2026")
     w.lock_unit = np.ones(w.n)
-    w.lock_unit[t] = np.exp(-LOCK * d / np.maximum(v, 1))
+    w.lock_unit[t] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
 
 
 def acq_more(w, v, buyer, home):
@@ -195,4 +195,4 @@ def month_end(w):
     if w.deal_who:                                               # 더 낸 세금으로 현금이 모자라면 주식을 팔고 빚을 낸다
         import estate
         estate.owe(w, w.deal_who)
-    w.deal_extra = w.deal_sum - sum(R0)
+    w.deal_extra = w.deal_sum - sum(start(w, R0, R0_V56))
