@@ -15,8 +15,9 @@
 4. 집을 묶어 두는 효과(동결효과): 지금 팔면 낼 양도세가 2026년 법보다 집값의 x만큼 많으면 내놓을 마음이 exp(−LOCK × x)배.
    LOCK은 2026-05-10 중과 재시행 뒤 한 달 서울 아파트 매물 −11.2%(아실 68,495 → 60,840)에 맞춘 값(C). 취득세는 산 사람이
    현금으로 더 내야 하는 만큼만 넣고(살 수 있는 집이 줄어든다), 살 마음 자체는 그대로 둔다(D).
-5. 산 값: 처음 집은 1~19년 전에 샀다고 보고(고르게, D), 그동안 집값이 해마다 GROW만큼 올랐다고 본다(서울 5.5%·그 밖 3%,
-   2006~2025년 아파트 매매지수 평균 어림, B/D). 모형 안에서 산 집은 산 값을 그대로 기억한다.
+5. 산 값: 처음 집은 1~19년 전에 샀다고 보고(고르게, 평균 10년. 자가 가구의 평균 거주기간 11.5년(2024년 주거실태조사)과 비슷, B), 그해부터
+   지금까지 아파트 실거래가격지수가 실제로 오르내린 길(ROSE_SEOUL, ROSE_KOREA, A)로 거슬러 간다(v64). v60까지는 해마다 서울 5.5%·그 밖 3%씩
+   똑같이 올랐다고 봤다. 모형 안에서 산 집은 산 값을 그대로 기억한다.
 
 출처
 - 다주택자 양도세 중과 유예 2026-05-09 종료, 조정대상지역 서울 25개구 + 경기 12곳(과천·광명·수원 영통·장안·팔달·성남 분당·
@@ -31,12 +32,15 @@
 """
 import numpy as np
 import law as laws
-from base import OWN, SEOUL, dice, start
+from base import OWN, SEOUL, dice, pick, start
 
 ADJ = 0.077              # 서울 밖 집 중 조정대상지역 몫 (B)
-GROW = (0.055, 0.03)     # 처음 집을 산 뒤 해마다 오른 집값 (서울, 그 밖, B/D)
-LOCK, LOCK_V56 = 1.9, 1.8 # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
-R0, R0_V56 = (52096.0, 84476.0), (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
+GROW = (0.055, 0.03)     # v60까지: 처음 집을 산 뒤 해마다 오른 집값 (서울, 그 밖, B/D)
+# 아파트 실거래가격지수의 한 해 변화 %, 2026년(10월까지)부터 거슬러 2008년까지 (v64, A. 한국부동산원, 한국은행 ECOS 901Y089. 2006-12 → 2025-12 서울 2.63배, 전국 1.81배로 맞춰 봄)
+ROSE_SEOUL = (11.4, 12, 7.1, 9.6, -22, 13, 23, 11, 18, 11, 8.1, 9.0, 4.2, 3.1, -7.3, -3.0, -3.1, 21, -10)
+ROSE_KOREA = (4.8, 2.7, 1.0, 3.3, -17, 18, 17, 1.9, 1.4, 1.0, 2.9, 6.6, 5.0, 4.4, -2.6, 6.4, 1.7, 9.5, -4.0)
+LOCK, LOCK_V60, LOCK_V56 = 1.55, 1.9, 1.8 # 양도세가 집값의 1만큼 늘 때 내놓을 마음 exp(−LOCK) (C, 2026-05 매물 −11.2%에 맞춤, deal_check.py)
+R0, R0_V60, R0_V56 = (46518.0, 84846.0), (52096.0, 84476.0), (66868.0, 67682.0)  # 기준 세계에서 한 달 평균 걷는 거래세 (취득세, 양도세; 모형 금액, deal_check.py가 잰 값, C)
 FIRST_CUT = 200          # 생애최초 취득세 감면 한도 (만원)
 BR = ((1400, .06), (5000, .15), (8800, .24), (15000, .35), (30000, .38), (50000, .40), (100000, .42), (np.inf, .45))
 CGT = ("2026", "2027", "relief")
@@ -45,6 +49,15 @@ CGT = ("2026", "2027", "relief")
 def on(w):
     import estate
     return w.policy.deal != "off" and estate.on(w)
+
+
+def then(w, h):
+    """집마다 h년 전에 산 값이 지금 값의 몇 배인가. 그 밖 = 전국에서 서울 몫(가구의 18%)을 뺀 값 (v64). v60까지는 해마다 GROW로 같게 올랐다고 봤다."""
+    if pick(w, False, True, 64):
+        return (1 + np.array(GROW)[w.region]) ** -h
+    seoul, korea = np.array(ROSE_SEOUL), np.array(ROSE_KOREA)
+    path = [np.r_[1.0, np.cumprod(1 + g / 100)] for g in (seoul, (korea - 0.18 * seoul) / 0.82)]
+    return 1 / np.where(w.region == SEOUL, np.interp(h, range(20), path[0]), np.interp(h, range(20), path[1]))
 
 
 def real(w, v, k):
@@ -63,10 +76,9 @@ def setup(w):
     w.listed = np.zeros(2)
     h = 1 + 18 * dice(7, 0, 161, w.ids)                          # 사는 집을 산 지 몇 년
     hu = 1 + 18 * dice(7, 0, 162, w.ids)                         # 세 놓은 집(세입자 번호로)을 산 지 몇 년
-    g = np.array(GROW)[w.region]
-    w.basis = np.where(w.tenure == OWN, w.value * (1 + g) ** -h, 0.0)
+    w.basis = np.where(w.tenure == OWN, w.value * then(w, h), 0.0)
     w.got = np.where(w.tenure == OWN, -12 * h, 0.0)
-    w.ubasis = np.where(w.lord >= 0, w.unit_value * (1 + g) ** -hu, 0.0)
+    w.ubasis = np.where(w.lord >= 0, w.unit_value * then(w, hu), 0.0)
     w.ugot = np.where(w.lord >= 0, -12 * hu, 0.0)
     w.adj = (w.region == SEOUL) | (dice(7, 0, 163, w.ids) < ADJ)  # 이 번호의 집(사는 집 또는 세 사는 집)이 조정대상지역인가
     w.lock_own = w.lock_unit = 1.0
@@ -133,7 +145,7 @@ def month_start(w):
     v = vt
     d = cgt(v, basis, n, w.adj[own], yrs(w.got[own]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[own], yrs(w.got[own]), "2026")
     w.lock_own = np.ones(w.n)
-    w.lock_own[own] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
+    w.lock_own[own] = np.exp(-start(w, pick(w, LOCK, LOCK_V60, 64), LOCK_V56) * d / np.maximum(v, 1))
     t = np.flatnonzero(w.lord >= 0)
     L = w.lord[t]
     v = w.unit_value[t] * w.price[w.region[t]]
@@ -143,7 +155,7 @@ def month_start(w):
     v = vt
     d = cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), w.policy.cgt, year) - cgt(v, basis, n, w.adj[t], yrs(w.ugot[t]), "2026")
     w.lock_unit = np.ones(w.n)
-    w.lock_unit[t] = np.exp(-start(w, LOCK, LOCK_V56) * d / np.maximum(v, 1))
+    w.lock_unit[t] = np.exp(-start(w, pick(w, LOCK, LOCK_V60, 64), LOCK_V56) * d / np.maximum(v, 1))
 
 
 def acq_more(w, v, buyer, home):
@@ -195,4 +207,4 @@ def month_end(w):
     if w.deal_who:                                               # 더 낸 세금으로 현금이 모자라면 주식을 팔고 빚을 낸다
         import estate
         estate.owe(w, w.deal_who)
-    w.deal_extra = w.deal_sum - sum(start(w, R0, R0_V56))
+    w.deal_extra = w.deal_sum - sum(start(w, pick(w, R0, R0_V60, 64), R0_V56))

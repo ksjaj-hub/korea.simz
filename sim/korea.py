@@ -6,13 +6,13 @@
 from dataclasses import replace
 import numpy as np
 import basket, carbon, commodity, company, corp, credit, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, law, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
-from base import OWN, JEONSE, RULE_V45, RULE_V56, RULE_V59, RULE_V60, Policy, Rule, World, dice, load, pick
+from base import OWN, JEONSE, NUMBERS, RULE_V45, RULE_V56, RULE_V59, RULE_V60, RULE_V63, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
 PREC, PREC_V48 = 1.5, 0.5   # 실업률이 평소보다 1%p 높으면 모두 1.5% 덜 쓴다(예비적 저축, v49, B−, 폭 0.7~2.9. v48까지 0.5 D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
                     # 1996~2026년에서 큰 위기 넷을 뺀 91분기로 잰 값 1.49(90% 폭 0.72~2.91, macro_backtest.py). 소득이 그대로여도 실업률 1%p에 일하는 집이 0.74%(0.23)
                     # 덜 쓴다는 스페인 연구(Campos·Reggio 2015)보다 큰 까닭: 한국은 잃은 일자리의 30%만 실업률에 잡혀(self_emp.SEEN_U) 같은 1%p가 더 큰 일이다
-PREC_LAG = 1 / 3    # 실업률 변화를 알아채는 속도 (달마다 3분의 1, D)
+PREC_LAG = 1 / 3    # 실업률 변화를 알아채는 속도 (달마다 3분의 1, C). 미국 가구는 한 분기에 31%(한 달 12%쯤, Carroll 2003)지만 한국 소비에는 3분의 1이 더 맞다 (v64에 확인)
 MPC_Y, MPC_Y_V45 = 0.25, 0.5   # 일하는 사람이 일감이 줄어 덜 번 돈 중 덜 쓰는 몫 (v48, B): 잠깐 준 소득은 9.8%, 오래가는 소득은 47.6%가 소비로 간다(Ahn·Chee·Kim 2021). 일감 감소는 그 사이. v45까지 0.5 (D)
 ADJUST = 0.48       # 세금·보험료·지원금이 바뀌거나 물가가 임금보다 더 오를 때, 평소 생활비를 새 실질소득에 맞추는 몫 (v48, B, 폭 0.42~0.8).
                     # 한국 가구는 오래가는 소득 변화의 47.6%만 소비에 옮긴다(Ahn·Chee·Kim 2021, 노동패널). v45까지는 전부(1, D)
@@ -30,7 +30,7 @@ MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
 def build(homes, seed, policy, rule, word, year=None, outside=()):
     policy = policy or Policy()
     w = World(seed, policy, rule or Rule(**(RULE_V45 if policy.numbers == "off" else {}), **(RULE_V56 if policy.wealth == "off" else RULE_V60 if policy.origin == "off" else {}),
-                                              **(RULE_V59 if policy.depth == "off" else {})))
+                                              **(RULE_V59 if policy.depth == "off" else {}), **(RULE_V63 if policy.numbers in NUMBERS else {})))
     for k, v in homes.items():
         setattr(w, k, v.copy())
     w.n = len(w.income)
@@ -63,6 +63,9 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
     money.risk(w)                                                # 평소 연체 (v61)
     government.start(w)
+    if policy.onset != "off":                                    # 평소 실업률은 시작할 때로 잰다 (v63). v60까지는 첫 달이 지난 뒤로 재서, 첫 달에 온 충격으로 는 실업을 평소로 여겼다
+        w.jobless = w.works & (w.firm < 0)
+        w.u_ref = w.u_norm = self_emp.u_rate(w)
     return w
 
 
