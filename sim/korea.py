@@ -62,6 +62,9 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
     dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
     government.start(w)
+    if policy.onset != "off":                                    # 평소 실업률은 시작할 때로 잰다 (v63). v60까지는 첫 달이 지난 뒤로 재서, 첫 달에 온 충격으로 는 실업을 평소로 여겼다
+        w.jobless = w.works & (w.firm < 0)
+        w.u_ref = w.u_norm = self_emp.u_rate(w)
     return w
 
 

@@ -100,6 +100,8 @@ def levels(w):
 def scenario(w, name):
     """두 세계에 같이 일어나는 일 (lab.py가 부른다)."""
     w.world, w.e_shock = SCENARIOS[name]
+    if w.policy.onset != "off":
+        w.exports = w.world                                                 # 수출이 준 그 달부터 생산이 준다 (v63). v60까지는 셈의 차례 때문에 다음 달부터였다
     if name in ("chip", "chip_up"):
         import corp
         w.chip = corp.bust(w) if name == "chip" else 2 - corp.bust(w)

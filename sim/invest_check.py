@@ -18,12 +18,14 @@
     3. 상황이 없으면 규칙이 있어도 없어도 끝자리까지 같다.
     4. 금융위기 다시 돌리기(실제 수출만 넣음): 투자 오차가 v54보다 작고, 생산 오차는 v54보다 크지 않다.
     5. 금융위기 첫 분기(2008년 4분기) 생산이 실제(−5.3)의 절반은 준다. 시험 삼아 돌린 것을 보면 못 넘을 것이다. 못 넘으면 아는 약점으로 적는다.
-  위 다섯을 돌려 본 결과: 2와 4의 생산 쪽이 불합격이다. 건설은 외환위기에 15% 줄어서 넷을 합치면 v54가 낫고(9.2 대 6.6, 외환위기를 빼면 4.5 대 6.8), 생산 오차는 2.14 대 2.12로 비겼다. 기준은 안 바꾼다.
+  위 다섯을 돌려 본 결과: 2와 4의 생산 쪽이 불합격이다. 건설은 외환위기에 15% 줄어서 넷을 합치면 v54가 낫고(9.2 대 6.6, 외환위기를 빼면 4.6 대 6.9), 생산 오차는 2.14 대 2.12로 비겼다. 기준은 안 바꾼다.
 
   그 뒤에 하나를 더 넣음 (같은 날, 돌리기 전에 정함): 수출이 줄면 첫 달부터 생산이 준다 (Policy.onset).
-    까닭: v60까지는 상황으로 줄어든 수출이 다음 달 생산에야 닿았다. 셈의 차례 때문에 생긴 것이고 근거가 없다. 분기 자료(1991~2026년, 105개)로 재면 수출 1%에 GDP가 같은 분기에 0.173% (0.135~0.214),
+    까닭: v60까지는 상황으로 줄어든 수출이 다음 달 생산에야 닿았다. 셈의 차례 때문에 생긴 것이고 근거가 없다. 분기 자료(2000~2026년, 105개)로 재면 수출 1%에 GDP가 같은 분기에 0.173% (0.135~0.214),
     다음 분기에 0.012% (−0.017~0.036) 움직인다. 한 달 늦게 닿는다면 다음 분기 몫이 같은 분기의 절반이어야 하는데 거의 0이다.
     6. 금융위기(수출만)의 생산 오차가 v54보다 작고, 첫 분기 생산이 더 준다.
+       (덧붙임: 처음 돌렸을 때 7의 24달째 소비가 +0.18로 불합격이었다. 까닭은 셈의 잘못이었다: 평소 실업률을 첫 달이 지난 뒤로 재서, 첫 달에 온 충격으로 는 실업을 평소로 여겼다.
+       시작할 때의 실업률로 재게 고쳤다(korea.build). 그래서 Policy.onset은 기준 세계도 아주 조금 바꾼다. 그 폭은 v60의 기준을 쓴다: 24달째 소비 ±0.1%, 실업률 ±0.05%p, 서울 집값 ±0.1%)
     7. 수출 급감의 12달·24달 생산과 소비가 설비 규칙만 넣었을 때와 0.15%p 안에서 같다 (시작만 빨라지고 크기는 그대로여야 한다).
   그 밖: 집값·전세·경기 백테스트와 다른 확인 프로그램에서 새 불합격이 없다.
 
@@ -44,8 +46,8 @@ from macro_backtest import LONG, WAVES, again, back, by_quarter, off_trend, read
 
 FILE, CONS = "ecos_invest.csv", "ecos_consume.csv"
 SEEDS = range(1, 9)
-KINDS = (("규칙 없음", "off", 0), ("v54", "v54", 0), ("1.3", "2026", 1.3), (str(money.GEAR), "2026", money.GEAR), ("6.1", "2026", 6.1))   # 이름, Policy.invest, 설비투자가 주는 크기(폭의 아래, 지금 값, 위)
-NOW = 3
+KINDS = (("규칙없음", "off", 0, "off"), ("v60", "v54", 0, "off"), ("설비만", "2026", money.GEAR, "off"), ("v63", "2026", money.GEAR, "2026"), ("1.3", "2026", 1.3, "2026"), ("6.1", "2026", 6.1, "2026"))   # 이름, Policy.invest, 설비투자가 주는 크기(지금 값, 폭의 아래와 위), Policy.onset
+OLD, ONLY, NOW = 1, 2, 3
 PART = 0.32                                                         # 투자 / GDP: 2023년 투자 757.5조(industry.DEMAND) / 명목 GDP 약 2,400조 (어림)
 GFC = ("2008Q4", "2009Q1", "2009Q2", "2009Q3", "2009Q4")
 # 연구: 이름, 무엇을 봤나, 산출·매출 1%에 투자 몇 %, 어디서. 투자의 뜻이 서로 달라(설비만, 기업만) 합치지 않고 방향과 크기만 견준다. 자동 요약으로 읽은 숫자다
@@ -86,11 +88,11 @@ def slow(gap, lag):
 
 
 def one(args):
-    """엔진 한 번: (KINDS의 번호, 상황 또는 (달마다의 수출 수준, 걱정), 시드) → 달마다 생산, 투자, 소비, 일자리, 실업률, 나라 살림, 건설업 일자리.
-    걱정을 주면 달마다 모두의 걱정을 그 값으로 두고, 수출도 첫 달부터 바로 줄인다 (엔진의 수출은 다음 달 생산에 닿는다)."""
+    """엔진 한 번: (KINDS의 번호, 상황 또는 (달마다의 수출 수준, 걱정), 시드) → 달마다 생산, 투자, 소비, 일자리, 실업률, 나라 살림, 건설업 일자리, 서울 집값.
+    걱정을 주면 달마다 모두의 걱정을 그 값으로 둔다."""
     kind, scene, seed = args
-    _, rule, money.GEAR = KINDS[kind]
-    w = korea.build(homes, seed, Policy(invest=rule), None, None)
+    _, rule, money.GEAR, onset = KINDS[kind]
+    w = korea.build(homes, seed, Policy(invest=rule, onset=onset), None, None)
     if isinstance(scene, str) and scene != "none":
         industry.scenario(w, scene)
     out = []
@@ -98,11 +100,13 @@ def one(args):
         if not isinstance(scene, str):
             export, worry = scene
             w.world = export[m] / w.e_slow ** industry.EXPORT         # 실제 수출량에 맞춘다 (환율 덕에 는 몫도 이미 들어 있다)
+            if onset != "off":
+                w.exports = export[m]                                 # 수출이 준 그 달부터 생산이 준다 (v63)
             if worry:
-                w.exports, w.worry[:] = export[m], worry[m]
+                w.worry[:] = worry[m]
         korea.step(w)
         build = (w.firm >= 0) & (w.sector[np.maximum(w.firm, 0)] == 2)
-        out.append((w.level * 100, w.invest * 100, w.demand * 100, 100 * float((w.works & (w.firm >= 0)).sum() / w.works.sum()), self_emp.u_rate(w), w.treasury * w.scale * 1e-4, 100 * float(build.sum() / w.works.sum())))
+        out.append((w.level * 100, w.invest * 100, w.demand * 100, 100 * float((w.works & (w.firm >= 0)).sum() / w.works.sum()), self_emp.u_rate(w), w.treasury * w.scale * 1e-4, 100 * float(build.sum() / w.works.sum()), w.price[0] * 100))
     return out
 
 
@@ -154,7 +158,15 @@ if __name__ == "__main__":
                      known="코로나 때는 생산이 준 까닭이 거리두기라서 설비투자가 거의 안 줄었다" if name == "코로나" else None)
     t = [q for q in deep if inside(q, *names)]
     a, b = (rmse([build[q] - k * x[q] for q in t]) for k in (0, money.SLUMP))
-    verdict.true(f"위기 넷의 건설투자: '안 준다' {a:.1f} < v54 {b:.1f}", a < b, "한국은행 국민계정")
+    verdict.true(f"위기 넷의 건설투자: '안 준다' {a:.1f} < v54 {b:.1f}", a < b, "한국은행 국민계정", known="외환위기에는 건설도 15% 줄었다. 외환위기를 빼면 '안 준다'가 낫다 (4.6 대 6.9)")
+    move, sold = read(CONS, "10125"), {**read(LONG, "10111"), **read(CONS, "10111")}
+    t = [q for q in sorted(move) if q in sold and back(q, 1) in move and back(q, 2) in move]
+    a, b = np.array([sold[q] for q in t]), np.array([[1.0, *(move[back(q, k)] for k in range(3))] for q in t])
+    f = lambda i: np.linalg.lstsq(b[i], a[i], rcond=None)[0]
+    lo, hi = np.quantile([f(i) for i in again(len(t), 8, 1000)], (0.05, 0.95), 0)
+    now = f(slice(None))
+    print(f"      수출 1%에 GDP가 움직인 폭 ({t[0]}~{t[-1]}, {len(t)}개): " + ", ".join(f"{n} {now[j]:+.3f}% ({lo[j]:+.3f}~{hi[j]:+.3f})" for j, n in ((1, "같은 분기"), (2, "한 분기 뒤"), (3, "두 분기 뒤"))) + ". 한 달 늦게 닿는다면 한 분기 뒤가 같은 분기의 절반쯤이어야 한다")
+    verdict.true("수출은 같은 분기의 생산에 닿는다: 한 분기 뒤 몫의 위 끝이 같은 분기의 절반보다 작음", hi[2] < now[1] / 2, "한국은행 국민계정. Policy.onset의 근거")
     for title, y, k in (("설비", gear, money.GEAR), ("건설", build, 0)):
         calm = [q for q in y if q in gdp and q not in deep]
         print(f"      참고: 생산이 {credit.CALM}% 안쪽이거나 많던 {len(calm)}개 분기에 {title}투자는 평균 {np.mean([y[q] for q in calm]):+.1f}%, 흔들림(표준편차) {np.std([y[q] for q in calm]):.1f}%. 규칙은 이때 0이다")
@@ -170,7 +182,7 @@ if __name__ == "__main__":
     run = lambda k, s: np.mean(got[(k * len(scenes) + s) * n:(k * len(scenes) + s + 1) * n], 0)
     real = np.array([[gdp[q], inv[q]] for q in GFC])
     miss = {}
-    for s, title in ((3, "실제 상품 수출이 준 만큼만 넣었을 때"), (4, "심리도 넣고 수출을 첫 달부터 바로 줄였을 때")):
+    for s, title in ((3, "실제 상품 수출이 준 만큼만 넣었을 때"), (4, "심리도 넣었을 때")):
         print(f"\n3. 금융위기를 엔진에서: {title} (평소와의 차이 %, 분기 평균)")
         print("      때        수출   실제 생산·투자" + "".join(f"   {k[0]:>6}: 생산·투자" for k in KINDS))
         d = [(run(k, s) - run(k, 0)[:15])[:, :2].reshape(5, 3, 2).mean(1) for k in range(len(KINDS))]
@@ -180,9 +192,13 @@ if __name__ == "__main__":
         for j, name in ((0, "생산"), (1, "투자")):
             print(f"      {name} 평균 오차: " + ", ".join(f"{k[0]} {m[j]:.2f}" for k, m in zip(KINDS, miss[s])))
         if s == 3:
-            first = d[NOW][0, 0]
-    verdict.true(f"금융위기(수출만)의 투자 오차 {miss[3][NOW, 1]:.2f} < v54 {miss[3][1, 1]:.2f}", miss[3][NOW, 1] < miss[3][1, 1], "한국은행·OECD")
-    verdict.true(f"금융위기(수출만)의 생산 오차 {miss[3][NOW, 0]:.2f} ≤ v54 {miss[3][1, 0]:.2f}", miss[3][NOW, 0] <= miss[3][1, 0], "한국은행")
+            first, before = d[NOW][0, 0], d[OLD][0, 0]
+    for j, name in ((1, "투자"), (0, "생산")):
+        for k in (ONLY, NOW):
+            a, b = miss[3][k, j], miss[3][OLD, j]
+            verdict.true(f"금융위기(수출만)의 {name} 오차, {KINDS[k][0]} {a:.2f} {'≤' if k == ONLY and not j else '<'} v60 {b:.2f}", a <= b if k == ONLY and not j else a < b, "한국은행·OECD",
+                         known="건설이 안 줄어 첫해 뒤쪽의 투자가 덜 준다. 거의 비겼다" if k == ONLY and not j else None)
+    verdict.true(f"금융위기 첫 분기 생산이 더 준다: {first:.1f} < v60 {before:.1f}", first < before, "한국은행 분기 자료: 수출은 같은 분기의 GDP에 닿는다")
     verdict.true(f"금융위기 첫 분기에 생산이 실제({gdp['2008Q4']:.1f}%)의 절반은 줄어듦: {first:.1f}%", first <= gdp["2008Q4"] / 2, "한국은행",
                  known="첫 분기에 소비가 한꺼번에 6.5% 준 것과 쌓인 재고를 던 것이 모형에 없다 (first_check.py)")
 
@@ -192,8 +208,14 @@ if __name__ == "__main__":
         for k, (title, *_) in enumerate(KINDS):
             e = run(k, s) - run(k, 0)
             e[:, 6] *= 100 / run(k, 0)[:, 6]
-            print(f"      {name} {title:<14}" + "".join(f"{v:7.2f}" for v in e[11, [0, 1, 2, 3, 4, 6]]) + "  |" + "".join(f"{v:7.2f}" for v in e[23]))
-    verdict.true("상황이 없으면 규칙이 있어도 없어도 끝자리까지 같음", all((run(k, 0) == run(0, 0)).all() for k in range(1, len(KINDS))), "평소에는 0인 규칙")
+            print(f"      {name} {title:<14}" + "".join(f"{v:7.2f}" for v in e[11, [0, 1, 2, 3, 4, 6]]) + "  |" + "".join(f"{v:7.2f}" for v in e[23, :7]))
+    verdict.true("상황이 없으면 투자 규칙이 있어도 없어도 끝자리까지 같음", (run(OLD, 0) == run(0, 0)).all() and (run(ONLY, 0) == run(0, 0)).all(), "평소에는 0인 규칙")
+    for name, j, w in (("소비 (%)", 2, 0.1), ("실업률 (%p)", 4, 0.05), ("서울 집값 (%)", 7, 0.1)):
+        verdict.within(f"기준 세계 24달째 {name}이 v60에서 달라진 폭", run(NOW, 0)[23, j] - run(OLD, 0)[23, j], -w, w, "평소에는 거의 안 움직여야 한다 (v60과 같은 기준)")
+    a, b = run(NOW, 1) - run(NOW, 0), run(ONLY, 1) - run(ONLY, 0)
+    for m in (12, 24):
+        for j, name in ((0, "생산"), (2, "소비")):
+            verdict.within(f"수출 급감 {m}번째 달 {name}: 첫 달부터 닿게 해서 달라진 폭 (%p)", a[m - 1, j] - b[m - 1, j], -0.15, 0.15, "시작만 빨라지고 크기는 그대로여야 한다 (v63이 정함)")
     print("\n5. 연구 (산출·매출이 1% 줄 때 투자)")
     for row in STUDIES:
         print("      {}: {}. {}. {}".format(*row))
