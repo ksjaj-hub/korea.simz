@@ -31,7 +31,7 @@ def x(place, name, lo, hi, grade, why):
 
 
 NUMBERS = [Number(*n) for n in (                                  # 있는 파일(또는 파일.물건), 이름, 아래 끝, 위 끝, 등급, 폭의 까닭
-    # 논문·통계로 폭을 잰 숫자 24가지 (v48~v60, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
+    # 논문·통계로 폭을 잰 숫자 24가지 (v48~v63, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
     ("Rule", "cut", 0.02, 0.15, "B−", "걱정이 최대일 때 줄이는 소비"),
     ("Rule", "calm", 0.7, 0.9, "B−", "경기 걱정이 다음 달까지 남는 몫"),
     ("korea", "ADJUST", 0.42, 0.8, "B", "세금·지원금·물가에 생활비를 맞추는 몫"),
@@ -52,7 +52,7 @@ NUMBERS = [Number(*n) for n in (                                  # 있는 파�
     ("labor", "HOURLOSS", 0.0, 0.6, "B−", "최저임금에 줄어드는 근로시간"),
     ("credit", "LEND", 1.5, 3.2, "B", "불황에 줄어드는 새 가계 대출"),
     ("credit", "SPEND", 0.05, 0.28, "B−", "못 빌린 돈 중 덜 쓰는 몫"),
-    ("money", "SLUMP", 0.8, 2.9, "B−", "큰 불황에 줄어드는 투자"),
+    ("money", "GEAR", 1.3, 6.1, "B−", "큰 불황에 줄어드는 설비투자 (v63. 위기마다 따로 잰 값 1.3~5.4와 모아 잰 폭의 위 끝 6.1, invest_check.py)"),
     ("Rule", "okun", 0.27, 0.56, "C", "매출이 줄 때 해고·취업 반응 (v60. 생산이 오래 1% 적으면 일자리 0.32~0.66%: 1995~2015년 GDP와 취업자의 우연 폭 90%, hire_check.py)"),
     ("company", "HIRE", 0.0, 0.75, "C", "매출이 평소보다 1% 많을 때 늘리는 자리 (1995~2015년 GDP와 취업자, hire_check.py)"),
     ("industry", "CHIP_JOB", 0.2, 0.5, "B", "반도체 수요 1에 필요한 사람 (제조업 평균 = 1, 취업유발계수)"),

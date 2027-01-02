@@ -38,6 +38,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(numbers="v60", shock=1, auto_rate=False, edu_credit=15, cgt="relief"), None), (("worry", 1.0, 1000), Policy(shock=1, auto_rate=False, edu_voucher=10, edu_who="half", cgt="relief", dividend="all", vat=0.12), None),   # 근거를 찾아 바꾼 숫자 (v64)
          (None, Policy(credit="off", vat=0.15, pension=0.13), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, min_wage=1.3, shock=3, auto_rate=False), None),   # 은행이 대출을 조이는 큰 불황 (v50)
          (None, Policy(invest="off", vat=0.20, pension=0.20), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, corp_rate=3, shock=3, auto_rate=False, budget="spend"), None),   # 투자가 주는 큰 불황 (v54)
+         (None, Policy(invest="v54", onset="off", vat=0.20, pension=0.20), None),   # 모든 투자가 주던 앞 규칙 (v63)
          (None, Policy(wealth="off"), None), (("worry", 1.0, 1000), Policy(wealth="off", shock=3, auto_rate=False, gap_ban=False, cgt="relief"), None),   # 시작 재산 (v57)
          (None, Policy(hire="off", vat=0.05, corp_rate=-3), None), (("hope", 0.9, 300), Policy(vat=0.0, corp_rate=-3, shock=-2, auto_rate=False, tax_shift=-0.03, budget="spend"), None),   # 매출이 늘어 더 뽑는 호황 (v55)
          (None, Policy(depth="off", vat=0.15, corp_rate=2), None), (("worry", 1.0, 1000), Policy(vat=0.25, pension=0.20, corp_rate=3, shock=3, auto_rate=False), None),   # 불황의 깊이에 따라 줄어드는 일자리 (v60)

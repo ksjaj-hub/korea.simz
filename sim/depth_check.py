@@ -26,6 +26,9 @@
 결과 (2027-01-02): 1~5는 합격, 6은 불합격. 1980~1982년 오차가 okun만 0.4일 때 0.68, 깊이 규칙 1.82%다(v59도 1.85). 생산이 10%쯤 적은 불황이 두 번 있었는데
 1998년에는 일자리가 7% 넘게, 1980년에는 4.5% 줄었다. 그래서 깊은 몫(DEEPER)은 외환위기 같은 위기에만 맞는 값이고, 깊이가 까닭이라고 말하지 않는다.
 답에 미치는 몫은 작다: 화면의 상황과 손잡이 하나로는 생산이 5% 넘게 줄지 않아서 DEEPER가 거의 안 쓰인다.
+덧붙임 (v63, 2027-01-02): 1980년이 달랐던 까닭을 하나 찾았다. 추세와 견주면 두 불황 모두 10%쯤 적지만, 앞서 가장 많던 때와 견주면 1998년은 8.3%, 1980년은 4.7%(농림어업을 빼면 2.1%) 줄었다.
+한 해 10%씩 크던 경제가 멈추면 새 일자리가 안 생길 뿐 있던 사람을 내보낼 일은 적다. 깊이를 실제로 준 폭으로 재면 1980년 오차는 1.80에서 0.65로 줄지만,
+외환위기 오차는 배수를 두 배로 키워도 1.09라서 지금(0.84)보다 크다. 1980년을 이미 본 뒤에 찾은 설명이라 시험을 통과한 것도 아니다. 모형은 안 바꾼다: 2026년 엔진에는 성장 추세가 없어서 두 셈이 같다.
 
 연구: 신석하·조동철(KDI 2012, https://koreascience.or.kr/article/JAKO201212469509796.pdf)은 1997~98년에는 생산이 준 것만으로 설명되는 것보다 일자리가 훨씬 많이 줄었고
 2008~09년에는 그렇지 않았다고 했다. 까닭으로 연쇄 부도와 신용경색, 내수 급감, 위기 전 과잉 고용을 들었다. 곧 깊이 그 자체가 까닭이라는 증거는 아니다.
@@ -60,13 +63,14 @@ def one(args):
     return out
 
 
-def path(gdp, keep, react, deeper):
-    """엔진의 반응(지난달 것이 남는 몫 keep, 생산 1%에 react)을 실제 GDP 격차에 이어 붙인 취업자 (%, 평소와의 차이). 적은 쪽만 본다."""
+def path(gdp, keep, react, deeper, deep=None):
+    """엔진의 반응(지난달 것이 남는 몫 keep, 생산 1%에 react)을 실제 GDP 격차에 이어 붙인 취업자 (%, 평소와의 차이). 적은 쪽만 본다.
+    deep을 주면 깊은 몫을 추세와의 차이 대신 그 값(앞서 가장 많던 때보다 준 폭)으로 센다."""
     out, a = {}, 0.0
     for q in sorted(gdp):
         low, months = min(gdp[q], 0), []
         for _ in range(3):
-            a = keep * a + react * (low + deeper * min(low + company.DEEP, 0))
+            a = keep * a + react * (low + deeper * min((low if deep is None else deep[q]) + company.DEEP, 0))
             months.append(a)
         out[q] = float(np.mean(months))
     return out
@@ -124,6 +128,14 @@ if __name__ == "__main__":
     past = [rmse([year(p, y) - real[y] for y in (1980, 1981, 1982)]) for p in then]
     print("      1980~1982년 오차: " + ", ".join(f"{m[0]} {e:.2f}" for m, e in zip(MODES, past)) + f", 일자리가 안 준다고 보면 {rmse([real[y] for y in (1980, 1981, 1982)]):.2f}")
 
+    flat, rise = level({**read(OLD, "10111"), **read(LONG, "10111")}, read(CONS, "10111")), level(read(OLD, "10112"))   # 1980년이 달랐던 까닭 (v63): 생산이 실제로 준 폭
+    fell = lambda x: {q: v - max(x[k] for k in x if k <= q) for q, v in x.items()}
+    top, town, crash = fell(flat), fell(rise), [q for q in sorted(jobs) if "1997Q4" <= q <= "1999Q4" and gdp.get(q, 1) < 0]
+    print("      앞서 가장 많던 때보다 실제로 준 생산 (%): " + ", ".join(f"{q} {top[q]:+.1f}" for q in ("1979Q4", "1980Q2", "1980Q4", "1998Q1", "1998Q2", "1998Q3")) + f". 농림어업을 빼면 1979Q4 {town['1979Q4']:+.1f}, 1980Q4 {town['1980Q4']:+.1f}")
+    for deeper in (company.DEEPER, 2 * company.DEEPER):
+        a, b = path(far, *fits[2], deeper, top), path(gdp, *fits[2], deeper, top)
+        print(f"      깊이를 추세와의 차이 대신 이 폭으로 재면, 배수 {deeper:.1f}: 1980~1982년 오차 {rmse([year(a, y) - real[y] for y in (1980, 1981, 1982)]):.2f}, 외환위기 오차 {rmse([b[q] - jobs[q] for q in crash]):.2f}")
+
     same = got[2, 0, 23] - got[0, 0, 23]
     print("\n4. 기준 세계 24달째가 v59에서 달라진 폭: " + ", ".join(f"{n} {v:+.3f}" for n, v in zip(("생산", "일자리", "실업률", "소비", "서울 집값"), same)))
     bad, deep = diff[2, 0], diff[2, WORLDS.index(0.68) - 1]
@@ -138,5 +150,5 @@ if __name__ == "__main__":
     for n, v, w in (("실업률 (%p)", same[2], 0.05), ("소비 (%)", same[3], 0.1), ("서울 집값 (%)", same[4], 0.1)):
         verdict.within(f"기준 세계 24달째 {n}이 v59에서 달라진 폭", v, -w, w, "평소에는 매출이 평소 그대로라 거의 안 움직여야 한다 (v60이 정함)")
     verdict.true(f"안 본 1980~1982년 취업: 오차 {past[2]:.2f} < okun만 0.4일 때 {past[1]:.2f}", past[2] < past[1], "세인트루이스 연준 KOREPP. 깊이 때문이라면 여기서도 맞아야 한다",
-                 known="1980년에는 생산이 10% 적은데 일자리는 4.5%만 줄었다. 깊은 몫(DEEPER)은 외환위기 한 번에서 온 숫자이고, 깊이가 까닭이라는 증거는 없다 (부도·신용경색을 대신한 것)")
+                 known="1980년에는 생산이 10% 적은데 일자리는 4.5%만 줄었다. 깊은 몫(DEEPER)은 외환위기 한 번에서 온 숫자이고, 깊이가 까닭이라는 증거는 없다 (부도·신용경색을 대신한 것). 1980년에는 한 해 10%씩 크던 경제가 멈춘 것이라 생산이 실제로 준 폭은 5%가 안 됐다 (v63)")
     verdict.done()
