@@ -26,13 +26,12 @@ def static():
     print(f"   다주택 가구 {((w.units > 0) & (w.tenure == OWN)).sum() / (w.tenure == OWN).sum() * 100:.0f}% / 26%, 세 놓은 집 {w.units.sum() * w.scale:.0f}만 채, 모형 안 집주인을 둔 세입자 {(w.lord >= 0).sum() / (w.tenure != OWN).sum() * 100:.0f}%")
     bill = "2026년 종부세 고지 (재정경제부·국세청 2026-11-26)"
     verdict.near("종부세 개인 주택분, 1월 1일 집값 (조)", jan.sum() * s, 1.33, 0.15, bill)
-    verdict.near("재산세 서울 (조)", p[w.region == 0].sum() * s / 1.15, 3.7, 0.15, "서울시 2026년 7월분 1.95조의 약 2배", known="모형은 집만, 실제 재산세에는 상가·땅도 들어 있다")
+    verdict.near("재산세 서울 (조)", p[w.region == 0].sum() * s / 1.15, 3.7, 0.15, "서울시 2026년 7월분 1.95조의 약 2배. 모형은 집만, 실제에는 상가·땅도 들어 있다")
     verdict.within("다주택 가구 (%)", ((w.units > 0) & (w.tenure == OWN)).sum() / (w.tenure == OWN).sum() * 100, 24, 28, "주택소유통계 26 ± 2 (맞춤)")
-    for yr in (1, 2):
-        w.policy = Policy(jongbu="2027")
-        _, j27 = estate.taxes(w, "2027", np.ones(2), yr)
-        verdict.within(f"종부세 개정법 {2026 + yr}년 (조)", (j27 - j).sum() * s, 0, (0.8, 1.9)[yr - 1], "정부 추계에는 토지·법인이 더 있어 그보다 작아야 한다", known="모형의 종부세가 1주택은 적고 그 밖은 많다 (origin_check.py)" if yr == 1 else None)
-        print(f"   2026-12 개정법 {2026 + yr}년: 종부세 {(j27 - j).sum() * s:+.2f}조 (정부 추계 토지·법인 포함 {('+0.8', '+1.9')[yr - 1]}조), 내는 집 {(j27 > 0).sum() * w.scale:.1f}만")
+    for yr in (1, 2):                                            # v61: 정부가 추계할 때 본 2026년 1월 1일 집값으로 견준다 (출발 집값이면 +1.16, +2.07조)
+        j27, n27 = estate.persons(w, "2027", 1 / np.array([1.083, 1.012]), yr)
+        verdict.within(f"종부세 개정법 {2026 + yr}년 (조)", (j27 - jan).sum() * s, 0, (0.8, 1.9)[yr - 1], "정부 추계에는 토지·법인이 더 있어 그보다 작아야 한다", known="다주택자의 종부세가 고지보다 23% 많다 (origin_check.py)" if yr == 1 else None)
+        print(f"   2026-12 개정법 {2026 + yr}년: 종부세 {(j27 - jan).sum() * s:+.2f}조 (정부 추계 토지·법인 포함 {('+0.8', '+1.9')[yr - 1]}조), 대상 {n27.sum() * w.scale:.1f}만명")
 
 
 def pair(args):
