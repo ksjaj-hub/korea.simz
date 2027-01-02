@@ -15,6 +15,8 @@
   미리 알던 것: '대출규제'를 아예 빼면 차이 오차가 2.6쯤이라는 것은 v47·v58에서 이미 봤다. 그래서 1~3은 안 본 시험이 아니다.
 결과: 모두 합격. 다만 좋아진 것은 거의 대출 규제 덕이다. 지역별 공급예정은 공부 구간(2.60 → 2.23)과 옮긴 66구간(2.64 → 2.51)에서는 돕고
   시험 구간(2.86 → 3.03)과 1987~2003년(2.24 → 2.31)에서는 조금 해쳐서, 돕는다고 확인된 것은 아니다. 그것을 빼면 기준 2의 90% 범위가 -1.10 ~ +0.09로 0을 걸친다.
+  나빠진 잣대도 있다: 아파트 실거래로 재면 2016~2025년 오차가 늘어난다. 국민은행 조사가 실거래보다 덜 움직이고(2017년 서울 - 전국이 조사 +3.6, 실거래 +10.0),
+  v61은 늘 서울을 더 올리던 쏠림 덕에 맞았다(2007~2015년 실거래로는 v62가 낫다). 지난 규제의 평균을 기준으로 삼아도 나아지지 않아 그대로 둔다.
   5번 시기에는 대출 한도 규제가 거의 없어 v62의 대출 규제 고치기는 시험하지 못한다.
 
     python3 region_check.py          # 시·도 자료, 22년(나라 5개), 안 본 해 (4코어 약 1분)
@@ -52,7 +54,7 @@ def quarters(rows):
     return {k: np.mean(v) for k, v in out.items()}
 
 
-KB = quarters((n, r["TIME"], r["DATA_VALUE"]) for r in read("ecos_kb_sale.csv") if (n := {"P63A": "전국", "P63AD": "서울"}.get(r["ITEM_CODE1"])))
+KB = quarters((n, r["TIME"], r["DATA_VALUE"]) for r in read("ecos_kb_sale.csv") if (n := {"P63A": "전국", "P63AD": "서울", "P63AC": "전국 아파트", "P63ACA": "서울 아파트"}.get(r["ITEM_CODE1"])))
 RONE = quarters((r["region"].split(">")[-1], r["month"], r["value"]) for r in read("rone_house_sale.csv")
                 if r["value"] and (r["region"] in ("전국", "서울", *NEAR) or r["region"] in ("전남광주>광주", "전남광주>전남")))
 
@@ -187,6 +189,12 @@ def history(pool, seeds, full):
     print(f"  차이 오차 v62 - v61 {diff[:, 1].mean():+.2f} (해를 다시 뽑은 90% {lo:+.2f} ~ {hi:+.2f}), 나아진 해 {(diff[:, 1] < 0).sum()}/22")
     other = {k: np.abs(got[k][:, 1] - rone).mean() for k in got}
     print("  정답을 부동산원으로:", ", ".join(f"{k} {v:.2f}" for k, v in other.items()))
+    print("  아파트로 재면 (서울 - 전국, 2007년부터)     2016년  2017년 | 07~15년 오차 v61 → v62 | 16~25년 v61 → v62")
+    late = YEARS[3:]                                             # 실거래 지수는 2007년부터
+    survey = lambda a, b: np.array([up(KB, a, (y - 1) * 4 + 3) - up(KB, b, (y - 1) * 4 + 3) for y in late])
+    for t, r in {"국민은행, 주택 전체": survey("서울", "전국"), "국민은행, 아파트": survey("서울 아파트", "전국 아파트"), "실거래, 아파트": np.array([answer.gap(y) for y in late])}.items():
+        a, b = (np.abs(got[k][3:, 1] * (1 - SHARE) - r) for k in ("v61", "v62"))
+        print(f"    {t:<18} {r[9]:+18.1f} {r[10]:+7.1f} | {a[:9].mean():.2f} → {b[:9].mean():.2f} | {a[9:].mean():.2f} → {b[9:].mean():.2f}")
     new, was, calm = (err[k][:, 1] for k in ("v62", "v61", "그대로"))
     rule = "v62가 점수를 보기 전에 정한 기준"
     verdict.true(f"서울 - 그 외 22년 오차 {new.mean():.2f} < 차이 없다 {calm.mean():.2f}", new.mean() < calm.mean(), rule)
