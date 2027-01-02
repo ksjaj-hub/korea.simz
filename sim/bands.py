@@ -19,6 +19,7 @@ import importlib
 import zlib
 from collections import namedtuple
 import numpy as np
+import tide
 from base import Rule, dice
 
 DRAWS = 30                                                       # 뽑기 수. 화면과 base_draws.json이 이 수를 쓴다
@@ -79,6 +80,7 @@ NUMBERS += [Number(*n) for n in (
     ("Rule", "richer", 0.0, 0.1, "D", "집값 1%에 집주인이 더 쓰는 몫"),
     ("estate", "RSUP", 1.0, 3.0, "D", "집이 1% 더 있으면 월세·전세가 내리는 %"),
     ("estate", "PASS", 0.125, 0.375, "C", "대출금리 변화 중 전월세전환율로 가는 몫"),
+    ("housing", "SUPPLY", 0.5, 1.5, "D", "남는 집 1%가 집값을 미는 세기 (v65에서 표에 넣음)"),
     ("deal", "LOCK", 0.9, 2.7, "C", "양도세가 늘 때 덜 내놓는 정도"),
     ("estate", "SPREAD_L", 3.0, 9.0, "D", "다주택자를 고를 때 자산 순위에 섞는 운 (크면 종부세 대상이, 작으면 역전세 때 빚내는 집주인이 실제에 가깝다)"),
     ("estate", "C1", 0.0, 0.4, "D", "1주택자 종부세 세액공제 평균 몫"),
@@ -191,13 +193,15 @@ def at(n, u):
     return between(n.lo, mid, 2 * u) if u < 0.5 else between(mid, n.hi, 2 * u - 1)
 
 
-def draw(k, draws=DRAWS, numbers=None):
+def draw(k, draws=DRAWS, numbers=None, wave=True):
     """k번째 뽑기(1부터): {(있는 곳, 이름): 값}. 언제 어디서 불러도 같다. 뽑기 수를 넘는 k는 다시 처음부터 돈다."""
     numbers, out, k = numbers or NUMBERS, {}, (k - 1) % draws
     for n in numbers:                                            # 이름으로 섞어서, 표에 숫자를 더하거나 순서를 바꿔도 다른 숫자의 뽑기는 그대로다
         salt = zlib.crc32(f"{n.place}.{n.name}".encode()) % 10 ** 6
         order = np.argsort(np.argsort(dice(2027, draws, salt, np.arange(draws))))   # 칸을 섞은 순서
         out[n.place, n.name] = at(n, (order[k] + 0.5) / draws)
+    if wave:
+        out["tide", "PATH"] = tide.path(k + 1, draws)            # 모두에게 한꺼번에 오는 집값 소식 (v65, tide.py)
     return out
 
 
