@@ -56,7 +56,8 @@ TAYLOR = (1.38, 0.89, 0.18)      # 물가, 경기 격차, 가계신용 격차에
 SMOOTH = 0.92                    # 분기 금리 평활 (B)
 DEBT_GDP = 85.0                  # 가계신용 / GDP (%) 2026년 1분기 85.3% (한국은행) A
 FIXED = 0.427                    # 고정금리 대출 몫 (A)
-DEPOSIT = 1 / 6                  # 예금 금리가 기준금리 변화를 한 달에 따라가는 몫 (D)
+DEPOSIT, DEPOSIT_V60 = 1 / 3, 1 / 6   # 예금 금리가 기준금리 변화를 한 달에 따라가는 몫 (v64, B, 폭 0.25~0.5). 은행 총수신금리(잔액)로 2020~2026년을 재면 0.38, 2017~2021년 0.30, 2021~2026년 0.46. v60까지 1/6 (D)
+DEP_PASS = 0.66                  # 오래 지나면 기준금리 변화 중 예금 금리로 가는 몫 (v64, B, 폭 0.58~0.78). 같은 자료. 이자를 거의 안 주는 요구불예금이 섞여서 다 따라가지 않는다. v60까지 1
 RESCUE_AFTER = 3                 # 몇 달 못 내면 채무조정·개인회생에 들어가나 (개인워크아웃 연체 90일 A, v15)
 PLAN = 36                        # 개인회생 변제 기간 3년 (A, v15)
 LIVING = 0.6                     # 생계비 = 기준중위소득의 60% (개인회생 생계비 기준 A, v15)
@@ -118,7 +119,7 @@ def step(w):
         return
     d = w.rate - w.rate0
     w.fx += (d - w.fx) / 6
-    w.dep += DEPOSIT * (d - w.dep)
+    w.dep += pick(w, DEPOSIT, DEPOSIT_V60, 64) * (pick(w, DEP_PASS, 1.0, 64) * d - w.dep)
     w.inv += (d - w.expect - w.inv) / 6                            # 투자는 실질금리를 반년쯤 늦게 따라간다 (D)
     if industry.on(w) and w.policy.invest != "off":                # 생산이 평소보다 1% 넘게 적으면 투자도 준다 (v54)
         w.slump += SLUMP_LAG * (SLUMP * max(0.0, (1 - w.level) * 100 - credit.CALM) - w.slump)

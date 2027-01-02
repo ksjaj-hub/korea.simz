@@ -18,7 +18,7 @@
 5. 전세→월세 (v46, Policy.wolse): 전세금 일부를 월세로 돌리고 나머지만 보증금으로 남긴다. v45까지는 갭투자로 산 집을 언제나
    전세로 놓아서 전세 가구가 24개월에 6% 늘었다(실제는 준다).
    (1) 갭투자로 새로 나온 셋집은 전세금이 싼 집부터 FRESH(69%)만큼 월세로 놓는다. 집을 사는 규칙은 그대로라 집값을 정하는 수요는 안 바뀐다.
-   (2) 만기가 된 전세는 SPEED의 확률로 월세가 된다. 그중 TURN(절반)은 세입자가 바뀌는 새 계약이라 전세금 대부분(NEW)을, 나머지는
+   (2) 만기가 된 전세는 SPEED의 확률로 월세가 된다. 그중 TURN(55%)은 세입자가 바뀌는 새 계약이라 전세금 대부분(NEW)을, 나머지는
    갱신이라 일부(KEEP)만 월세로 돌린다. 갱신에는 법정 전환율 상한(연 10%와 기준금리 + 2%p 중 낮은 값)을 둔다.
    돌린 전세금은 집주인이 돌려주고, 새로 생긴 월세는 모형 안 집주인이 받는다(korea.household). 월세에서 전세로 되돌아가는 집은 따로
    세지 않고 SPEED가 그만큼 뺀 순수한 속도다. 속도는 금리에 묶지 않는다(연구마다 방향이 달라서. docs/model_spec.md).
@@ -47,7 +47,7 @@
 - 갱신 때 법정 전환율 상한: 주택임대차보호법 제7조의2, 시행령 제9조 A
 """
 import numpy as np
-from base import OWN, JEONSE, RENT, SEOUL, dice, start
+from base import OWN, JEONSE, RENT, SEOUL, dice, pick, start
 import deal, stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
@@ -72,7 +72,7 @@ FRESH = 0.686               # 갭투자로 새로 나온 셋집 중 월세로 �
 SPEED = {"2026": (0.035, 0.060), "slow": (0.0135, 0.029)}   # 만기가 된 전세가 월세로 바뀔 확률 (서울, 그 외, C). 24개월 뒤 전세 가구가 총조사의
                             # 전세 '비중' 속도(서울 −6.4%, 그 외 −5.6%)만큼, slow는 전세 가구 '수' 속도(−4.5%, −2.6%)만큼 줄게 맞춤 (estate_check.py 4)
 SPEED_V56 = {"2026": (0.037, 0.069), "slow": (0.0155, 0.037)}
-TURN = 0.5                  # 그중 세입자가 바뀌는 새 계약의 몫 (D. 1/3·2/3로 바꿔도 전세 감소는 거의 같다)
+TURN, TURN_V60 = 0.55, 0.5  # 그중 세입자가 바뀌는 새 계약의 몫 (v64, B, 폭 0.45~0.65). 서울 아파트 전월세 신고에서 갱신이 아닌 계약은 2025년 62%, 2026년 55%(data/api/apt_rent_monthly.csv, A). 서울 밖은 서울에서 옮김. v60까지 0.5 (D)
 NEW = (0.70, 0.84)          # 새 계약에서 전세금 중 월세로 돌리는 몫 (서울, 그 외, B)
 KEEP = 0.16                 # 갱신에서 전세금 중 월세로 돌리는 몫 (서울 B, 그 외는 서울에서 옮긴 C)
 # 종부세 세율표: (과표 구간 끝 만원, 세율)
@@ -289,7 +289,7 @@ def renew(w, i, new, cv):
     take = np.flatnonzero((dice(w.seed, w.month, 250, i) < np.array(start(w, SPEED, SPEED_V56)[w.policy.wolse])[w.region[i]]) & (new >= 1))     # 1만원 미만은 계산 찌꺼기라 브라우저와 파이썬이 다를 수 있다
     t = i[take]
     k = w.region[t]
-    turn = dice(w.seed, w.month, 253, t) < TURN    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다
+    turn = dice(w.seed, w.month, 253, t) < pick(w, TURN, TURN_V60, 64)    # 세입자가 바뀌는 새 계약. 아니면 갱신이라 법정 상한이 있다
     full = new[take]
     new[take] = to_rent(w, t, full, np.where(turn, np.array(NEW)[k], KEEP), np.where(turn, cv[k], np.minimum(cv[k], min(10.0, w.rate + 2.0))))
     inside = w.lord[t] >= 0

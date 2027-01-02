@@ -110,7 +110,7 @@ class Policy:
     invest: str = "2026"     # 큰 불황에 줄어드는 투자(v54, money.py): "2026" 생산이 평소보다 1% 넘게 적으면 더 적은 1%마다 투자가 1.5% 준다. "off" v53처럼
     hire: str = "2026"       # 매출이 늘면 더 뽑는 회사(v55, company.HIRE): "2026" 매출이 평소보다 1% 많으면 자리를 0.5% 늘리고, 반도체 매출에는 사람이 덜 따라간다(industry.CHIP_JOB). "off" v54처럼
     depth: str = "2026"      # 불황의 깊이에 따라 줄어드는 일자리(v60, company.DEEP): "2026" 보통 불황에는 일자리가 v59까지보다 덜 줄고(Rule.okun 0.4), 생산이 평소보다 5% 넘게 적으면 넘은 몫만큼 더 준다. "off" v59처럼(okun 0.6, 깊이와 상관없이)
-    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개, v51 1개, v52 1개): "2026" 모두 새 값. "v51" 최저임금이 올라도 근로시간은 그대로(labor.HOURLOSS 없음), "v50" labor.ELAST도 옛 값(이름_V50), "v48" v49의 셋도 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
+    numbers: str = "2026"    # 근거를 찾아 바꾼 숫자(v48 15개, v49 3개, v51 1개, v52 1개, v64 8개): "2026" 모두 새 값. "v60" v64에 바꾼 여덟은 옛 값(이름_V60), "v51" 최저임금이 올라도 근로시간은 그대로(labor.HOURLOSS 없음), "v50" labor.ELAST도 옛 값(이름_V50), "v48" v49의 셋도 옛 값(이름_V48), "off" 모두 v45처럼(이름_V45)
     wealth: str = "2026"     # 시작할 때 집값·전세금·저축(v57, make_korea.py): "2026" 가계금융복지조사 2026의 거주주택·보증금·저축에 맞춘 값, "off" v56처럼(실물자산 × PIR, 금융자산 × 0.7)
     budget: str = "save"                           # 정책으로 세수·복지 지출이 달라진 만큼: save 빚(적자)으로 둔다, spend 정부가 그만큼 더(덜) 쓴다
 
@@ -119,7 +119,7 @@ class Policy:
 class Rule:
     """통계가 없어 정한 행동 규칙. tune.py가 맞춘 값은 (맞춤)으로 표시."""
     talk: float = 0.7
-    spread: float = 0.8
+    spread: float = 0.6         # 들은 말 쪽으로 생각을 옮기는 정도. 집마다 믿는 마음(trust, 평균 0.65)을 곱한다 (v64, B−, 폭 0.3~0.9). 남의 조언을 들은 사람이 그 쪽으로 옮기는 몫은 평균 0.39(0.37~0.42, 자료 129개의 메타분석, Bailey 외 2022). v60까지 0.8 (D)
     forget: float = 0.9         # 집값 기대가 다음 달까지 남는 몫 (D)
     calm: float = 0.8           # 경기 걱정이 다음 달까지 남는 몫 (v48, B−). 소비자심리지수의 충격은 4~5달이면 반이 사라진다(2008~2026년 월별, 이번에 잼). v45까지 0.9
     news: float = 2.0
@@ -139,20 +139,24 @@ class Rule:
     pull: float = 3.0           # 집값이 오르면 살 마음이 줄어드는 정도 (집값^-pull)
     push: float = 2.0           # 집값이 오르면 팔 마음이 커지는 정도 (집값^push)
     typical: float = 0.3        # '보통 첫 집'으로 보는 집값 순위 (아래에서 30%)
-    richer: float = 0.05        # 집값 1%가 오를 때 집주인이 더 쓰는 몫 (%)
+    richer: float = 0.02        # 집값 1%가 오를 때 집주인이 더 쓰는 몫 (%) (v64, B, 폭 0~0.15). 노동패널 자가 가구 0.020(한국은행 2018), 0.02(한국은행 2025-11). v60까지 0.05 (D)
     jeonse: float = 0.7         # 전세 가구 금융자산 중 보증금 몫
     react: tuple = (0.5, 0.1)   # 중앙은행이 소비 격차, 집값 상승률에 반응하는 정도
 
 
 RULE_V56 = dict(find=0.2335, buy=(0.0462, 0.0111), sell=0.0037, gap=0.0087)   # Policy.wealth가 "off"일 때 쓰는 v56까지의 맞춤 값 (korea.build)
 RULE_V59 = dict(okun=0.6)               # Policy.depth가 "off"일 때 쓰는 v59까지의 불황 일자리 반응 (korea.build)
+RULE_V60 = dict(spread=0.8, richer=0.05)   # Policy.numbers가 "v60"이거나 그보다 앞이면 쓰는 v60까지의 규칙 (korea.build)
 RULE_V45 = dict(cut=0.2, calm=0.9)     # Policy.numbers가 "off"일 때 쓰는 v45까지의 규칙 (korea.build)
+
+
+NUMBERS = {"off": 0, "v48": 48, "v50": 50, "v51": 51, "v60": 60}   # Policy.numbers의 이름 → 그 버전까지 바꾼 숫자만 새 값 (나머지 이름은 모두 새 값)
 
 
 def pick(w, new, old, since=48):
     """근거를 찾아 바꾼 숫자. Policy.numbers가 "off"면 옛 값. v49에 바꾼 숫자(since=49)는 "v48"일 때도, v51에 바꾼 숫자(since=51)는 "v48"과 "v50"일 때도 옛 값.
     이름에 든 번호보다 뒤에 바꾼 숫자는 모두 옛 값이다."""
-    return old if since > {"off": 0, "v48": 48, "v50": 50, "v51": 51}.get(w.policy.numbers, 99) else new
+    return old if since > NUMBERS.get(w.policy.numbers, 99) else new
 
 
 def start(w, new, old):
