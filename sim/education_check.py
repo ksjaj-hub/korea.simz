@@ -48,8 +48,8 @@ if __name__ == "__main__":
         t = education.target(w, who)
         print(f"   바우처 대상 '{who}': 학생 {k[t].sum() * w.scale:.1f}만 명, 그 학생 1인당 원래 학원비 {f[t].sum() / max(k[t].sum(), 1):.1f}만원")
     print(f"   사교육 참여율 {(k * w.edu_P).sum() / k.sum() * 100:.1f}% (실제 75.7%), 참여 학생 1인당 {f.sum() / (k * w.edu_P).sum():.1f}만원 (실제 60.4만)")
-    below, _ = education.spread(education.per_kid(w, f))
-    print(f"   참여 학생 학원비가 지수분포라 볼 때 공제 한도(월 25만) 아래에서 쓰는 돈 몫 {(f * below).sum() / f.sum() * 100:.0f}%")
+    below, _ = education.spread(w, education.per_kid(w, f))
+    print(f"   참여 학생 학원비가 감마분포(모양 2)라 볼 때 공제 한도(월 25만) 아래에서 쓰는 돈 몫 {(f * below).sum() / f.sum() * 100:.0f}%")
     survey = "2025년 초중고 사교육비조사"
     verdict.near("학생 (만 명)", k.sum() * w.scale, 502, 0.02, survey)
     verdict.near("학생 1인당 월 사교육비 (만원)", f.sum() / k.sum(), 45.8, 0.15, survey)
