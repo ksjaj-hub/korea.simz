@@ -30,7 +30,8 @@ def setup(w):
     w.late = np.zeros(w.n, int)                                  # 돈을 못 낸 지 몇 달째
     w.first = (w.tenure != OWN) & (dice(7, 0, 125, w.ids) < FIRST)   # 집을 산 적이 없는 세입자 (생애최초 LTV를 받는다)
     w.trades, w.moved = 0, []
-    w.extra = 0.0                                                # 새로 지어 남는 집이 평소보다 얼마나 많나 (집주인 수 대비, 매달)
+    w.extra = np.zeros(2)                                        # 새로 지어 남는 집이 평소보다 얼마나 많나 (서울, 그 외. 집주인 수 대비, 매달)
+    w.rule_fit = np.ones(2)                                      # 출발할 때 이미 있던 대출 규제를 집값에 든 것으로 보는 배수 (v62, variables/lending.py. 정책 실험은 1)
     w.unit = 1.0                                                 # 시작할 때를 1로 본 소득 수준. 모든 금액은 소득에 견준 값이다
 
 
@@ -116,8 +117,8 @@ def step(w):
                 deal.trade(w, buyer[j], s, v, s, 0)
                 swap(w, buyer[j], s, v, max(0.0, v - power[j]))
             stocks.cover(w, buyer[j])                            # 모자란 돈은 바로 주식을 판다 (v16)
-        able += estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
-        move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra - w.supply_extra[k]), -0.03, 0.03)
+        able = able * w.rule_fit[k] + estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
+        move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra[k] - w.supply_extra[k]), -0.03, 0.03)
         w.price_move[k] = move
         w.price[k] *= 1 + move
     deal.month_end(w)
