@@ -39,7 +39,7 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
 """
 import numpy as np
 import basket, carbon, commodity, corp, credit, industry, oil, self_emp, squeeze
-from base import OWN, pick
+from base import OWN, dice, fixed, pick
 
 CPI0 = 2.4                       # 기준 경로의 물가 상승률 (2027년 한국은행 전망, %)
 KAPPA, KAPPA_V45 = 0.25, 0.5     # 경기 격차 1%가 1년 동안 물가를 몇 %p 올리나 (v48, B−, 폭 0.06~0.54). 2004년부터 관계가 약해졌다: 1988~2003년 0.54, 2004~2020년 0.06(아래 자본시장연구원),
@@ -64,6 +64,17 @@ DEPOSIT = 1 / 6                  # 예금 금리가 기준금리 변화를 한 �
 RESCUE_AFTER = 3                 # 몇 달 못 내면 채무조정·개인회생에 들어가나 (개인워크아웃 연체 90일 A, v15)
 PLAN = 36                        # 개인회생 변제 기간 3년 (A, v15)
 LIVING = 0.6                     # 생계비 = 기준중위소득의 60% (개인회생 생계비 기준 A, v15)
+# v61 (Policy.origin): 빚마다 다른 갚는 방법 (due). 아래 몫은 빚 금액의 몫이고, 2026년 가계금융복지조사의 담보 5,776만·신용 901만·그 밖 332만(합 7,009만)과
+# 갚는 방법(KOSIS DT_1HDAAC03·08)에서 셈했다 A: 이자만 내는 빚 = 담보 중 만기일시 30.7% + 신용 중 만기일시·마이너스통장 73.7%, 짧게 갚는 빚 = 신용 중 나눠 갚는 26.3% + 카드·할부, 나머지는 길게 나눠 갚는 빚
+JEONSE_LOAN = 0.135 * 5776 / 7009                # 전월세 보증금 마련용 담보대출 (모두 세입자 몫이고 이자만 낸다)
+ONLY = ((0.307 - 0.135) * 5776 + 0.737 * 901) / (7009 - 0.135 * 5776)            # 그 밖의 빚 중 이자만 내는 몫
+SHORT = (0.263 * 901 + 332) / (7009 - 0.135 * 5776)                              # 짧게 갚는 몫
+LIFE, QUICK = 30, 5                              # 길게 나눠 갚는 빚의 만기 (년, D. 해마다 고르게 빌렸다면 남은 만기도 0~30년에 고르다), 짧은 빚의 만기 (년, 신용대출 DSR 산정 만기 A)
+# v61: 연체 (arrears)
+LATE = dict(all=3.35, own=2.01, low=5.45, second=4.38, shop=4.47)   # 빚 있는 집 중 연체가 있는 집 (%): 전체, 자가, 소득 1분위, 2분위, 자영업 (한국은행 가구DB, 2026-09-07) A
+LATE_PART = 0.25                                 # 연체한 집의 빚 중 연체된 몫. 금융권 전체 가계대출 연체율 1.01%(2026년 3분기 말, 한국은행 2026-12-23)에 맞춤 (C)
+LATE_RATE = 0.36                                 # 대출금리가 1%p 오르면 연체 가구가 몇 배 느나 (.36 = 36%). 0.25%p에 12달 뒤 3.35% → 3.62%(같은 보고서) B
+LATE_JOB = 0.303                                 # 연체 까닭 중 소득 감소 (2026년 가계금융복지조사 A). 이 몫은 실업률에 비례한다고 본다 (D)
 
 
 def on(w):
@@ -84,6 +95,7 @@ def setup(w):
     w.cpi = CPI0
     w.level = 1.0
     w.overdue = 0.0
+    w.slip = 1.0                             # 연체 가구 비율이 처음의 몇 배인가 (v61)
     w.written = 0.0                          # 채무조정·개인회생으로 지운 빚의 합 (은행 손실, v15)
     w.rescued = 0                            # 이번 달 채무조정에 들어간 집 수
     w.rescued_all = 0
@@ -101,6 +113,40 @@ def loan_rate(w):
     if not on(w):
         return w.loan_rate
     return FIXED * w.loan0 + (1 - FIXED) * w.loan_rate
+
+
+def due(w):
+    """집마다 한 해에 약정대로 갚을 원리금 (v61). 빚은 집마다 한 종류로 본다: 이자만, 길게 나눠(남은 만기 1~LIFE년), 짧게(QUICK년).
+    약정보다 천천히 줄어드는 만큼은 새로 빌려 메운다고 보므로(korea.payment) 나가는 현금은 이 값이 아니라 payment다. 원리금 부담을 통계와 견줄 때 쓴다."""
+    u, tenant = dice(7, 0, 145, w.ids), w.tenure != OWN
+    wide = JEONSE_LOAN * w.debt.sum() / max(w.debt[tenant].sum(), 1e-9)          # 세입자 빚 중 전월세 보증금 대출
+    only = np.where(tenant, wide + (1 - wide) * ONLY, ONLY)
+    short = np.where(tenant, (1 - wide) * SHORT, SHORT)
+    r, left = w.loan0 / 1200, 12 * np.maximum(1, LIFE * dice(7, 0, 146, w.ids))
+    long = 12 * r / ((1 + r) ** left - 1)                                        # 원리금이 같은 상환에서 첫해에 갚는 원금
+    return w.debt * (loan_rate(w) / 100 + np.where(u < only, 0, np.where(u < only + short, 1 / QUICK, long)))
+
+
+def risk(w):
+    """집마다 평소 연체가 있을 확률 (%, v61). 자가·소득 분위·자영업마다 배수를 두고, 빚 있는 집의 묶음별 평균이 모두 LATE가 되게 번갈아 맞춘다. korea.build 끝에서 한 번 부른다."""
+    shop = np.zeros(w.n, bool)
+    if w.policy.selfemp != "off":
+        shop[w.shop_ids] = True
+    owe, p = w.debt > 0, np.full(w.n, LATE["all"])
+    for _ in range(100):
+        for who, goal in ((w.tenure == OWN, "own"), (w.rank == 0, "low"), (w.rank == 1, "second"), (shop, "shop")):
+            if (who & owe).any():
+                p[who] *= LATE[goal] / p[who & owe].mean()
+        rest = (w.tenure != OWN) & (w.rank >= 2) & ~shop
+        p[rest] *= max(0.1, 1 + (LATE["all"] - p[owe].mean()) * owe.sum() / p[rest & owe].sum())
+    w.risk = p
+
+
+def arrears(w):
+    """연체 (v61): (집마다 연체가 있을 확률 %, 빚 금액의 연체율 %). 이번 달 현금이 모자라 못 낸 집은 모두 연체다. 통계일 뿐 돈은 안 움직인다."""
+    p = w.risk * w.slip
+    bad = np.where(w.late > 0, 100.0, np.minimum(p * LATE_PART, 100))
+    return np.where(w.late > 0, 100.0, np.minimum(p, 100)) * (w.debt > 0), float((w.debt * bad).sum() / max(w.debt.sum(), 1e-9))
 
 
 def rate_part(w):
@@ -155,6 +201,10 @@ def step(w):
     w.wn *= 1 + (w.expect + slack) / 1200                          # 임금은 기대 물가를 따라간다
     w.wn *= squeeze.step(w)                                        # 회사가 떠안은 비용만큼 임금이 덜 오른다 (v34, 꺼져 있으면 1)
     w.overdue = float(w.debt[w.late > 0].sum() / max(w.debt.sum(), 1e-9) * 100)
+    if fixed(w):
+        more = (1 + LATE_RATE * (w.loan_rate - w.loan0)) * (1 + LATE_JOB * (self_emp.u_rate(w) / self_emp.U0 - 1))
+        w.slip += (max(more, 0.0) - w.slip) / 6                    # 반년쯤 늦게 (D)
+        w.overdue = arrears(w)[1]
 
 
 def rescue(w, start=False):

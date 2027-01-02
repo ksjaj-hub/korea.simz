@@ -6,7 +6,7 @@
 from dataclasses import replace
 import numpy as np
 import basket, carbon, commodity, company, corp, credit, deal, dividend, foreign, education, seasonal, margin, estate, government, housing, industry, labor, law, money, oil, rate, rumor, school, self_emp, stocks, tax, welfare
-from base import OWN, JEONSE, RULE_V45, RULE_V56, RULE_V59, Policy, Rule, World, dice, load, pick
+from base import OWN, JEONSE, RULE_V45, RULE_V56, RULE_V59, RULE_V60, Policy, Rule, World, dice, load, pick
 
 SHARE = np.array([0.95, 0.88, 0.80, 0.72, 0.62])                 # 소득이 낮을수록 번 돈을 많이 쓴다 (가정)
 PREC, PREC_V48 = 1.5, 0.5   # 실업률이 평소보다 1%p 높으면 모두 1.5% 덜 쓴다(예비적 저축, v49, B−, 폭 0.7~2.9. v48까지 0.5 D). 평소는 실업률을 천천히(달 3%) 따라간다 (v10)
@@ -29,7 +29,7 @@ MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
 
 def build(homes, seed, policy, rule, word, year=None, outside=()):
     policy = policy or Policy()
-    w = World(seed, policy, rule or Rule(**(RULE_V45 if policy.numbers == "off" else {}), **(RULE_V56 if policy.wealth == "off" else {}),
+    w = World(seed, policy, rule or Rule(**(RULE_V45 if policy.numbers == "off" else {}), **(RULE_V56 if policy.wealth == "off" else RULE_V60 if policy.origin == "off" else {}),
                                               **(RULE_V59 if policy.depth == "off" else {})))
     for k, v in homes.items():
         setattr(w, k, v.copy())
@@ -61,6 +61,7 @@ def build(homes, seed, policy, rule, word, year=None, outside=()):
     margin.setup(w)                                              # 빚투 계좌 (v26). 시작 상태는 그대로
     self_emp.setup(w)                                            # 가게 주인 집과 가게 (v21). 시작 상태의 소득은 그대로
     dividend.setup(w)                                            # 배당을 나눌 몫 (v24)
+    money.risk(w)                                                # 평소 연체 (v61)
     government.start(w)
     if policy.onset != "off":                                    # 평소 실업률은 시작할 때로 잰다 (v63). v60까지는 첫 달이 지난 뒤로 재서, 첫 달에 온 충격으로 는 실업을 평소로 여겼다
         w.jobless = w.works & (w.firm < 0)
