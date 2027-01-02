@@ -6,8 +6,10 @@
 1. 폭: 연구나 통계가 폭을 준 숫자(A·B·B−)는 그 폭, 없는 숫자(C·D)는 지금 값의 ±50% 또는 뜻이 있는 끝(몫이면 0~1)에서 자른 값.
 2. 뽑기: 지금 값이 가운데(중앙값)다. 반은 아래 끝~지금 값, 반은 지금 값~위 끝에서 고르게. 그래서 폭이 한쪽으로 길어도 가운데 답은 그대로다.
    숫자마다 폭을 DRAWS칸으로 나눠 칸마다 한 번씩 쓴다(라틴 방격). 30번만 뽑아도 폭을 고루 훑는다. 숫자끼리는 서로 상관없다고 본다(D).
-3. 못 담는 것: 규칙의 생김새가 틀렸을 때의 오차, 모형에 없는 일. 그래서 이 폭도 진짜 불확실성보다 좁다. 한 해 집값 예측은 지난 오차까지
-   더한 띠를 band_check.py가 따로 잰다.
+3. 집값 물결(v65, tide.py): 뽑기마다 나라 전체에 한꺼번에 오는 집값 소식도 하나씩 넣는다. 크기는 지난 10년 집값 기록에서 쟀다.
+   정책 세계와 기준 세계에 같은 물결이 와서 정책 답의 폭은 거의 그대로이고, 앞날의 집값 자체의 폭이 실제만큼 넓어진다.
+4. 못 담는 것: 규칙의 생김새가 틀렸을 때 정책 답이 달라지는 몫, 집값이 아닌 곳(소비·일자리·물가)에 한꺼번에 오는 모형 밖의 일.
+   그래서 이 폭도 진짜 불확실성보다 좁다.
 
 실행: python3 bands.py               숫자와 폭의 표
       python3 band_check.py          폭과 뽑기가 제대로인지, 숫자마다 답을 움직이는지 (약 1분)
@@ -19,6 +21,7 @@ import importlib
 import zlib
 from collections import namedtuple
 import numpy as np
+import tide
 from base import Rule, dice
 
 DRAWS = 30                                                       # 뽑기 수. 화면과 base_draws.json이 이 수를 쓴다
@@ -79,6 +82,7 @@ NUMBERS += [Number(*n) for n in (
     ("Rule", "richer", 0.0, 0.15, "B", "집값 1%에 집주인이 더 쓰는 몫 (v64. 한국은행 0.02, 선진국 0.03~0.23)"),
     ("estate", "RSUP", 1.0, 3.0, "B", "집이 1% 더 있으면 월세·전세가 내리는 % (v64. 영국 주택부 2)"),
     ("estate", "PASS", 0.125, 0.375, "C", "대출금리 변화 중 전월세전환율로 가는 몫"),
+    ("housing", "SUPPLY", 0.5, 1.5, "D", "남는 집 1%가 집값을 미는 세기 (v65에서 표에 넣음)"),
     ("deal", "LOCK", 0.9, 2.7, "C", "양도세가 늘 때 덜 내놓는 정도"),
     ("estate", "SPREAD_L", 3.0, 9.0, "D", "다주택자를 고를 때 자산 순위에 섞는 운 (크면 종부세 대상이, 작으면 역전세 때 빚내는 집주인이 실제에 가깝다)"),
     ("estate", "C1", 0.0, 0.4, "D", "1주택자 종부세 세액공제 평균 몫 (2025년 고지는 0.30)"),
@@ -195,13 +199,15 @@ def at(n, u):
     return between(n.lo, mid, 2 * u) if u < 0.5 else between(mid, n.hi, 2 * u - 1)
 
 
-def draw(k, draws=DRAWS, numbers=None):
+def draw(k, draws=DRAWS, numbers=None, wave=True):
     """k번째 뽑기(1부터): {(있는 곳, 이름): 값}. 언제 어디서 불러도 같다. 뽑기 수를 넘는 k는 다시 처음부터 돈다."""
     numbers, out, k = numbers or NUMBERS, {}, (k - 1) % draws
     for n in numbers:                                            # 이름으로 섞어서, 표에 숫자를 더하거나 순서를 바꿔도 다른 숫자의 뽑기는 그대로다
         salt = zlib.crc32(f"{n.place}.{n.name}".encode()) % 10 ** 6
         order = np.argsort(np.argsort(dice(2027, draws, salt, np.arange(draws))))   # 칸을 섞은 순서
         out[n.place, n.name] = at(n, (order[k] + 0.5) / draws)
+    if wave:
+        out["tide", "PATH"] = tide.path(k + 1, draws)            # 모두에게 한꺼번에 오는 집값 소식 (v65, tide.py)
     return out
 
 

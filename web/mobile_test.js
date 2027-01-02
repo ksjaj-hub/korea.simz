@@ -12,6 +12,8 @@ const assert = require("assert"), { chromium } = require("playwright"), serve = 
   await p.tap("#go"); await done();
   await p.waitForFunction(() => /^답의 폭:/.test(document.getElementById("spread").textContent), null, { timeout: 300000 });   // 규칙 숫자까지 바꾼 폭 (v59)
   assert(await p.evaluate(() => [...document.querySelectorAll("[data-at]")].every(e => e.dataset.wide)), "답의 폭으로 안 바뀐 범위가 있다");
+  const ahead = await p.evaluate(() => [...document.querySelectorAll("[data-future]")].map(e => e.offsetHeight && +(e.textContent.match(/80%로 (\d+)~(\d+) 사이/) || []).slice(1).reduce((lo, hi) => hi - lo)));   // 앞날 집값 자체의 폭 (v65)
+  assert(ahead.length === 2 && ahead.every(w => w >= 5), `집값 카드에 앞날 집값의 폭이 없거나 너무 좁다: ${ahead}`);
   const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tables: [...document.querySelectorAll(".tablewrap")].map(t => t.scrollWidth - t.clientWidth),
     cards: [...document.querySelectorAll("[data-result]")].map(c => !!c.querySelector(".grade") && /한계/.test(c.innerText)) }));
   assert(r.wide <= 360, `가로로 ${r.wide}px까지 넘친다`); assert(r.tables.every(x => x <= 0), "표가 넘친다");

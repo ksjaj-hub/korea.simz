@@ -55,7 +55,7 @@ def joint(draws):
         far = np.array(pool.map(drawn, [(c, k, draws) for k in range(1, draws + 1) for c in worlds], chunksize=2)).reshape(draws, len(worlds), -1)
     rank = lambda a: np.argsort(np.argsort(a, 0), 0)
     place = rank(np.array([[np.mean(bands.flat(v)) for v in bands.draw(k, draws).values()] for k in range(1, draws + 1)]))
-    names = ["·".join(np.atleast_1d(n.name)) for n in bands.NUMBERS]
+    names = ["·".join(np.atleast_1d(n.name)) for n in bands.NUMBERS] + ["집값 물결"]
     q = lambda a: np.quantile(a, (0.1, 0.5, 0.9))
     for title, (b, p) in CASES.items():
         d, e = (g[:, worlds.index(key({**b, **p}))] - g[:, worlds.index(key(b))] for g in (luck, far))

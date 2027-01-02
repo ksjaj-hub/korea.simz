@@ -1,11 +1,12 @@
 """집: 사고팔면 주인과 세입자가 서로 자리를 바꾼다. 그래서 집의 수는 절대 변하지 않는다."""
 import numpy as np
-import deal, estate, stocks
+import deal, estate, stocks, tide
 from base import OWN, RENT, SEOUL, dice, fixed
 
 # 2025년도 주거실태조사(국토교통부, 2026-11-17 발표). 서울은 서울 값, 그 외는 광역시 등 값을 빌려 씀
 PIR = (11.7, 5.8)               # 집값 / 연소득 중앙값, 자가가구 (v2까지는 서울에도 수도권 8.2를 써서 서울 집이 너무 쌌다)
 RIR = (0.234, 0.162)            # 월세 / 월소득, 임차가구
+SUPPLY = 1.0                    # 평소보다 남는 집이 집주인 수의 1%면 집값이 바로 몇 % 밀리나. 수요와 같은 세기로 본 가정 (v65에서 이름을 붙임, D, 폭 0.5~1.5)
 FIRST = 0.33                    # 생애최초로 집을 사는 사람 몫. 2025-10 집합건물 매수자 중 32.8% (등기 통계 보도)
 
 
@@ -118,7 +119,7 @@ def step(w):
                 swap(w, buyer[j], s, v, max(0.0, v - power[j]))
             stocks.cover(w, buyer[j])                            # 모자란 돈은 바로 주식을 판다 (v16)
         able = able * w.rule_fit[k] + estate.gap(w, k, seller[~sold & (kind == 0)], worth[~sold & (kind == 0)], stock)   # 갭투자 (v14)
-        move = np.clip(r.price * ((able - len(seller)) / own.sum() - w.extra[k] - w.supply_extra[k]), -0.03, 0.03)
+        move = np.clip(r.price * ((able - len(seller)) / own.sum() - SUPPLY * w.extra[k] - SUPPLY * w.supply_extra[k]) + tide.push(w, k), -0.03, 0.03)   # 물결은 답의 폭에서만 (v65)
         w.price_move[k] = move
         w.price[k] *= 1 + move
     deal.month_end(w)
