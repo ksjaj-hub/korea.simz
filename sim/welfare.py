@@ -22,14 +22,17 @@ Policy.welfare가 "off"면 v5처럼 공적이전이 소득 안에 섞여 일하�
 - 재산의 소득환산: 기초연금 연 4%, 기본재산 대도시 1.35억·그 밖 0.85억, 금융재산 2천만 공제 A(단순화). 생계·주거급여 주거용 재산 월 1.04% A, 기본재산 서울 9,900만·그 밖 6,900만 B
 """
 import numpy as np
-from base import FORTY, OLD, SEOUL, OWN, dice, start
+from base import FORTY, OLD, SEOUL, OWN, dice, fixed, start
 import law, tax
 
 MEDIAN = np.array([256.4238, 419.9292, 535.9036, 649.4738])     # 2026년 기준중위소득 월 (1~4인)
 # 아래 둘은 실제 수급자·지출에 맞춘 값이다 (C, fit()으로 다시 찾는다). 가상 가구의 소득이 사람 단위 행정 자료와 달라서 필요하다
-OWN_INCOME = 0.8530                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
+OWN_INCOME = 0.8565                                            # 노인 가구 시장소득 중 기초연금 소득인정액에 들어가는 몫 (자녀 소득이 섞여 있고, 60~64세가 더 번다). 수급률 65.3%(2025)에 맞춤
 TAKE = 0.6672                                                 # 근로·자녀장려금을 받는 몫(신청·심사). 연간 약 5.4조(2024년 귀속 정기 3.01조 + 반기 약 2.4조 어림)에 맞춤
 OWN_V56, TAKE_V56 = 0.8502, 0.6516                             # Policy.wealth를 끄면 쓰는 v56까지의 값 (v57)
+TAKES, OWN_V60 = (0.8672, 0.6146, 0.7380, 0.9481), 0.8530              # v61: 신청해서 받는 몫을 단독·홑벌이·맞벌이 근로장려금과 자녀장려금으로 나눔 (C, fit()). 2025년 귀속 가구 수(단독 269만, 홑벌이 101만,
+                                                               # 맞벌이 26만, 자녀 79만)의 비율에 맞추고, 가구 수 합(474만)과 지급액 합(5.23조)이 같은 비율로 어긋나게 함께 낮췄다
+CREDIT, CREDIT_KRW = (269, 101, 26, 79), 5.23                  # 2025년 귀속 (국세청 2026-08. 정기 단독 143·홑 46·맞 15, 반기 126·55·11, 자녀 66 + 13. 5조 2,335억) A
 OWN_V6, TAKE_V6 = 1.064, 0.6079                                # 노동(K3)을 끄면 쓰는 v6 값
 ASSET_SEEN = 1.0                                               # v14 방식(calib off, 주거급여)에서 재산 환산을 다 본다. v14는 재산을 0으로 봐도 생계급여 가구가 실제보다 적었다(112만 < 133.8만): 아동수당·장려금을 소득으로 세고 근로소득 공제가 없어서
 # v15(Policy.calib): 생계·주거급여 소득인정액을 법대로. 2026년 국민기초생활보장사업안내(찾기 쉬운 생활법령 정리)·지자체 안내 A/B
@@ -92,6 +95,7 @@ def setup(w):
     w.wage_y, w.wage2_y, w.biz_y, w.dual, _, _ = tax.split(w)
     w.wage_y = w.wage_y + w.wage2_y
     real = w.asset - w.fin
+    w.gross_asset = real * OFFICIAL + w.fin                       # 장려금은 빚을 안 뺀 재산을 본다 (v61, 조세특례제한법 제100조의3 A)
     w.net_asset = real * OFFICIAL + w.fin - w.debt                # 재산 평가는 공시가격으로 (시세의 약 69%, 2025년 공동주택 현실화율) B
     w.prop_y = w.market - w.wage_y - w.biz_y                       # 재산·사적이전 소득 (연)
     w.asset_month = asset_income(w)
@@ -177,7 +181,7 @@ def top_up(w, earn_month, grant, policy, paid=0, counted=None):
 
 def basic_pension(w, amount):
     """기초연금 (월, 집 합계)."""
-    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * (start(w, OWN_INCOME, OWN_V56) if w.policy.labor != "off" else OWN_V6) + w.nps
+    inc = (np.maximum(0, w.wage_y / 12 - 116) * 0.7 + (w.market - w.wage_y) / 12) * (start(w, OWN_INCOME if fixed(w) else OWN_V60, OWN_V56) if w.policy.labor != "off" else OWN_V6) + w.nps
     base = np.where(w.region == SEOUL, 13500, 8500)
     asset = np.maximum(0, w.net_asset - base - np.minimum(w.fin, 2000)) * 0.04 / 12
     line = np.where(w.old65 == 2, 395.2, 247.0)
@@ -192,16 +196,24 @@ def eitc(w, scale, table=EITC):
     total = earned + w.prop_y + w.nps * 12                         # 총소득에는 재산·연금 소득도 들어간다 (단순화)
     people = np.array([1, 2, 3, 4])[w.size]
     kind = np.where(people == 1, 0, np.where(w.dual, 2, 1))
+    new = fixed(w) and w.policy.labor != "off"
+    base, asset = (earned, w.gross_asset) if new else (total, w.net_asset)     # 금액은 근로·사업소득으로 정하고 총소득은 상한만 본다. 재산에서 빚을 빼지 않는다 (v61, 법대로)
     amt = np.zeros(w.n)
     for k, (up, flat, cap, top) in enumerate(table.values()):
-        a = np.select([total < up, total < flat, total < cap], [top * total / up, top, top * (cap - total) / (cap - flat)], 0)
-        a = np.where(earned > 0, a, 0)
+        a = np.select([base < up, base < flat, base < cap], [top * base / up, top, top * (cap - base) / (cap - flat)], 0)
+        a = np.where((earned > 0) & (total < cap), a, 0)
         amt = np.where(kind == k, a, amt)
-    asset_cut = np.select([w.net_asset >= 24000, w.net_asset >= 17000], [0, 0.5], 1)
+    asset_cut = np.select([asset >= 24000, asset >= 17000], [0, 0.5], 1)
     kids = getattr(w, "kids", 0) + w.kid9
-    ctc = np.where((total < 7000) & (earned > 0) & (kids > 0), kids * np.clip(100 - 50 * (total - 2100) / 4900, 50, 100), 0)
+    full = np.where(w.dual, 2500, 2100) if new else 2100                       # 자녀장려금을 다 받는 소득: 홑벌이 2,100만, 맞벌이 2,500만 (v61)
+    ctc = np.where((total < 7000) & (earned > 0) & (kids > 0), kids * np.clip(100 - 50 * (base - full) / (7000 - full), 50, 100), 0)
     w.eitc_homes, w.ctc_homes = (amt * asset_cut > 0), (ctc * asset_cut > 0)
-    take = dice(7, 0, 158, w.ids) < (start(w, TAKE, TAKE_V56) if w.policy.labor != "off" else TAKE_V6)                           # 신청해서 받는 집
+    u = dice(7, 0, 158, w.ids)
+    if new:
+        take, take_kid = u < np.array(TAKES)[kind], u < TAKES[3]
+        w.eitc_homes, w.ctc_homes, w.eitc_kind = w.eitc_homes & take, w.ctc_homes & take_kid, kind
+        return (amt * take + ctc * take_kid) * asset_cut * scale / 12
+    take = u < (start(w, TAKE, TAKE_V56) if w.policy.labor != "off" else TAKE_V6)                                                # 신청해서 받는 집
     w.eitc_homes, w.ctc_homes = w.eitc_homes & take, w.ctc_homes & take
     return (amt + ctc) * asset_cut * take * scale / 12
 
@@ -227,15 +239,21 @@ def grants(w, policy):
 
 
 def fit(w):
-    """C값 둘을 실제에 맞춘다: 기초연금 수급률(65.3%), 근로·자녀장려금 1년 지출(5.4조). welfare_check.py가 부른다."""
-    global OWN_INCOME, TAKE
+    """C값을 실제에 맞춘다: 기초연금 수급률(65.3%), 근로·자녀장려금의 종류별 가구 수와 1년 지출(v61). welfare_check.py가 부른다."""
+    global OWN_INCOME, TAKES
     lo, hi = 0.0, 2.0
     for _ in range(30):
         OWN_INCOME = (lo + hi) / 2
         basic_pension(w, 34.97)
         lo, hi = (lo, OWN_INCOME) if w.basic_people.sum() / w.old65.sum() < 0.653 else (OWN_INCOME, hi)
-    lo, hi = 0.0, 1.0
-    for _ in range(30):
-        TAKE = (lo + hi) / 2
-        lo, hi = (TAKE, hi) if eitc(w, 1.0).sum() * 12 * w.scale * 1e-4 < 5.4 else (lo, TAKE)
-    return round(OWN_INCOME, 4), round(TAKE, 4)
+    TAKES = (1.0,) * 4
+    eitc(w, 1.0)
+    able = [(w.eitc_homes & (w.eitc_kind == k)).sum() * w.scale for k in range(3)] + [w.ctc_homes.sum() * w.scale]
+    full = TAKES = tuple(min(1.0, n / a) for n, a in zip(CREDIT, able))        # 종류마다 가구 수를 맞추고
+    lo, hi = 0.5, 1.0
+    for _ in range(30):                                                        # 가구 수와 지급액이 같은 비율로 어긋날 때까지 함께 낮춘다
+        k = (lo + hi) / 2
+        TAKES = tuple(k * x for x in full)
+        krw = eitc(w, 1.0).sum() * 12 * w.scale * 1e-4
+        lo, hi = (lo, k) if krw / CREDIT_KRW * (w.eitc_homes.sum() + w.ctc_homes.sum()) * w.scale / sum(CREDIT) > 1 else (k, hi)
+    return round(OWN_INCOME, 4), tuple(round(float(x), 4) for x in TAKES)

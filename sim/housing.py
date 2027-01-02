@@ -1,7 +1,7 @@
 """집: 사고팔면 주인과 세입자가 서로 자리를 바꾼다. 그래서 집의 수는 절대 변하지 않는다."""
 import numpy as np
 import deal, estate, stocks
-from base import OWN, RENT, SEOUL, dice
+from base import OWN, RENT, SEOUL, dice, fixed
 
 # 2025년도 주거실태조사(국토교통부, 2026-11-17 발표). 서울은 서울 값, 그 외는 광역시 등 값을 빌려 씀
 PIR = (11.7, 5.8)               # 집값 / 연소득 중앙값, 자가가구 (v2까지는 서울에도 수도권 8.2를 써서 서울 집이 너무 쌌다)
@@ -12,6 +12,8 @@ FIRST = 0.33                    # 생애최초로 집을 사는 사람 몫. 2025
 def setup(w):
     if w.policy.wealth != "off":                                 # v57: 가계금융복지조사에 맞춘 거주주택(house)·보증금(bond)·저축(saving)·그 밖 실물자산(land)과, 지역 평균까지 맞춘 소득·빚(loan)을 그대로 쓴다 (make_korea.py)
         w.income, w.debt = w.income57.copy(), w.loan.copy()
+        if fixed(w):                                             # v61: 비싼 집의 수를 공시가격 통계에 맞춘 집값 (make_korea.py). 가운데 값과 전국 평균은 그대로
+            w.house = w.house61.copy()
         w.value, w.deposit, w.cash = w.house.copy(), w.bond.copy(), w.saving.copy()
         w.fin, w.asset = w.saving + w.bond, w.house + w.bond + w.saving + w.land
     else:

@@ -47,7 +47,7 @@
 - 갱신 때 법정 전환율 상한: 주택임대차보호법 제7조의2, 시행령 제9조 A
 """
 import numpy as np
-from base import OWN, JEONSE, RENT, SEOUL, dice, start
+from base import OWN, JEONSE, RENT, SEOUL, dice, fixed, start
 import deal, stocks
 
 MULTI = 0.26                # 집주인 중 다주택 가구 몫 (A)
@@ -64,6 +64,10 @@ TAIL, TAIL_V56 = (1.0, 1.0), (0.8, 0.6)   # 종부세·거래세에 쓸 때 비�
                             # v56까지는 모형 집값을 실물자산 전체로 만들어 비싼 집이 너무 많았고, 2026년 고지에 맞추려고 줄였다 (C)
 SPREAD_L, SPREAD_L_V56 = 6.0, 3.0    # 다주택자를 고를 때 자산 순위에 섞는 운 (클수록 자산과 덜 엮인다, D). v57: 키우면 종부세 대상이 고지에, 줄이면 역전세 때 빚내는 집주인이 실제에 가까워 그 가운데
 C1, C1_V56 = 0.2, 0.4       # 1주택자 종부세 고령·장기보유 세액공제 평균 몫 (D, 고지 평균세액에 맞춤)
+# v61 (Policy.origin): 종부세는 사람마다 매긴다
+REAL_TOP = 0.753            # 시세 15억 이상 공동주택의 공시가격 / 시세 (2020년 수준으로 동결, 국토교통부 2022-11-22 A)
+SPLIT = 0.515               # 두 사람 넘게 사는 다주택 가구 중 집을 부부가 나눠 가진 몫 (C). 집을 둘 넘게 가진 가구는 337.4만인데 사람은 242.1만 명이다 (주택소유통계 2025 A)
+JOINT = 0.255               # 두 사람 넘게 사는 1주택 가구 중 공동명의인 몫 (C). 집 가진 사람이 모두 1,630.6만 명이 되게 (같은 통계 A)
 TREND = 0.024              # 전망 경로의 연 물가 상승률 (money.CPI0)
 GROW = (0.053, 0.014)       # 최근 2년 전세금 연 상승률 (서울, 그 외). 부동산원 주택종합 전세지수 2024-10→2026-10 (A, v43. v14까지 5%·2% D)
 DONE = (17197, 216323 - 17197)   # 2027년 아파트 입주 예정 (가구, A)
@@ -156,17 +160,20 @@ def taxes(w, law, price, yr, knob=True):
     rent_total = np.bincount(w.lord[t], weights=unit, minlength=w.n)
     homes = (own > 0) + w.units
     # 재산세: 과표 = 공시가격 × 공정시장가액비율. 1주택은 특례 비율(43~45%), 공시 9억 이하면 특례 세율
-    g = gong(w, own, price)
+    g = official(w, own) if fixed(w) else gong(w, own, price)
     one = homes == 1
     ratio = np.where(one, np.select([g <= 30000, g <= 60000], [0.43, 0.44], 0.45), 0.60)
     b = g * ratio
     std = bands(b, ((6000, .001), (15000, .0015), (30000, .0025), (np.inf, .004)))
     low = bands(b, ((6000, .0005), (15000, .001), (30000, .002), (np.inf, .0035)))
     prop = np.where(one & (g <= 90000), low, std) * 1.2 + 0.0014 * b
-    bu = REAL * unit * 0.60                       # 세 놓은 집은 싼 집이라 꼬리를 줄이지 않는다
+    bu = official(w, unit) * 0.60                 # 세 놓은 집은 싼 집이라 꼬리를 줄이지 않는다
     prop = prop + np.bincount(w.lord[t], weights=bands(bu, ((6000, .001), (15000, .0015), (30000, .0025), (np.inf, .004))) * 1.2 + 0.0014 * bu, minlength=w.n)
     prop = prop * (homes > 0)
-    # 종부세: 사람 단위로 집값 합계
+    if fixed(w):
+        jong = persons(w, law, price, yr)[0]
+        return (prop * w.policy.prop_x, jong * w.policy.jongbu_x) if knob else (prop, jong)
+    # 종부세: v60까지는 집 단위로 집값 합계
     G = gong(w, own + rent_total, price)
     multi = homes >= 2
     if law == "none":
@@ -187,6 +194,47 @@ def taxes(w, law, price, yr, knob=True):
     if knob:
         return prop * w.policy.prop_x, jong * w.policy.jongbu_x
     return prop, jong
+
+
+def persons(w, law, price, yr):
+    """종부세를 사람마다 셈해 집마다 더한다 (v61): (세액, 내는 사람 수). 다주택 가구의 SPLIT은 세 놓은 집을 부부가 나눠 갖고(집 수의 절반까지), 1주택 가구의 JOINT는 공동명의다.
+    공동명의 1주택은 1세대1주택 특례와 '9억씩 따로' 중 덜 내는 쪽을 고른다. 2027년 법의 다주택 공제는 사는 집을 가진 사람만 9억(4억 + 5억 × 사는 집의 몫), 배우자는 4억이다."""
+    own = np.where(w.tenure == OWN, w.value * price[w.region], 0.0)
+    t = np.flatnonzero(w.lord >= 0)
+    let = np.bincount(w.lord[t], weights=official(w, w.unit_value[t] * price[w.region[t]]), minlength=w.n)
+    own = official(w, own)
+    homes = (own > 0) + w.units
+    pair = (w.size > 0) & (dice(7, 0, 144, w.ids) < np.where(homes >= 2, SPLIT, JOINT))
+    nb = np.where(pair & (homes >= 2), homes // 2, 0)            # 배우자 몫의 집 수
+    Gb = np.divide(let * nb, w.units, out=np.zeros(w.n), where=w.units > 0)
+    Ga, na = own + let - Gb, homes - nb
+    sole = homes == 1                                            # 1세대1주택
+    a = bill(w, law, yr, Ga, na, own, sole & (own > 0))
+    b = bill(w, law, yr, Gb, nb, np.zeros(w.n), np.zeros(w.n, bool))
+    half = bill(w, law, yr, Ga / 2, na, own / 2, np.zeros(w.n, bool))
+    each = sole & pair & (2 * half < a)
+    a, b = np.where(each, half, a), np.where(each, half, b)
+    return (a + b) * (homes > 0), ((a > 0) * 1 + (b > 0)) * (homes > 0)
+
+
+def bill(w, law, yr, G, n, lived, sole):
+    """한 사람의 종부세: 공시가격 합 G, 집 수 n, 그중 사는 집의 값 lived, 1세대1주택인가 sole."""
+    if law == "none":
+        return np.zeros(w.n)
+    if law == "2026":
+        base = np.maximum(0, G - np.where(sole, 120000, 90000)) * 0.60
+        tax = np.where(n >= 3, bands(base, T26M), bands(base, T26))
+    else:                                                        # 2026-12-02 개정
+        share = np.divide(lived, G, out=np.zeros(w.n), where=G > 0)
+        heavy = (n >= 3) | ((n >= 2) & (w.region == SEOUL))
+        base = np.maximum(0, G - np.where(sole, 140000, 40000 + 50000 * share)) * np.where(heavy & (yr >= 2), 0.80, 0.70)
+        tax = bands(base, T28) if yr >= 2 else np.where(n >= 3, bands(base, T26M), bands(base, T27))
+    return np.maximum(0, tax - 0.0024 * base) * np.where(sole, 1 - start(w, C1, C1_V56), 1)
+
+
+def official(w, v):
+    """공시가격 = 시세 × REAL. v61부터 시세 15억 이상은 REAL_TOP."""
+    return v * (np.where(v >= 150000, REAL_TOP, REAL) if fixed(w) else REAL)
 
 
 def gong(w, v, price):
