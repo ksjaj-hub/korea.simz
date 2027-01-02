@@ -7,6 +7,8 @@ import industry, labor, squeeze
 BIG = 5                         # 대기업 수 (가정). 앞의 5개가 대기업
 PER_SMALL = 9                   # 중소기업 하나에 평균 9집 (가정). 집 수가 바뀌어도 회사 크기는 같게 둔다
 HIRE = 0.5                      # 매출이 평소보다 1% 많으면 늘리는 자리 (%, v55, C, 폭 0~0.75). 1995~2015년 GDP와 취업자, 외환위기 앞뒤 뺌 (hire_check.py)
+DEEP = 5.0                      # 생산이 평소보다 이만큼(%) 넘게 적으면 깊은 불황 (v60, D, 폭 3~7). 1995년 뒤 외환위기 말고는 거의 안 닿은 깊이 (depth_check.py)
+DEEPER = 1.2                    # 깊은 불황에서 DEEP을 넘은 몫을 (1 + DEEPER)배로 센다 (v60, D, 폭 0~1.75). 외환위기 한 번의 취업자에 맞춤 (depth_check.py)
 
 
 def setup(w):
@@ -79,6 +81,9 @@ def step(w):
         filled = np.bincount(w.firm[w.firm >= 0], minlength=len(f))
         extra = (np.maximum(0, filled - seats) / np.maximum(filled, 1) / 12)[at]
     k = r.okun if w.policy.labor != "off" else 1.0               # 오쿤 계수에 맞춘 반응 크기 (labor_check.py)
+    hole = (1 - level) * 100
+    if w.policy.labor != "off" and w.policy.depth != "off" and hole > DEEP:   # 깊은 불황이면 DEEP을 넘은 몫만큼 일자리가 더 준다 (v60)
+        k *= 1 + DEEPER * (1 - DEEP / hole)
     lose = (w.firm >= 0) & ((w.closed[at] > 0) | (dice(w.seed, w.month, 21, w.ids) < r.quit + 0.25 * k * short[at] + extra))
     look = w.works & (w.firm < 0)
     w.off[look] += 1
