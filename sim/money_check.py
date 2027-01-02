@@ -25,8 +25,7 @@ def show():
     owe = w.debt.sum() / (w.net.sum() * 12) * 100
     print(f"가계 금융부채 / 처분가능소득 {owe:.0f}% (조사 7,009만/6,152만 = 114%, 한국은행 가계신용 기준 128~134%)")
     print(f"빚 있는 집 {(w.debt > 0).mean() * 100:.1f}% (조사 금융부채 보유 50.8%)")
-    yearly = (w.debt * (money.loan_rate(w) / 100 + 12 / 360))
-    dsr = yearly[w.debt > 0] / np.maximum(w.pay[w.debt > 0], 1)
+    dsr = (money.due(w) / np.maximum(w.pay + (w.grant + w.other) * 12, 1))[w.debt > 0]       # v61: 빚마다 다른 갚는 방법, 소득에는 공적이전도
     late = (w.late > 0) & (w.debt > 0)
     print(f"원리금을 못 낸 집 / 빚 있는 집 {late.sum() / (w.debt > 0).sum() * 100:.2f}%, 빚 금액으로는 {w.overdue:.2f}%")
     print(f"채무조정·개인회생(v15): 시작 때 이미 진행 중 {getattr(w, 'rescued_start', 0) * w.scale:.1f}만 가구, 1년 동안 새로 {getattr(w, 'rescued_all', 0) * w.scale:.1f}만 가구, "
@@ -36,17 +35,15 @@ def show():
 
     verdict.near("가계 금융부채 / 처분가능소득 (%)", owe, 114, 0.15, "2026년 가계금융복지조사")
     verdict.within("빚 있는 집 (%)", (w.debt > 0).mean() * 100, 45.8, 55.8, "같은 조사 50.8 ± 5")
-    verdict.near("원리금이 소득의 46%를 넘는 집 (%)", (dsr > 0.46).mean() * 100, 11.1, 0.15, "한국은행 가구DB 2026-09",
-                 known="모형의 빚이 소득의 102%로 조사 114%보다 적고, 모든 빚의 원금을 30년에 걸쳐 갚는다고 봐서 다달이 갚는 돈이 적다")
+    verdict.near("원리금이 소득의 46%를 넘는 집 (%)", (dsr > 0.46).mean() * 100, 11.1, 0.15, "한국은행 가구DB 2026-09")
 
 
 def effect():
     base = mean_log(Policy(auto_rate=False))
     print(f"\n아무 일 없을 때 (시드 20개 평균): 물가 1년 뒤 {base['cpi'][11]:.2f}% 2년 뒤 {base['cpi'][23]:.2f}% (전망 {money.CPI0}%), "
-          f"실업률 {base['jobless'][-12:].mean():.2f}%, 연체율 {base['overdue'][-12:].mean():.2f}% (은행 가계 0.45%, 금융권 0.98%)")
+          f"실업률 {base['jobless'][-12:].mean():.2f}%, 연체율 {base['overdue'][-12:].mean():.2f}% (금융권 가계대출 1.01%)")
     verdict.within("아무 일 없을 때 1년 뒤 물가 (%)", base["cpi"][11], 2.3, 2.5, "정부·한국은행 전망 2.4")
-    verdict.within("아무 일 없을 때 연체율 (%)", base["overdue"][-12:].mean(), 0.45, 0.98, "은행 가계대출 0.45 ~ 금융권 전체 0.98",
-                   known="연체 석 달이면 채무조정으로 지워지고, 작은 신용대출이 모형에 없어 낮다 (v15)")
+    verdict.near("아무 일 없을 때 연체율 (%)", base["overdue"][-12:].mean(), 1.01, 0.15, "한국은행 2026-12-23, 금융권 가계대출 2026년 3분기 말 (맞춤, v61)")
     for d in (1, -1):
         p = mean_log(Policy(shock=d, auto_rate=False))
         out = (p["output"][:12] - base["output"][:12]).mean()

@@ -38,24 +38,23 @@ if __name__ == "__main__":
     w = build(homes, 1, None, None, None)
     s = w.shop_ids
     print(f"가게 주인 집 {w.shop_n * w.scale:.0f}만 (실제 자영업자 578.4만), 그중 고용원 있는 가게 {(w.shop_lab > 0).mean() * 100:.1f}% (실제 25.6%)")
-    print(f"가게 1년 매출 평균 {w.shop_R0.mean() * 12:,.0f}만원 (임차 소상공인 2억 1,200만), 열린 가게 1년 이익 평균 {w.shop_profit[w.shop_closed == 0].mean() * 12:,.0f}만원 (영업이익 4,800만, 이자 전)")
-    print(f"가게 대출 {w.shop_loan0.sum() * w.scale * 1e-4:,.0f}조 (자영업자 대출 1,095.5조 중 사업자대출 몫 어림 712조), 빌린 가게 {(w.shop_loan0 > 0).mean() * 100:.1f}% (320.1만/578.4만 = 55.3%)")
+    print(f"가게 1년 매출 평균 {w.shop_R0.mean() * 12:,.0f}만원 (농가와 소상공인을 섞은 값 1억 6,847만), 열린 가게 1년 이익 평균 {w.shop_profit[w.shop_closed == 0].mean() * 12:,.0f}만원 (이자 뺀 뒤)")
+    print(f"가게 대출 {w.shop_loan0.sum() * w.scale * 1e-4:,.0f}조 (2026년 3분기 말 750.3조), 빌린 가게 {(w.shop_loan0 > 0).mean() * 100:.1f}% (320.1만/578.4만 = 55.3%)")
     print(f"모형 전체 사업소득 중 가게 몫 {w.shop_biz.sum() / (w.income * w.share[:, 1]).sum() * 100:.1f}%, 소득 분위별 가게 주인 몫 " + " ".join(f"{((w.rank[s] == q).sum() / (w.rank == q).sum()) * 100:.0f}%" for q in range(5)))
     with Pool(4) as pool:
         runs = pool.map(one, [(s, lab.BASE26) for s in SEEDS])
         L = lambda k: np.mean([r["series"][k] for r in runs], 0)
-        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.68%), 가게 이익 {L('shop').mean():.1f}, 새출발기금 약정 1년 {L('fresh').sum() / 2:.1f}조 (2026년 월 5,072억 → 6.1조)")
-        bok, nts = "한국은행 금융안정보고서 2026년 1분기", "국세청 2025"
+        print(f"기준 세계 2년 평균: 폐업률 {L('shut').mean():.2f}% (실제 9.06%), 자영업 대출 연체율 {L('shop_late').mean():.2f}% (실제 2.04%), 취약 {L('shop_late_v').mean():.2f}% (12.54%), 가게 이익 {L('shop').mean():.1f}, 새출발기금 약정 1년 {L('fresh').sum() / 2:.1f}조 (2026년 월 5,072억 → 6.1조)")
+        bok, nts = "한국은행 금융안정보고서 2026-12-23", "국세청 2025"
         verdict.near("가게 주인 (만)", w.shop_n * w.scale, 578.4, 0.02, "경제활동인구조사 자영업자")
         verdict.within("고용원 있는 가게 (%)", (w.shop_lab > 0).mean() * 100, 23.6, 27.6, "경제활동인구조사 25.6 ± 2")
         verdict.within("사업자 대출이 있는 가게 (%)", (w.shop_loan0 > 0).mean() * 100, 50.3, 60.3, f"{bok} 55.3 ± 5")
         verdict.within("폐업률 (%)", L("shut").mean(), 8.56, 9.56, f"{nts} 9.06 (맞춤) ± .5")
         verdict.near("자영업 대출 연체율 (%)", L("shop_late").mean(), 2.04, 0.15, f"{bok} (맞춤)")
-        verdict.near("취약 자영업자 연체율 (%)", L("shop_late_v").mean(), 12.68, 0.15, f"{bok} (맞춤)")
-        verdict.near("가게 1년 매출 평균 (만원)", w.shop_R0.mean() * 12, 21200, 0.15, "소상공인실태조사, 임차 소상공인",
-                     known="견줄 통계가 가게를 빌려 하는 소상공인만이다. 모형은 혼자 일하는 사람까지 578만 모두라 낮다")
+        verdict.near("취약 자영업자 연체율 (%)", L("shop_late_v").mean(), 12.54, 0.15, f"{bok} (맞춤)")
+        verdict.near("가게 1년 매출 평균 (만원)", w.shop_R0.mean() * 12, 16847, 0.15, "농가경제조사 2025 3,996만 × 19.2% + 소상공인실태조사 2023 19,900만 × 80.8% (v61)")
         v = w.shop_vuln
-        print(f"취약 자영업자 (v27): {v.sum() * w.scale:.1f}만 가게, 대출의 {w.shop_loan0[v].sum() / w.shop_loan0.sum() * 100:.1f}% (한은 연체율로 거꾸로 푼 값 10.7%), "
+        print(f"취약 자영업자 (v27): {v.sum() * w.scale:.1f}만 가게, 대출의 {w.shop_loan0[v].sum() / w.shop_loan0.sum() * 100:.1f}% (한은 연체율로 거꾸로 푼 값 10.9%), "
               + "소득 분위별 " + " ".join(f"{((w.rank[s] == q) & v).sum() / max(v.sum(), 1) * 100:.0f}%" for q in range(5)))
         print("\n정책·상황 하나만 바꿨을 때 (시드 20개 평균, 분위별 소비는 1~5분위)")
         for name, c, base in (("금리 +1%p (고정)", dict(rate=4.25, auto=False), None), ("금리 −1%p (고정)", dict(rate=2.25, auto=False), None),
