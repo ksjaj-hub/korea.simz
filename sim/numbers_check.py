@@ -10,7 +10,7 @@ from base import Policy, load
 
 homes = load()
 SEEDS = range(1, 9)
-MODES = (("v45", dict(numbers="off", credit="off", invest="off", hire="off", wealth="off")), ("v48", dict(numbers="v48", credit="off", invest="off", hire="off", wealth="off")), ("v49", dict(numbers="v50", credit="off", invest="off", hire="off", wealth="off")), ("v50", dict(numbers="v50", invest="off", hire="off", wealth="off")), ("v51", dict(numbers="v51", invest="off", hire="off", wealth="off")), ("v52", dict(invest="off", hire="off", wealth="off")), ("v54", dict(hire="off", wealth="off")), ("v55", dict(wealth="off")), ("v57", {}))
+MODES = (("v45", dict(numbers="off", credit="off", invest="off", hire="off", wealth="off", depth="off")), ("v48", dict(numbers="v48", credit="off", invest="off", hire="off", wealth="off", depth="off")), ("v49", dict(numbers="v50", credit="off", invest="off", hire="off", wealth="off", depth="off")), ("v50", dict(numbers="v50", invest="off", hire="off", wealth="off", depth="off")), ("v51", dict(numbers="v51", invest="off", hire="off", wealth="off", depth="off")), ("v52", dict(invest="off", hire="off", wealth="off", depth="off")), ("v54", dict(hire="off", wealth="off", depth="off")), ("v55", dict(wealth="off", depth="off")), ("v57", dict(depth="off")), ("v60", {}))
 CASES = {                                                         # 이름: (기준에도 넣는 것, 정책)
     "금리 +1%p (고정)": (dict(auto=False), dict(rate=4.25)), "소득세 +1%p": ({}, dict(tax_shift=0.01)), "국민연금 13%": ({}, dict(pension=0.13)),
     "부가세 12%": ({}, dict(vat=0.12)), "재산세 2배": ({}, dict(prop_x=2.0)), "탄소세 5만원": ({}, dict(ctax=50000.0)), "최저임금 12,000원": ({}, dict(min_wage=1.2)),
@@ -69,7 +69,7 @@ def joint(draws):
 
 
 def spans():
-    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 23가지를 하나씩 폭의 양 끝으로 옮긴 46개 평균의 최소~최대)과 그 끝을 만든 숫자."""
+    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 24가지를 하나씩 폭의 양 끝으로 옮긴 48개 평균의 최소~최대)과 그 끝을 만든 숫자."""
     changes = [()] + [(place, name, v) for place, name, *ends in RANGE for v in ends]
     worlds = list(dict.fromkeys(key(c) for b, p in CASES.values() for c in (b, {**b, **p})))
     with Pool(4) as pool:

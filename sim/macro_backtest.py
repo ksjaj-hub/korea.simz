@@ -341,7 +341,7 @@ if __name__ == "__main__":
     err = show("생산 → 실업률 (1년 %p)", more, push, old["jobs"], new["jobs"], parts("2003Q3", COVID))
     print(f"      외환위기 때 실업률이 가장 크게 오른 1998Q3: 1년 사이 {more['1998Q3']:+.2f}%p, 옛 숫자 {push['1998Q3'] * old['jobs']:+.2f}, 새 숫자 {push['1998Q3'] * new['jobs']:+.2f}")
     beats("생산 → 실업률", err["안 본 해"], "안 본 해 1991~2003년")
-    beats("생산 → 실업률", err["시험"], "2016년~", known="실업률이 실제의 두 배쯤 움직인다. 거의 비긴다 (v48)")
+    beats("생산 → 실업률", err["시험"], "2016년~")
     err = show("생산 → 임금 (1년 %)", off_usual(wage), slack, old["wage"], new["wage"], (("공부", "0", TEST), ("시험", TEST, "9"), COVID))
     beats("생산 → 임금", err["시험"], "2016년~")
     err = show("생산 → 물가 (1년 %)", off_usual(year(by_quarter(read("ecos_cpi.csv", "0")))), slack, old["price"], new["price"], parts("2004Q1", COVID, SURGE))

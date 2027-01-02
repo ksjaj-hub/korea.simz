@@ -106,7 +106,7 @@ if __name__ == "__main__":
     print("      기준 세계 24달째 (생산, 소비, 일자리, 실업률): " + ", ".join(f"{t} {np.round(got[k, 0, 23, :4], 2).tolist()}" for k, t in enumerate(("v54", *WIDTH))))
 
     up, down = ratio(d[2, 0, 11]), ratio(d[2, 1, 11])
-    print(f"      참고: 나쁜 쪽 비율은 {down:.2f}로 자료({DOWN:.2f})보다 크다. 실업률로 맞춘 Rule.okun이 만든 것이고 v55는 안 고쳤다(docs/model_spec.md)")
+    print(f"      참고: 나쁜 쪽 비율은 {down:.2f}, 자료는 {DOWN:.2f}. v60에서 Rule.okun을 0.6에서 0.4로 낮춰 가까워졌다(depth_check.py)")
     verdict.within("매출이 1% 많을 때 늘리는 자리 (company.HIRE, %)", company.HIRE, *SPAN, "1995~2015년 GDP와 취업자 수의 우연 폭 90%")
     plain, _, rule = miss["취업자 수", "2016년~ 모두"]
     verdict.true(f"안 본 때(2016년~)의 취업자: 오차 {rule:.2f} < 규칙 없음 {plain:.2f}", rule < plain, "OECD 취업자 수. 규칙이 없을 때보다는 나아야 한다")

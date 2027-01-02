@@ -39,6 +39,7 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(invest="off", vat=0.20, pension=0.20), None), (("worry", 1.0, 1000), Policy(vat=0.20, pension=0.20, corp_rate=3, shock=3, auto_rate=False, budget="spend"), None),   # 투자가 주는 큰 불황 (v54)
          (None, Policy(wealth="off"), None), (("worry", 1.0, 1000), Policy(wealth="off", shock=3, auto_rate=False, gap_ban=False, cgt="relief"), None),   # 시작 재산 (v57)
          (None, Policy(hire="off", vat=0.05, corp_rate=-3), None), (("hope", 0.9, 300), Policy(vat=0.0, corp_rate=-3, shock=-2, auto_rate=False, tax_shift=-0.03, budget="spend"), None),   # 매출이 늘어 더 뽑는 호황 (v55)
+         (None, Policy(depth="off", vat=0.15, corp_rate=2), None), (("worry", 1.0, 1000), Policy(vat=0.25, pension=0.20, corp_rate=3, shock=3, auto_rate=False), None),   # 불황의 깊이에 따라 줄어드는 일자리 (v60)
          (None, L27, None), (("worry", 1.0, 1000), replace(L27, coupon=20, min_wage=1.25, pension=0.13, tax_shift=0.02, budget="spend"), None), (("hope", 0.9, 300), replace(L27, jongbu="2026", cgt="relief", acq_x=0.5, gap_ban=False, shock=2, auto_rate=False), None),   # 2027년 제도와 13번째 달의 2028년 몫 (v56)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
 
