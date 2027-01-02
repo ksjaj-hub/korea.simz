@@ -6,6 +6,9 @@
       공부 ~2015년, 시험 2016~2026년 3분기 (집값 백테스트와 같은 나눔). '안 본 해'는 숫자를 고를 때 안 본 앞 시기다(1990년~, 외환위기 포함).
       관계마다 그것 하나만 움직이므로 소비·물가의 다른 까닭(기름값, 소득)은 오차에 남는다.
       그래서 소비는 한 번 더 본다(v49): 실제 심리·실업·소득을 다 넣고, 소비에 닿는 규칙을 모두 더해 1년 소비 변화를 v45·v48·v49·v50으로 견준다.
+      v63부터 소득은 엔진의 가계와 같은 것만 넣는다: 생산이 평소보다 적은 만큼 덜 번 근로소득. v60까지 넣던 국민총소득(GNI)에는 회사가 번 반도체 이익이 들어 있어서,
+      2017·2024~26년처럼 이익만 늘고 소비는 그대로인 때에 모형이 하지 않은 예측(소비 +3.6~5.1%)을 모형 탓으로 셌다. 엔진의 규칙은 그대로고 시험이 바뀌었다.
+      합격 기준 (2027-01-02에 정함. 답은 저장소 밖에서 미리 봤으므로 시험이 아니라 바로잡기다): 2016년~(코로나 뺌), 위기 넷을 뺀 때, 모든 때에서 규칙 없음보다 덜 틀린다. 외환위기가 나빠지면 그대로 적는다.
       v50이 더한 길(불황에 은행이 대출을 조임, credit.py)은 실제 대출이 아니라 실제 생산만 넣고 규칙이 말하는 만큼 예측한다. 규칙의 크기는 가계 빚 통계로 따로 잰다.
 자료: 한국은행 ECOS (data/api/ecos_macro.csv, ecos_consume.csv, ecos_cpi.csv, ecos_long.csv, ecos_kb_sale.csv), 가계 빚은 국제결제은행(ecos_credit.csv). 실행: python3 macro_backtest.py (코어 4개로 약 20초)"""
 import csv, os
@@ -164,12 +167,12 @@ WAVES = (("외환위기", "1997Q4", "1999Q4"), ("카드 사태", "2002Q4", "2003
 
 
 def rules(mode, tight):
-    """엔진의 규칙이 말하는 소비 변화 (%): 심리 1포인트, 알아챈 실업률 1%p(예비적 저축), 실업률 1%p(일자리를 잃은 집), 소득 1%, 덜 나가는 새 대출이 소비의 1%일 때."""
+    """엔진의 규칙이 말하는 소비 변화 (%): 심리 1포인트, 알아챈 실업률 1%p(예비적 저축), 실업률 1%p(일자리를 잃은 집), 생산이 평소보다 1% 적을 때 일감이 줄어 덜 번 돈, 덜 나가는 새 대출이 소비의 1%일 때."""
     w = korea.build(homes, 1, Policy(numbers=mode), None, None)
     use = w.usual + w.fee_usual
     seen = pick(w, self_emp.SEEN_U, 1.0)                         # 실업률 1%p = 잃은 일자리 1/seen %p
     return (w.rule.cut, -pick(w, korea.PREC, korea.PREC_V48, 49), -(1 - pick(w, korea.LOST, korea.LOST_V45)) / seen * float(use[w.works].sum() / use.sum()),
-            pick(w, korea.MPC_Y, korea.MPC_Y_V45) * float((w.pay / 12)[w.works].sum() / use.sum()), -credit.SPEND * tight)
+            pick(w, korea.MPC_Y, korea.MPC_Y_V45) * 0.3 * float((w.pay / 12)[(w.firm >= 0) & ~w.big[np.maximum(w.firm, 0)]].sum() / use.sum()), -credit.SPEND * tight)   # 0.3과 작은 회사: company.step의 w.earn
 
 
 def noticed(jobless):
@@ -238,9 +241,10 @@ def left_out(until):
     return -0.5 * (1 - money.FIXED) * more, Rule().richer * 100 * (price[until] / price[back(until, 4)] - 1)
 
 
-def crises(spend, turn, jobless, income, gap):
+def crises(spend, turn, jobless, gap, gni):
     """1년 소비 변화를 규칙 다섯의 합으로 예측해 채점하고, 위기마다 견주고, 예비적 저축(PREC)과 못 빌린 돈의 소비(credit.SPEND)를 자료로 다시 잰다."""
-    cause = (turn, change(noticed(jobless)), change(jobless), income, change(tight(gap)))
+    lean = change({q: min(0.0, v) for q, v in gap.items()})        # 일감: 생산이 평소보다 적은 몫만. 많을 때는 엔진의 가계가 더 벌지 않는다
+    cause = (turn, change(noticed(jobless)), change(jobless), lean, change(tight(gap)))
     size = [np.array(rules(mode, on)) for _, mode, on in VERSIONS]
     calm = lambda q, n, waves=WAVES: not any(a <= back(q, k) <= b for _, a, b in waves for k in range(n))   # 앞 n분기에 위기가 없다
 
@@ -258,9 +262,9 @@ def crises(spend, turn, jobless, income, gap):
         cov = lambda j: -float(np.cov(z[j], rest[j])[0, 1] / z[j].var(ddof=1))
         return i.sum(), cov(np.arange(len(z))), *np.quantile([cov(j) for j in again(len(z), 8)], (0.05, 0.95))
 
-    print("\n소비에 닿는 규칙 다섯(심리, 예비적 저축, 일자리를 잃은 집, 소득, 대출 조임)에 실제 값을 모두 넣고 1년 소비 변화를 예측 (%)")
+    print("\n소비에 닿는 규칙 다섯(심리, 예비적 저축, 일자리를 잃은 집, 줄어든 일감, 대출 조임)에 실제 값을 모두 넣고 1년 소비 변화를 예측 (%)")
     for (name, *_), v in zip(VERSIONS, size):
-        print(f"      {name}: 심리 1포인트 {v[0]:+.2f}, 실업률 1%p 예비적 저축 {v[1]:+.2f}, 일자리를 잃은 집 {v[2]:+.2f}, 소득 1% {v[3]:+.2f}, 생산 1%의 대출 조임 {v[4] * credit.LEND:+.2f}")
+        print(f"      {name}: 심리 1포인트 {v[0]:+.2f}, 실업률 1%p 예비적 저축 {v[1]:+.2f}, 일자리를 잃은 집 {v[2]:+.2f}, 생산 1%의 일감 {-v[3]:+.3f}, 생산 1%의 대출 조임 {v[4] * credit.LEND:+.2f}")
     t, y, x = table(4)
     got, err = [x @ v for v in size], {}
     print(f"  {'평균 오차':<20}개수  규칙 없음" + "".join(f"{name:>8}" for name, *_ in VERSIONS) + f"   v50 − v49 (우연 폭 90%)   ({t[0]}~{t[-1]})")
@@ -273,7 +277,14 @@ def crises(spend, turn, jobless, income, gap):
         i = [j for j, q in enumerate(t) if a <= q <= b]
         j = i[int(np.argmin(y[i]))]
         _, own, _, _ = fear_size(1, lambda q: not a <= q <= b)     # 이 위기를 빼고 다시 고른 예비적 저축
+        err.setdefault("위기 몫", {})[title] = got[-1][j] / y[j]
         print(f"      {title} ({t[j]}까지 1년): 실제 {y[j]:+.1f}, " + ", ".join(f"{name} {g[j]:+.1f}" for (name, *_), g in zip(VERSIONS, got)) + f". 이 위기를 빼고 고르면 PREC {own:.2f}, 예측 {got[-1][j] - (own + size[-1][1]) * x[j, 1]:+.1f}")
+    size_gni = size[-1].copy()                                     # v60까지의 셈: 소득 자리에 회사 이익까지 든 국민총소득을 넣으면
+    size_gni[3] = 0.344                                            # v60의 소득 1%
+    x_gni = np.column_stack([x[:, :3], [sum(gni[back(q, k)] for k in range(4)) for q in t], x[:, 4]])
+    for title, keep in (("2016년~, 코로나 뺌", lambda q: q >= TEST and calm(q, 4)), ("모두", lambda q: True)):
+        i = np.array([keep(q) for q in t])
+        print(f"      소득 자리에 국민총소득을 넣던 v60까지의 시험, {title}: {rmse((y - x_gni @ size_gni)[i]):.2f} (지금 {err[title][1]:.2f}, 규칙 없음 {err[title][0]:.2f})")
     loan, house = left_out("1998Q2")
     print(f"      엔진에는 있지만 이 시험이 빼놓은 길, 외환위기 (1998Q2까지 1년): 대출 이자 {loan:+.1f}, 집값 {house:+.1f}")
     loans = new_loans()
@@ -332,10 +343,13 @@ if __name__ == "__main__":
             n, size, lo, hi = slope({q: v for q, v in spend.items() if q >= first and not any(a <= q <= b for a, b in holes)}, turn, *others)
             print(f"      {held} 변화의 몫을 떼고 다시 잰 심리 1포인트의 소비, {title} ({n}개): {size:+.3f}% ({lo:+.3f}~{hi:+.3f})")
     lending(off_trend(level))
-    err = crises(spend, turn, jobless, income, off_trend(level))
+    err = crises(spend, turn, jobless, off_trend(level), income)
     beats("1년 소비, 규칙 다섯을 모두 넣고", err["모두"], "1997~2026년")
     beats("1년 소비, 규칙 다섯을 모두 넣고", err["위기 넷 다 뺌"], "위기 넷을 뺀 때")
-    beats("1년 소비, 규칙 다섯을 모두 넣고", err["2016년~, 코로나 뺌"], "2016년~, 코로나 뺌", known="조용한 때의 소비는 거의 안 움직였는데 규칙은 실업률과 심리의 잔물결에 반응한다 (v48부터)")
+    worst = min(err["위기 몫"], key=err["위기 몫"].get)
+    verdict.true("위기 넷에서 1년 소비가 준 것의 절반은 맞힘: " + ", ".join(f"{n} {v:.0%}" for n, v in err["위기 몫"].items()), err["위기 몫"][worst] >= 0.5, "한국은행 ECOS",
+                 known="위기에는 규칙 다섯보다 소비가 훨씬 많이 준다. 국민총소득을 넣던 v60까지는 외환위기가 맞는 것처럼 보였다. 위기마다 크기가 달라 규칙으로 못 넣었다 (first_check.py)")
+    beats("1년 소비, 규칙 다섯을 모두 넣고", err["2016년~, 코로나 뺌"], "2016년~, 코로나 뺌")
     print()
     more, push = {q: jobless[q] - jobless[back(q, 4)] for q in jobless if back(q, 4) in jobless}, off_usual(grow)
     err = show("생산 → 실업률 (1년 %p)", more, push, old["jobs"], new["jobs"], parts("2003Q3", COVID))

@@ -48,18 +48,22 @@ Policy.selfemp가 "off"면 v18처럼 움직인다(사업소득은 일하는 집�
   부가조사, SBS Biz 2026-11-04) A
 """
 import numpy as np
-from base import dice, pick
+from base import dice, fixed, pick
 import industry, labor, tax
 
 COUNT = 578.4                                    # 자영업자 (만 명, 2026-08) A
 SECTOR = np.array([0.192, 0.06, 0.07, 0.302, 0.22, 0.066, 0.09])   # industry.NAMES 순서. 농림 0.192, 도소매·숙박음식 0.176+0.126 A, 나머지 D
-MARGIN = 4800 / 21200                            # 이자 전 이익률 (영업이익 / 매출) A
+MARGIN, MARGIN_V60 = 0.185, 4800 / 21200          # 이자 전 이익률 (영업이익 / 매출). v61: 농가가 아닌 가게만. 1년 매출이 SALES가 되게 맞춤 (C). 두 조사 사이다: 소상공인 전체 12.6%(2023년 2,500만/1억 9,900만),
+                                                 # 가게를 빌린 소상공인 22.6%(2024년 4,800만/2억 1,200만. v60까지 모두에게 이 값을 썼다)
+FARM, FARM_BIZ = 0.293, 1170.7                   # 농가의 이익률(농업소득률)과 농업소득 (만원, 2025년 농가경제조사, KOSIS DT_1EA1201) A (v61)
+SALES = 19900                                    # 농가가 아닌 소상공인의 1년 매출 (만원, 2023년 소상공인실태조사. 2024년 조사부터 안 묻는다) A
+TILT = 1.505                                     # 사업소득이 적은 집일수록 농가가 되는 정도 (클수록 덜 쏠린다). 농가의 사업소득 평균이 FARM_BIZ가 되게 맞춤 (C, v61)
 RENT = 112 * 12 / 21200                          # 월세 / 매출 A
 LAB = 0.57 * 2000 / 21200                        # 고용원 인건비 / 매출: 사업체당 고용원 0.57명(1.57 − 주인) × 연 2,000만 (A×D). 고용원 있는 가게에만 몰아 준다
 BOSS = 148.1 / 578.4                             # 고용원 있는 자영업자 몫 A
 BIND = 0.5                                       # 최저임금이 1% 오를 때 가게 고용원 임금이 오르는 % (가게 고용원은 최저임금 근처가 많다, D)
 BORROW = 320.1 / COUNT                           # 대출 있는 가게 몫 A
-LOAN = 1095.5 * 0.65                             # 사업자대출 (조) A×D
+LOAN, LOAN_V60 = 750.3, 1095.5 * 0.65             # 사업자대출 (조, 2026년 3분기 말, 한국은행 금융안정보고서 2026-12-23) A. v60까지는 자영업자 대출 1,095.5조의 65%로 어림 (D)
 VAR = 0.655                                      # 변동금리 몫 B
 H0 = 0.0906 / 12 * 0.925                         # 평소 달마다 폐업 확률. 이익이 줄면 늘고 늘면 덜 줄어(아래 E) 평균이 커지므로, 모형 평소 폐업률이 9.06%가 되게 0.925를 곱함 (A×C)
 E = 2.0                                          # 이익이 평소보다 10% 줄면 폐업 확률 20% 늘어 (D)
@@ -73,12 +77,13 @@ BURN = 120                                       # 처음 상태를 만들려고
 CUSHION = 3                                      # 손실 몇 달 치 현금이 없으면 이자를 못 낸다(연체)고 보나 (D)
 CLOSED0 = H0 * GAP / (1 + H0 * GAP)              # 평소 닫혀 있는 가게 몫 (약 4.3%)
 # 취약 자영업자와 연체 (v27, Policy.fragile)
-VULN = (2.04 - 0.77) / (12.68 - 0.77)           # 대출 중 취약차주 몫 (연체율 2.04 = 몫 × 12.68 + (1 − 몫) × 0.77, A에서 계산)
+VULN, VULN_V60 = (2.04 - 0.76) / (12.54 - 0.76), (2.04 - 0.77) / (12.68 - 0.77)   # v61: 2026년 3분기 (전체 2.04, 취약 12.54, 비취약 0.76. 한국은행 2026-12-23) A. 그 전은 1분기
+                                                 # 대출 중 취약차주 몫 (연체율 2.04 = 몫 × 12.54 + (1 − 몫) × 0.76, A에서 계산)
 LOW = 0.3                                        # 저소득 = 소득 하위 30% (한국은행 취약차주 정의) A
 DTI_HI = 1.5                                     # 빚이 1년 소득의 1.5배 넘으면 다중채무·고부채 후보로 본다 (D)
-V_CUT, N_CUT = 0.82, -0.27                        # 3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다: 취약, 비취약 (C, 새출발기금을 켠 채 연체율 12.68%, 0.77%에 맞춤, v28)
+V_CUT, N_CUT, CUT_V60 = 0.82, -0.35, (0.82, -0.27)   # 3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다: 취약, 비취약 (C, 새출발기금을 켠 채 연체율 12.54%, 0.76%에 맞춤, v61. 그 전은 12.68%, 0.77%, v28)
 LATE_F = 6                                       # 몇 달 연체면 가게를 닫나 (v27. 그 전엔 버티며 연체로 남는다, D)
-H0_F = H0 * 0.80                                 # v27의 평소 폐업 확률 (연체로 닫는 몫을 빼서 v26의 평소 폐업률을 지킨다, C, v28에서 다시)
+H0_F, H0_F_V60 = H0 * 0.76, H0 * 0.80            # v27의 평소 폐업 확률 (연체로 닫는 몫을 빼서 v26의 평소 폐업률을 지킨다, C, v28에서 다시)
 # 새출발기금 (v28, Policy.fresh·fresh_cut, Policy.fragile이 켜져 있을 때만)
 RCUT = 5.2                                       # 중개형(90일 미만 연체): 금리를 낮춰 주는 폭 (%p, 2026년 3월 평균, A)
 P_MID, P_BUY = 0.048, 0.031                      # 연체한 가게가 이번 달 신청해 약정하는 확률: 중개형, 매입형 (C, 1년 약정 약 6.1조, 매입형 52%에 맞춤)
@@ -124,24 +129,34 @@ def setup(w):
     w.shop_biz = biz[s]                                                   # 1년 사업소득 (조사 기준)
     w.shop_frac = np.divide(biz[s], w.pay[s], out=np.zeros(len(s)), where=w.pay[s] > 0)   # 번 돈 중 사업소득 몫
     w.shop_sector = np.minimum(np.searchsorted(np.cumsum(SECTOR), dice(7, 0, 400, s), side="right"), 6)
+    w.shop_margin = np.full(len(s), MARGIN_V60)                          # 가게마다 이익률
+    if fixed(w):                                                         # v61: 사업소득이 적은 집부터 농가로 두고, 농가와 그 밖의 이익률을 나눈다
+        u = dice(7, 0, 400, s)
+        score = np.argsort(np.argsort(w.shop_biz, kind="stable"), kind="stable") / len(s) + TILT * u
+        farm = np.zeros(len(s), bool)
+        farm[np.argsort(score, kind="stable")[:round(SECTOR[0] * len(s))]] = True
+        rest = np.cumsum(SECTOR[1:]) / SECTOR[1:].sum()
+        w.shop_sector = np.where(farm, 0, 1 + np.minimum(np.searchsorted(rest, dice(7, 0, 402, s), side="right"), 5))
+        w.shop_margin = np.where(farm, FARM, MARGIN)
+    margin = w.shop_margin
     borrow = dice(7, 0, 401, s) < BORROW
     r0 = w.loan_rate / 1200
     goal = w.shop_biz / 12 / (1 - CLOSED0)                               # 열린 가게의 평소 이익 (월)
     # 대출 = lam × 1년 매출 (빌린 가게만). R0 = 이익 / (이익률 − lam × 12 × 금리). 전체 대출이 LOAN이 되게 lam을 찾는다
-    want = LOAN * 1e8 / w.scale / 1e4                                    # 조 → 만원, 모형 집 단위
-    lo, hi = 0.0, MARGIN / (12 * r0) * 0.9
+    want = (LOAN if fixed(w) else LOAN_V60) * 1e8 / w.scale / 1e4    # 조 → 만원, 모형 집 단위
+    lo, hi = 0.0, margin.min() / (12 * r0) * 0.9
     for _ in range(50):
         lam = (lo + hi) / 2
-        r = goal / (MARGIN - borrow * lam * 12 * r0)
+        r = goal / (margin - borrow * lam * 12 * r0)
         lo, hi = (lam, hi) if (borrow * lam * 12 * r).sum() < want else (lo, lam)
     w.shop_lam = lam
-    w.shop_R0 = goal / (MARGIN - borrow * lam * 12 * r0)
+    w.shop_R0 = goal / (margin - borrow * lam * 12 * r0)
     w.shop_loan0 = borrow * lam * 12 * w.shop_R0
     w.shop_loan = w.shop_loan0.copy()
     w.shop_goal = goal
     w.shop_r0 = w.loan_rate
     w.shop_lab = np.where(dice(7, 0, 405, s) < BOSS, LAB / BOSS, 0.0)    # 가게마다 인건비 / 매출
-    w.shop_mat = 1 - MARGIN - RENT - w.shop_lab                          # 가게마다 재료·그 밖 비용 / 매출
+    w.shop_mat = 1 - margin - RENT - w.shop_lab                          # 가게마다 재료·그 밖 비용 / 매출
     w.shop_due = np.zeros(len(s), int)                                   # 가게 대출 이자를 못 낸 달 수
     w.shop_closed = np.zeros(len(s), int)                                # 닫힌 채 남은 달
     w.shop_sm = np.ones(len(s))                                          # 3달 평균 이익 / 평소
@@ -159,15 +174,21 @@ def setup(w):
         for _ in range(40):
             q = (lo + hi) / 2
             share = w.shop_loan0[cand & (u < q)].sum() / w.shop_loan0.sum()
-            lo, hi = (q, hi) if share < VULN else (lo, q)
+            lo, hi = (q, hi) if share < (VULN if fixed(w) else VULN_V60) else (lo, q)
         w.shop_vuln = cand & (u < q)
     burn_in(w)
     w.shop_loan = np.where(w.shop_closed > 0, 0.0, w.shop_loan)
-    w.shop_profit = np.where(w.shop_closed > 0, 0.0, w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200)
+    w.shop_profit = np.where(w.shop_closed > 0, 0.0, w.shop_R0 * (w.shop_margin + (1 - w.shop_mat) * w.shop_z) - w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200)
 
 
 def fragile(w):
     return on(w) and w.policy.fragile != "off"
+
+
+def limit(w):
+    """3달 평균 이익이 평소의 이만큼 아래면 원리금을 못 낸다 (가게마다, v27)."""
+    v, n = (V_CUT, N_CUT) if fixed(w) else CUT_V60
+    return np.where(w.shop_vuln, v, n)
 
 
 def move(w):
@@ -260,13 +281,13 @@ def burn_in(w, months=BURN):
         w.shop_z = RHO * w.shop_z + SIGMA * np.sqrt(1 - RHO ** 2) * normal(w.seed, 1000 + m, 407, s)
         open_ = w.shop_closed == 0
         interest = w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200                # 새출발기금으로 줄어든 이자 (v28. 없으면 처음 이자 그대로)
-        ratio = (w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z) - interest) / w.shop_goal
+        ratio = (w.shop_R0 * (w.shop_margin + (1 - w.shop_mat) * w.shop_z) - interest) / w.shop_goal
         w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
         if fragile(w):                                                   # v27: 연체도 미리 돌린다 (안 그러면 첫 해에 연체율이 0에서 올라간다)
-            owe = open_ & (w.shop_loan0 > 0) & (w.shop_sm < np.where(w.shop_vuln, V_CUT, N_CUT))
+            owe = open_ & (w.shop_loan0 > 0) & (w.shop_sm < limit(w))
             w.shop_due = np.where(owe, w.shop_due + 1, 0)
             relief(w, open_, 1000 + m, count=False)                       # v28: 새출발기금도 미리 돌린다
-            shut = open_ & ((dice(w.seed, 1000 + m, 404, s) < H0_F * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)) | (w.shop_due >= LATE_F))
+            shut = open_ & ((dice(w.seed, 1000 + m, 404, s) < (H0_F if fixed(w) else H0_F_V60) * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)) | (w.shop_due >= LATE_F))
             w.shop_due[shut] = 0
         else:
             shut = open_ & (dice(w.seed, 1000 + m, 404, s) < H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10))
@@ -284,11 +305,11 @@ def burn_in(w, months=BURN):
         w.shop_loan[back], w.shop_rcut[back], w.shop_fresh[back] = w.shop_loan0[back], 0.0, 0   # 새 가게는 새 대출
     open_ = w.shop_closed == 0
     interest = w.shop_loan * (w.shop_r0 - w.shop_rcut) / 1200
-    gross = w.shop_R0 * (MARGIN + (1 - w.shop_mat) * w.shop_z)
+    gross = w.shop_R0 * (w.shop_margin + (1 - w.shop_mat) * w.shop_z)
     job = w.shop_path == WORK                                            # v35: 취업한 전 주인의 임금(ALT × 평소 이익)도 사업소득 자리에서 나온다
-    k = (w.shop_biz.sum() / 12 + interest[open_].sum() + ALT * interest0[job].sum()) / (gross[open_].sum() + ALT * (w.shop_R0[job] * MARGIN).sum())
+    k = (w.shop_biz.sum() / 12 + interest[open_].sum() + ALT * interest0[job].sum()) / (gross[open_].sum() + ALT * (w.shop_R0 * w.shop_margin)[job].sum())
     w.shop_R0 = w.shop_R0 * k                                            # 대출은 그대로, 매출 규모만 맞춘다
-    w.shop_goal = w.shop_R0 * MARGIN - interest0                         # 운이 보통일 때 열린 가게의 평소 이익 (폐업 판단의 기준, 처음 이자로)
+    w.shop_goal = w.shop_R0 * w.shop_margin - interest0            # 운이 보통일 때 열린 가게의 평소 이익 (폐업 판단의 기준, 처음 이자로)
     w.shop_norm = w.shop_biz.sum() / 12
     if move(w):
         w.shop_seek0, w.shop_open0 = seek0, open0
@@ -368,8 +389,8 @@ def step(w):
     w.shop_sm = np.where(open_, w.shop_sm + SMOOTH * (ratio - w.shop_sm), 1.0)
     hazard = H0 * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)
     if fragile(w):                                                       # v27: 3달 평균 이익이 평소의 V_CUT(취약)·N_CUT(비취약) 아래면 못 낸다
-        owe = open_ & (w.shop_loan > 0) & (w.shop_sm < np.where(w.shop_vuln, V_CUT, N_CUT))
-        late, h = LATE_F, H0_F * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)
+        owe = open_ & (w.shop_loan > 0) & (w.shop_sm < limit(w))
+        late, h = LATE_F, (H0_F if fixed(w) else H0_F_V60) * np.clip(1 + E * (1 - w.shop_sm), 0.2, 10)
     else:                                                                # 연체: 이번 달 손실이 나고 그 집 현금이 손실 CUSHION달 치보다 적으면 가게 대출 이자를 못 낸다
         owe = open_ & (w.shop_loan > 0) & (profit < 0) & (w.cash[s] < -CUSHION * profit)
         late, h = LATE, hazard
