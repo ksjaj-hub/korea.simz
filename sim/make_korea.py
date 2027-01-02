@@ -124,6 +124,41 @@ for _ in range(12):                                          # 서울 밖 평균
 dep = survey(luck(.8), ~own, [(Q57, dep_q), (A, dep_a), (2 * T + R, [0, 0, 38700, 15500, 5494, 2197])], [(T, [0, 22564 / 17000, 2949 / 560])])
 save = survey(luck(1.2), T >= 0, [(Q57, [2702, 5258, 8214, 11545, 27497]), (A, [6889, 12028, 15170, 10279]), (R, [12018, 10821]), (T, [14116, 10885, 5085])],
               [(T, [14116 / 6576, 10885 / 5356, 5085 / 1600])])
+# v61: 집값의 위쪽 꼬리. 위 모양(로그정규)은 비싼 집이 모자라 공시가격 20억 넘는 집이 7만 채뿐이었다(실제 19.0만). 2026년 공동주택 공시가격 구간별 호수의 몫에 맞춘다 A:
+# 전국 1,585.1만 채 중 12억 넘는 집 48.67만(서울 278.2만 채 중 41.49만), 14억 36.30만(서울 12~14억 9.26만), 20억 18.99만, 25억 9.85만, 30억 5.07만, 35억 3.01만, 40억 1.92만
+# (국토교통부 2026-03-17, 뉴시스 2026-07-27·08-04). 20억 넘는 집 중 서울 몫 95~99%는 어림 D. 시세 = 공시가격 / 75.3%(15억 이상 공동주택의 현실화율, 국토교통부 2022-11-22 A)
+# × 2026-01-01 뒤 11월까지 오른 몫(부동산원 주택종합 2025-12 → 2026-10, 서울 8.3%, 그 외 1.2%). 서울의 가운데 값과 그 아래는 그대로 두면 서울 평균이 10.36억에서 11.43억이 된다
+# (KB 서울 주택 평균 2025-05 10.04억 × KB 지수 1.14배 = 2026-11 11.45억과 같다. 맞추지 않은 값이다). 전국 평균과 가운데 값은 조사대로 지키고, 소득·나이별 평균에는 번갈아 맞춘다
+OVER = np.array([12, 14, 20, 25, 30, 35, 40]) * 1e4 / .753
+MANY = np.array([48.67, 36.30, 18.99, 9.85, 5.07, 3.01, 1.92])
+MANY_S = np.append([41.49, 41.49 - 9.26], MANY[2:] * [.95, .97, .98, .99, .99])
+def tail(x, over, part, mean=None, mid=None):
+    """순위는 그대로 두고 값만 다시 준다. 맨 위 part[0]은 구간별 호수를 지나는 선(로그끼리 곧게), 그 아래는 가운데 값(mid)을 지키며 선에 닿게. mean이 있으면 가운데 아래를 그 평균에 맞춘다."""
+    top = np.empty(len(x)); top[np.argsort(-x, kind="stable")] = (np.arange(len(x)) + .5) / len(x)
+    t, p, v, m = np.log(top), np.log(part), np.log(over), np.median(x)
+    line = np.exp(np.where(t < p[-1], v[-1] + (v[-1] - v[-2]) / (p[-1] - p[-2]) * (t - p[-1]), np.interp(-t, -p, v)))
+    edge, mid = x[top >= part[0]].max(), mid or m
+    y = np.where(top < part[0], line, mid * (x / m) ** (np.log(over[0] / mid) / np.log(edge / m)))
+    a, b = .2, 5.0
+    for _ in range(50 if mean else 0):
+        g = (a + b) / 2
+        y = np.where(x < m, mid * (x / m) ** g, y)
+        a, b = (g, b) if y.mean() > mean else (a, g)
+    return y if mean else np.where(x < m, x * mid / m, y)
+home61, S0, S1 = home.copy(), np.flatnonzero(own & (R == 0)), np.flatnonzero(own & (R == 1))
+for it in range(60):
+    for g, t in ((Q57, home_q), (A, home_a)) if it else ():
+        for k in range(len(t)):
+            i = np.flatnonzero(own & (g == k))
+            home61[i] *= t[k] / home61[i].mean()
+    home61[S0] = tail(home61[S0], OVER * 1.083, MANY_S / 278.2, mid=83456)
+    left = (43687 * own.sum() - home61[S0].sum()) / len(S1)
+    lo, hi = 15000.0, 30000.0
+    for _ in range(25):                                      # 서울 밖 가운데 값은 전국 가운데 값이 2억 8,000만이 되게
+        half = (lo + hi) / 2
+        y = tail(home61[S1], OVER * 1.012, (MANY - MANY_S) / (1585.1 - 278.2), left, half)
+        lo, hi = (lo, half) if np.median(np.append(home61[S0], y)) > 28000 else (half, hi)
+    home61[S1] = y
 per_home = lambda x, tables: [(g, np.array(t) / [(x[g == k] > 0).mean() for k in range(len(t))]) for g, t in tables]   # 모든 집의 평균 → 가진 집의 평균
 loan = survey(debt, debt > 0, per_home(debt, [(Q57, np.array(debt_t[2][1]) * f), (A, np.array(debt_t[1][1]) * f), (T, np.array(debt_t[0][1]) * f), (R, [8001, 6782])]))   # 금융부채도 지역 평균까지 (서울 8,001만)
 lot = r57.random(N) < np.array([.388, .26, .145])[T] * (np.array([14.7, 23.5, 27.5, 34, 50.3]) / 30)[Q57]      # 거주주택 말고 다른 부동산이 있는 집
@@ -152,10 +187,14 @@ for name, made, real in (("자가 집값 평균", home[own].mean(), 43687), ("�
                          ("소득 1분위 자가 집값 가운데 값 (확인)", mid(home[own & (Q57 == 0)]), 13500), ("소득 5분위 자가 집값 가운데 값 (확인)", mid(home[own & (Q57 == 4)]), 50000)):
     add(name, made, real, "만원")
 add("서울 평균 소득", inc57[R == 0].mean(), 8335, "만원"); add("서울 밖 평균 소득", inc57[R == 1].mean(), 7416, "만원"); add("서울 평균 금융부채", loan[R == 0].mean(), 8001, "만원")
+for k in range(5): add(f"v61 소득 {k+1}분위 자가 집값 평균", home61[own & (Q57 == k)].mean(), round(home_q[k]), "만원")
+for k in range(4): add(f"v61 {AGE[k]} 자가 집값 평균", home61[own & (A == k)].mean(), round(home_a[k]), "만원")
+for name, made, real in (("v61 자가 집값 평균", home61[own].mean(), 43687), ("v61 자가 집값 가운데 값", mid(home61[own]), 28000), ("v61 서울 자가 집값 평균 (확인, KB로 셈)", home61[own & (R == 0)].mean(), 114450), ("v61 서울 자가 집값 가운데 값", mid(home61[own & (R == 0)]), 83456)):
+    add(name, made, real, "만원")
 for r in rows: print(f"{r[0]:<18} 만든 값 {r[1]:>9}  실제 {r[2]:>8} {r[3]}  차이 {100*(r[1]/r[2]-1):+.1f}%")
 order = rng.permutation(N)
 data = np.stack([A, R, S, T, inc.round(), fin.round(), debt.round()], 1)[order].astype(int).tolist()
 json.dump({"homes": data, "check": rows}, open("../web/real_check.json", "w"), ensure_ascii=False, separators=(",", ":"))
 
-np.savetxt("homes.csv", np.hstack([np.stack([A, R, S, T, inc, asset, fin, debt], 1).round(1), np.stack([inc57, loan, home, dep, save, other], 1).round()])[order], delimiter=",", fmt="%g",
-           header="age,region,size,tenure,income,asset,fin,debt,income57,loan,house,bond,saving,land", comments="")
+np.savetxt("homes.csv", np.hstack([np.stack([A, R, S, T, inc, asset, fin, debt], 1).round(1), np.stack([inc57, loan, home, dep, save, other, home61], 1).round()])[order], delimiter=",", fmt="%g",
+           header="age,region,size,tenure,income,asset,fin,debt,income57,loan,house,bond,saving,land,house61", comments="")
