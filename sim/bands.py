@@ -31,7 +31,7 @@ def x(place, name, lo, hi, grade, why):
 
 
 NUMBERS = [Number(*n) for n in (                                  # 있는 파일(또는 파일.물건), 이름, 아래 끝, 위 끝, 등급, 폭의 까닭
-    # 논문·통계로 폭을 잰 숫자 23가지 (v48~v55, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
+    # 논문·통계로 폭을 잰 숫자 24가지 (v48~v60, docs/model_spec.md 6장). numbers_check.py range가 하나씩 옮긴다
     ("Rule", "cut", 0.02, 0.15, "B−", "걱정이 최대일 때 줄이는 소비"),
     ("Rule", "calm", 0.7, 0.9, "B−", "경기 걱정이 다음 달까지 남는 몫"),
     ("korea", "ADJUST", 0.42, 0.8, "B", "세금·지원금·물가에 생활비를 맞추는 몫"),

@@ -69,7 +69,7 @@ def joint(draws):
 
 
 def spans():
-    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 23가지를 하나씩 폭의 양 끝으로 옮긴 46개 평균의 최소~최대)과 그 끝을 만든 숫자."""
+    """실험마다: 평균, 시드 폭(8개의 최소~최대), 숫자 폭(RANGE의 24가지를 하나씩 폭의 양 끝으로 옮긴 48개 평균의 최소~최대)과 그 끝을 만든 숫자."""
     changes = [()] + [(place, name, v) for place, name, *ends in RANGE for v in ends]
     worlds = list(dict.fromkeys(key(c) for b, p in CASES.values() for c in (b, {**b, **p})))
     with Pool(4) as pool:
