@@ -45,6 +45,7 @@ def fill_2026():
     """엔진의 변수 자료에 2026·2027년 값을 넣는다(이 실행 안에서만). 넣은 값을 돌려준다."""
     income.SOURCE = "GDP"                                # 봉인할 때 엔진은 명목 GDP를 소득 대신 썼다. 그 숫자가 다시 나오게 그대로 둔다 (v58)
     lending.ANCHOR = False                               # 봉인할 때 엔진은 대출 규제를 늘 2026년 규제와 견줬다 (v62)
+    pipeline.SIDE = 0                                    # 봉인할 때 공급예정은 전국 값 하나였다 (v62)
     k = kb()
     q = lambda y, ms: np.mean([k[f"{y}-{m:02d}"] for m in ms if f"{y}-{m:02d}" in k])
     base = q(2025, (10, 11, 12))
