@@ -12,7 +12,8 @@ Policy.money가 "off"면 v7처럼 움직인다(물가 없음, 중앙은행은 �
    가계는 명목 소득(임금 수준)에 맞춰 쓰고, 회사의 실제 매출은 그 돈을 물가로 나눈 만큼이다.
 3. 중앙은행(테일러 준칙): 분기마다 목표 금리 = 처음 금리 + 1.38 × (물가 - 전망) + 0.89 × 경기 격차 + 0.18 × 가계신용 격차,
    실제 금리는 지난 금리의 92%와 목표의 8%를 섞은 값을 0.25%p 단위로 반올림한다. 허준영·오형석(2024) 베이지안 추정 A/B.
-   투자(v54, Policy.invest): 생산이 평소보다 credit.CALM(1%) 넘게 적으면 더 적은 1%마다 투자가 SLUMP% 준다. v53까지는 불황에도 금리만 내려가 투자가 오히려 조금 늘었다.
+   투자(v54, Policy.invest): 생산이 평소보다 credit.CALM(1%) 넘게 적으면 더 적은 1%마다 설비투자가 GEAR% 준다(v63). 건설과 지식재산 투자는 안 준다. 투자 전체로는 1.6%다.
+   v54~v62는 모든 투자가 SLUMP%씩 줄었고(건설 일자리도 줄었다), v53까지는 불황에도 금리만 내려가 투자가 오히려 조금 늘었다.
    투자가 줄면 생산이 더 줄어 투자도 더 준다(투자는 생산의 19%라 한없이 커지지는 않는다). 생산이 평소보다 많을 때 투자를 더 하는 쪽은 넣지 않았다.
 4. 금융:
    - 대출의 FIXED는 고정금리라 처음 금리로 낸다. 나머지는 기준금리를 바로 따라간다.
@@ -89,8 +90,9 @@ def setup(w):
     w.push = 0.0
     w.u_norm = None                          # 평소 실업률 (천천히 익숙해진다)
     w.inv = 0.0                              # 투자가 따라간 실질금리 차이 (%p)
-    w.slump = 0.0                            # 큰 불황에 덜 하는 투자 (%, v54)
+    w.slump = 0.0                            # 큰 불황에 덜 하는 설비투자 (%, v63. v54면 모든 투자)
     w.invest = 1.0                           # 투자·그 밖 수요 수준
+    w.gear = 0.0                             # 그중 설비투자만 따로 달라진 몫 (v63, industry.levels)
     squeeze.setup(w)                         # 회사가 떠안은 비용 → 고용·임금 (v34)
 
 
@@ -124,8 +126,11 @@ def step(w):
     w.dep += DEPOSIT * (d - w.dep)
     w.inv += (d - w.expect - w.inv) / 6                            # 투자는 실질금리를 반년쯤 늦게 따라간다 (D)
     if industry.on(w) and w.policy.invest != "off":                # 생산이 평소보다 1% 넘게 적으면 투자도 준다 (v54)
-        w.slump += SLUMP_LAG * (SLUMP * max(0.0, (1 - w.level) * 100 - credit.CALM) - w.slump)
-    w.invest = (1 - (INVEST * w.inv + w.slump) / 100) * corp.invest(w)   # 법인세율을 바꾸면 기업 투자도 (v13)
+        size, lag = (SLUMP, SLUMP_LAG) if w.policy.invest == "v54" else (GEAR, GEAR_LAG)   # v63부터 설비투자만 준다
+        w.slump += lag * (size * max(0.0, (1 - w.level) * 100 - credit.CALM) - w.slump)
+    w.invest = (1 - (INVEST * w.inv + w.slump * (1 if w.policy.invest == "v54" else industry.GEAR_PART)) / 100) * corp.invest(w)   # 법인세율을 바꾸면 기업 투자도 (v13)
+    if w.policy.invest == "2026":
+        w.gear = -w.slump / 100 * corp.invest(w)
     gap = (w.level - 1) * 100
     industry.step(w)                                               # 환율과 수출 (K5)
     oil.step(w)                                                    # 국제유가와 유류세 (v17)
