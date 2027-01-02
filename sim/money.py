@@ -130,7 +130,8 @@ def risk(w):
     owe, p = w.debt > 0, np.full(w.n, LATE["all"])
     for _ in range(100):
         for who, goal in ((w.tenure == OWN, "own"), (w.rank == 0, "low"), (w.rank == 1, "second"), (shop, "shop")):
-            p[who] *= LATE[goal] / p[who & owe].mean()
+            if (who & owe).any():
+                p[who] *= LATE[goal] / p[who & owe].mean()
         rest = (w.tenure != OWN) & (w.rank >= 2) & ~shop
         p[rest] *= max(0.1, 1 + (LATE["all"] - p[owe].mean()) * owe.sum() / p[rest & owe].sum())
     w.risk = p

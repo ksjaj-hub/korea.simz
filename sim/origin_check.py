@@ -136,7 +136,7 @@ if __name__ == "__main__":
         verdict.near(name + (" (맞춤)" if fit else ""), now[key], real, share, source, known)
 
     special = "일시적 2주택·상속·지방 싼 집을 1주택으로 쳐 주는 특례가 모형에 없고, 세 놓은 집의 값이 낮은 편이라 (v61)"
-    few = "세 놓은 집의 값과 단독·다가구는 안 늘렸고, 가진 집의 꼬리만 늘려서 (v61)"
+    few = "주인이 사는 집만 늘리고 세 놓은 집의 값은 안 늘려서 (v61)"
     row("종부세 대상 (만 명)", "tax_n", 66.9, bill)
     print(f"{'  그중 서울 (%)':<34}{old['tax_seoul']:>10.1f}{now['tax_seoul']:>10.1f}{63:>10.1f}")
     verdict.within("종부세 대상 중 서울 (%)", now["tax_seoul"], 58, 68, bill + " 63 ± 5")
