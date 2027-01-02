@@ -96,6 +96,12 @@ const Lab = (() => {
     const pol = await deal(await start(), c, base.map((_, i) => ({ seed: i + 1, draw: i + 1 })), onDraw);
     return pol && cover(r, base, pol);
   }
+  // 앞날 집값의 폭(v65): 규칙 숫자와 집값 물결(sim/tide.py)까지 새로 뽑은 기준 세계 30개의 마지막 달 집값 [아래, 중앙값, 위] (시작 = 100). widen 다음에 부른다
+  async function future(c) {
+    c = { ...BASE, ...c };
+    const worlds = (await draws)[`${c.scenario}|${c.auto}`];
+    return Object.fromEntries(["seoul", "rest"].map(k => [k, band(worlds.map(w => w.series[k].at(-1)))]));
+  }
   // 장기 모드(K6·v19): 인구·국민연금·건강보험·장기요양·국가채무·지역 2025~2072. 한 번에 1초도 안 걸려 일꾼 하나에 맡긴다.
   // lab = { c: 24개월 실험의 정책, fiscal: 달마다 나라 살림 차이 중앙값 }을 주면 그 정책을 50년 계속한다
   const LONG = { tfr: null, migrate: 1, e74: 33, e8: 117.1, stu: 11.7, stu_stay: 20, mar: 19.3, f5: 17.8, life: 1, nps_rate: 0.13, nps_age: 65, nps_return: 0.046, prod: 0, hi_cap: 0.08, hi_sub: 12.49 / 87.28, care_share: 0.139, debt_rate: 0.03, fill: "none" };
@@ -108,6 +114,6 @@ const Lab = (() => {
       w.postMessage({ long: id, c: { ...LONG, ...c }, lab: lab || null });
     });
   }
-  return { BASE, POLICIES, SERIES, LONG, summarize, experiment, widen, longrun, baseOf, start, quantile };
+  return { BASE, POLICIES, SERIES, LONG, summarize, experiment, widen, future, longrun, baseOf, start, quantile };
 })();
 if (typeof module !== "undefined") module.exports = Lab;

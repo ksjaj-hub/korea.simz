@@ -19,7 +19,7 @@
 import numpy as np
 from base import dice
 
-MONTHS, WINDOW = 24, 120                                         # 물결의 길이(달), 평소를 재는 달 수 (10년)
+MONTHS = 24                                                      # 물결의 길이(달)
 POOL = 40                                                        # 뽑기 하나마다 만들어 보는 물결 수
 SEOUL_SHARE = 0.1866                                             # 전국 지수 중 서울 몫 (모형의 서울 가구 몫, band_check.py가 확인)
 # 2016년 11월 ~ 2026년 11월, 2026년 1월 = 100
@@ -61,19 +61,21 @@ def learn(korea, seoul):
 
 
 def path(k, draws, korea=KOREA, seoul=SEOUL):
-    """뽑기 k(1부터)의 물결. 물결을 POOL × draws개 만들어 24개월 평균 높이 순으로 draws칸에 나누고, 칸마다 하나씩 뽑는다.
-    그냥 30개만 뽑으면 운 나쁘게 작은 물결만 나올 수 있어서다(12개월 폭이 3할까지 어긋난다). 어느 칸이 몇 번 뽑기인지는 섞는다."""
+    """뽑기 k(1부터)의 물결. 물결을 POOL × draws개 만들어 전국 높이(24개월 평균) 순으로 draws칸에 나누고, 칸마다 하나를 고른다.
+    고를 때도 서울이 그 외보다 높은 정도를 draws칸으로 나눠 칸마다 한 번씩 쓴다. 그냥 30개만 뽑으면 운 나쁘게 작은 물결이나 서울만 내리는 물결에
+    치우칠 수 있어서다. 어느 칸이 몇 번 뽑기인지는 섞는다(bands.draw의 라틴 방격과 같은 생각)."""
     phi, odd = learn(korea, seoul)
     n, k = POOL * draws, (k - 1) % draws
     out, z = np.empty((n, MONTHS, 2)), np.zeros((n, 2))
     for m in range(MONTHS):
         z = phi * z + odd[(dice(2027, m, 650, np.arange(n)) * len(odd)).astype(int)]
         out[:, m] = z / 100
-    high = np.cumsum(SEOUL_SHARE * out[:, :, 0] + (1 - SEOUL_SHARE) * out[:, :, 1], 1).mean(1)
-    box = np.argsort(np.argsort(dice(2027, 0, 651, np.arange(draws))))[k]
-    return out[np.argsort(high, kind="stable")[box * POOL + int(dice(2027, 0, 652, k) * POOL)]]
+    high = np.cumsum(out, 1).mean(1)                             # [물결, 서울·그 외]
+    box, side = (np.argsort(np.argsort(dice(2027, 0, salt, np.arange(draws))))[k] for salt in (651, 652))
+    mine = np.argsort(SEOUL_SHARE * high[:, 0] + (1 - SEOUL_SHARE) * high[:, 1], kind="stable")[box * POOL:(box + 1) * POOL]
+    return out[mine[np.argsort(high[mine, 0] - high[mine, 1], kind="stable")[int((side + 0.5) / draws * POOL)]]]
 
 
 def push(w, k):
-    """이번 달 지역 k의 집값에 더할 물결."""
-    return 0.0 if PATH is None else PATH[w.month - 1, k]
+    """이번 달 지역 k의 집값에 더할 물결. 실험은 24개월이라 그 뒤(check.py의 60개월 검사)에는 없다."""
+    return 0.0 if PATH is None or w.month > MONTHS else PATH[w.month - 1, k]
