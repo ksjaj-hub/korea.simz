@@ -22,7 +22,7 @@ import backtest as B
 import verdict
 from base import Policy, Rule
 from korea import run
-from variables import ALL, income, level
+from variables import ALL, income, lending, level
 from variables.answer import apart, grew
 
 API = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "api")
@@ -68,6 +68,7 @@ def next_year(job):
     import sealed_2027_house as H
     source, gdp, family, seed = job
     H.fill_2026()
+    lending.ANCHOR = True                                       # 예측은 지금 방법으로 (v62)
     income.GDP[2026], income.FAMILY[2026], income.SOURCE = income.GDP[2025] * gdp, income.FAMILY[2025] * family, source
     return B.guess(2027, B.V32, [seed])[0]
 

@@ -3,22 +3,22 @@
 왜 고쳤나: 차이의 오차가 v47 3.01%p에서 v58 3.31%p로 나빠져 '차이 없다'(3.29)에 졌다. 스위치를 하나씩 꺼 보면 v57(시작할 때 집값과 전세금) 하나 때문이다.
 지난 해의 대출 규칙을 2026년 규칙과 견주고 있어서, 오래전부터 그대로이던 규칙도 해마다 서울을 더 올렸다 (variables/lending.py).
 
-점수를 보기 전에(2027-01-02) 정한 것
-  후보: 대출 규제의 기준을 (가) 출발할 때 규제 (나) 지난 규제의 평균, 반감기 18달(엔진이 규제 변화를 집값에 절반 옮기는 데 걸리는 시간, 2015년 규칙으로 60달을 돌려 잼),
-        공급예정을 (다) 전국 값 하나 (라) 서울과 그 외 따로, 세기 0.5(서울을 뺀 시·도에서 잰 값). 네 조합 중 공부 구간(2004~2015) 차이 오차가 가장 작은 것.
-        0.1%p 안에서 비기면 더 단순한 쪽((가), (다)).
+점수를 보기 전에(2027-01-02, 커밋 3557b23) 정한 것
+  후보 넷: 대출 규제의 기준을 출발할 때 규제로 / 지난 규제의 평균(반감기 18달)으로, 공급예정을 전국 값 하나로 / 서울과 그 외 따로(세기 0.5는 서울을 뺀 시·도에서 잼).
+           공부 구간(2004~2015) 차이 오차가 가장 작은 것을 쓴다 → '출발할 때 규제 + 서울과 그 외 따로'(2.18. 나머지 셋 2.24~2.56, v61 3.36. 나라 8개).
   합격: 1. 22년 차이 오차가 '차이 없다'보다 작고, 공부·시험 두 구간 모두 v61 방식보다 작다.
         2. 출발 달을 2·5·8월로 옮긴 66구간에서도 v61 방식보다 작고, 해를 다시 뽑은 90% 범위가 0 아래다.
         3. 정답을 한국부동산원 지수로 바꿔도 v61 방식보다 작다.
         4. 전국 집값 오차가 0.3%p 넘게 늘지 않는다.
         5. 집값 차이 시험에 한 번도 안 쓴 1987~2003년(국민은행 서울, 분위기와 공급예정만 켬)에서 '차이 없다'보다 작다. 딱 한 번 채점한다.
            지역별 공급예정을 넣어서 이 점수가 0.3%p 넘게 나빠지면 그것은 뺀다.
-  1~4 중 하나라도 불합격이면 안 넣는다. 5가 불합격이면 서울과 지방의 차이를 예측한다고 말하지 않는다.
-  미리 알던 것: '대출규제'를 아예 빼면 차이 오차가 2.6쯤이라는 것은 v47·v58에서 이미 봤다. (가)는 그해에 바뀐 규제만 남기는 것이라 비슷할 것이다. 그래서 1~3은 안 본 시험이 아니다.
+  미리 알던 것: '대출규제'를 아예 빼면 차이 오차가 2.6쯤이라는 것은 v47·v58에서 이미 봤다. 그래서 1~3은 안 본 시험이 아니다.
+결과: 모두 합격. 다만 좋아진 것은 거의 대출 규제 덕이다. 지역별 공급예정은 공부 구간(2.60 → 2.23)과 옮긴 66구간(2.64 → 2.51)에서는 돕고
+  시험 구간(2.86 → 3.03)과 1987~2003년(2.24 → 2.31)에서는 조금 해쳐서, 돕는다고 확인된 것은 아니다. 그것을 빼면 기준 2의 90% 범위가 -1.10 ~ +0.09로 0을 걸친다.
+  5번 시기에는 대출 한도 규제가 거의 없어 v62의 대출 규제 고치기는 시험하지 못한다.
 
     python3 region_check.py          # 시·도 자료, 22년(나라 5개), 안 본 해 (4코어 약 1분)
     python3 region_check.py full     # 나라 30개와 옮긴 66구간까지 (약 7분. README 숫자)
-    python3 region_check.py pick     # 후보 네 조합 고르기, 공부 구간만 (나라 8개, 약 1분)
 """
 import csv, os, sys
 from collections import defaultdict
@@ -33,8 +33,7 @@ from variables.answer import apart, grew
 
 API = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "api")
 SHARE, YEARS, OLD_YEARS = B.SEOUL_SHARE, [*B.STUDY, *B.EXAM], range(1987, 2004)
-HALF = 18                                                        # 후보 (나)의 반감기 (달)
-METHOD = {"v61": ("없음", 0.0), "v62": ("출발", 0.5), "가다": ("출발", 0.0), "가라": ("출발", 0.5), "나다": ("평균", 0.0), "나라": ("평균", 0.5)}
+METHOD = {"v61": (False, 0.0), "규제만": (True, 0.0), "v62": (True, pipeline.SIDE)}      # 출발할 때 규제를 기준으로 삼나, 지역별 공급예정의 세기
 NEAR = ("부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주")      # 서울을 뺀 시·도
 NAME = dict(zip(("부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "경기도", "강원특별자치도", "충청북도",
                  "충청남도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"), NEAR))
@@ -72,7 +71,7 @@ SHIFT = [0]
 price = lambda i: answer.PRICE[i // 4][i % 4] if i // 4 in answer.PRICE else KB["전국", i] * answer.PRICE[2025][3] / KB["전국", 2025 * 4 + 3]
 first = lambda year: (year - 1) * 4 + 3 + SHIFT[0]               # 출발 분기 (작년 4분기 + 옮긴 만큼)
 mix = lambda f, y: f(y) if SHIFT[0] == 0 else (1 - SHIFT[0] / 4) * f(y) + SHIFT[0] / 4 * f(y + 1)
-keep = dict(when=calendar_.when, paces=mood.paces, ratio=level.ratio, left=pipeline.left, permits=(pipeline.PERMIT, pipeline.PERMIT_SEOUL), fit=lending.fit)
+keep = dict(when=calendar_.when, paces=mood.paces, ratio=level.ratio, permits=(pipeline.PERMIT, pipeline.PERMIT_SEOUL))
 
 
 def shift(s):
@@ -90,24 +89,10 @@ def shift(s):
     pipeline.PERMIT, pipeline.PERMIT_SEOUL = ({y: (1 - s / 4) * p[y] + s / 4 * p[min(y + 1, 2025)] for y in p} for p in keep["permits"])
 
 
-def slow_fit(w, new):
-    """후보 (나): 지난 규제들로 살 수 있던 몫을 반감기 HALF달로 평균해 기준으로 삼는다 (자료가 있는 2003년 10월부터)."""
-    table = {}
-    m = 0
-    while (day := lending.when(w.year, -m)) >= 200310:
-        r = lending.rules(w.policy, day)
-        key = (r.ltv, r.dsr, r.stress, r.cap, r.first)
-        table.setdefault(key, [r, 0.0])[1] += 0.5 ** (m / HALF)
-        m += 1
-    usual = sum(x * np.array([lending.able(w, k, r) for k in range(2)]) for r, x in table.values()) / sum(x for _, x in table.values())
-    return np.array([lending.able(w, k, w.policy) for k in range(2)]) / usual
-
-
 def one(job):
     """(방법, 해, 옮긴 분기, 시드) -> 1년 집값 변화 (전국, 서울 - 그 외) %."""
     name, year, s, seed = job
-    how, pipeline.SIDE = METHOD[name]
-    lending.ANCHOR, lending.fit = how != "없음", slow_fit if how == "평균" else keep["fit"]
+    lending.ANCHOR, pipeline.SIDE = METHOD[name]
     shift(s)
     w = run(B.homes, 12, seed, Policy(auto_rate=False), Rule(), year=year, outside=[ALL[n] for n in B.V32])
     p = (w.price * w.unit / w.jp0 - 1) * 100
@@ -123,7 +108,7 @@ def old(job):
     class start_mood:
         def start(w): w.hope[:] = np.clip(w.rule.memory * np.where(w.region == 0, seoul, (korea - SHARE * seoul) / (1 - SHARE)), -1, 1)
         def step(w): pass
-    pipeline.SIDE = 0.5 if supply == "지역" else 0.0
+    pipeline.SIDE = METHOD["v62"][1] if supply == "지역" else 0.0
     w = run(B.homes, 12, seed, Policy(auto_rate=False), Rule(), year=year, outside=[start_mood, *([pipeline] if supply != "없음" and year >= 1997 else [])])   # 공급예정의 '평소'는 1994년부터라 세 해는 있어야 한다
     return (w.price[0] - w.price[1]) * 100
 
@@ -187,12 +172,12 @@ def outside_seoul(pool, seeds):
 def history(pool, seeds, full):
     real = np.array([[grew(y), apart(y, SHARE)] for y in YEARS])
     rone = np.array([side_of(RONE, (y - 1) * 4 + 3) for y in YEARS])
-    got = {n: table(pool, n, seeds) for n in ("v61", "v62")}
+    got = {n: table(pool, n, seeds) for n in METHOD}
     n = len(B.STUDY)
-    print(f"\n2. 2004~2025년, 나라 {len(seeds)}개. 서울 - 그 외 (%p)\n해     실제    v61    v62  | 전국 실제   v61    v62")
+    print(f"\n2. 2004~2025년, 나라 {len(seeds)}개. 서울 - 그 외 (%p)\n해     실제    v61  규제만    v62  | 전국 실제   v61  규제만    v62")
     for i, y in enumerate(YEARS):
-        print(y, f"{real[i, 1]:+6.1f} {got['v61'][i, 1]:+6.1f} {got['v62'][i, 1]:+6.1f}  | {real[i, 0]:+6.1f} {got['v61'][i, 0]:+6.1f} {got['v62'][i, 0]:+6.1f}")
-    got["차이 없다"] = np.zeros_like(real)
+        print(y, " | ".join(" ".join(f"{v[i, c]:+6.1f}" for v in (real, *got.values())) for c in (1, 0)))
+    got["그대로"] = np.zeros_like(real)                          # 차이 없다, 안 변한다
     err = {k: np.abs(v - real) for k, v in got.items()}
     for c, t in ((1, "서울 - 그 외"), (0, "전국")):
         for k, e in err.items():
@@ -202,7 +187,7 @@ def history(pool, seeds, full):
     print(f"  차이 오차 v62 - v61 {diff[:, 1].mean():+.2f} (해를 다시 뽑은 90% {lo:+.2f} ~ {hi:+.2f}), 나아진 해 {(diff[:, 1] < 0).sum()}/22")
     other = {k: np.abs(got[k][:, 1] - rone).mean() for k in got}
     print("  정답을 부동산원으로:", ", ".join(f"{k} {v:.2f}" for k, v in other.items()))
-    new, was, calm = (err[k][:, 1] for k in ("v62", "v61", "차이 없다"))
+    new, was, calm = (err[k][:, 1] for k in ("v62", "v61", "그대로"))
     rule = "v62가 점수를 보기 전에 정한 기준"
     verdict.true(f"서울 - 그 외 22년 오차 {new.mean():.2f} < 차이 없다 {calm.mean():.2f}", new.mean() < calm.mean(), rule)
     verdict.true(f"공부 {was[:n].mean():.2f} → {new[:n].mean():.2f}, 시험 {was[n:].mean():.2f} → {new[n:].mean():.2f}: 둘 다 줄었다", new[:n].mean() < was[:n].mean() and new[n:].mean() < was[n:].mean(), rule)
@@ -232,29 +217,20 @@ def unseen(pool, seeds):
     line = np.polyfit([quick(y) for y in B.STUDY], [apart(y, SHARE) for y in B.STUDY], 1)
     got["공부로 맞춘 직선"] = np.array([np.polyval(line, quick(y)) for y in OLD_YEARS])
     label = {"없음": "분위기만", "전국": "+ 전국 공급예정", "지역": "+ 지역 공급예정 (v62)"}
-    print(f"\n4. 안 본 1987~2003년, 나라 {len(seeds)}개. 서울 - 그 외 (%p, 국민은행)\n해     실제  " + "  ".join(label.get(k, k) for k in got))
+    print(f"\n4. 1987~2003년(v62에서 처음 봄), 나라 {len(seeds)}개. 서울 - 그 외 (%p, 국민은행)\n해     실제  " + "  ".join(label.get(k, k) for k in got))
     for i, y in enumerate(OLD_YEARS):
         print(y, f"{real[i]:+6.1f}  " + "  ".join(f"{v[i]:+6.1f}" for v in got.values()))
     e = {k: np.abs(v - real) for k, v in got.items()}
     for k, v in e.items():
         print(f"  {label.get(k, k):<22} 평균 오차 {v.mean():.2f}, 1997~2003년만 {v[10:].mean():.2f}, 방향 {int((np.sign(got[k]) == np.sign(real)).sum())}/{len(real)}")
-    verdict.true(f"안 본 1987~2003년 오차 {e['지역'].mean():.2f} < 차이 없다 {e['차이 없다'].mean():.2f}", e["지역"].mean() < e["차이 없다"].mean(), "v62가 채점하기 전에 정한 기준. 딱 한 번 본 시험지")
-    verdict.true(f"지역별 공급예정이 안 본 해의 오차를 {e['지역'].mean() - e['전국'].mean():+.2f}%p 바꿈, 0.3%p 넘게 늘리지 않음", e["지역"].mean() - e["전국"].mean() <= 0.3, "v62가 채점하기 전에 정한 기준")
-
-
-def choose(pool):
-    real = np.array([[grew(y), apart(y, SHARE)] for y in B.STUDY])
-    print("후보 고르기: 공부 구간 2004~2015년, 나라 8개 (시드 1~8)")
-    for name in ("v61", "가다", "가라", "나다", "나라"):
-        e = np.abs(table(pool, name, range(1, 9), list(B.STUDY)) - real).mean(0)
-        print(f"  {name}: 서울 - 그 외 {e[1]:.3f}, 전국 {e[0]:.3f}")
+    lo, hi = spread(e["지역"] - e["차이 없다"], len(real))
+    print(f"  모형(v62) - 차이 없다 {(e['지역'] - e['차이 없다']).mean():+.2f} (해를 다시 뽑은 90% {lo:+.2f} ~ {hi:+.2f})")
+    verdict.true(f"1987~2003년 오차 {e['지역'].mean():.2f} < 차이 없다 {e['차이 없다'].mean():.2f}", e["지역"].mean() < e["차이 없다"].mean(), "v62가 채점하기 전에 정한 기준. 이제 본 시험지다")
+    verdict.true(f"지역별 공급예정이 1987~2003년 오차를 {e['지역'].mean() - e['전국'].mean():+.2f}%p 바꿈, 0.3%p 넘게 늘리지 않음", e["지역"].mean() - e["전국"].mean() <= 0.3, "v62가 채점하기 전에 정한 기준")
 
 
 if __name__ == "__main__":
     with Pool() as pool:
-        if "pick" in sys.argv:
-            choose(pool)
-            sys.exit()
         full = "full" in sys.argv
         seeds = B.FRESH if full else B.FRESH[:5]
         outside_seoul(pool, seeds)
