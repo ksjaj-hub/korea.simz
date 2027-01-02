@@ -1,7 +1,7 @@
 """v64 확인: 근거가 약하던 숫자를 연구·통계로 바꾼 것이 그 자료와 맞는가, 그리고 숫자로는 못 고친 약점. 실행: python3 weak_check.py (코어 4개로 약 10초)
 
 바꾼 숫자(Policy.numbers="v60"이면 모두 옛 값): Rule.spread .8 → .6, Rule.richer .05 → .02, money.DEPOSIT 1/6 → 1/3과 DEP_PASS .66, foreign.SPEND_IN .4 → .32,
-estate.TURN .5 → .55, dividend.MPC_DIV .2 → .39, education.LABEL .3 → .45, deal의 처음 집 산 값(해마다 똑같이 → 실거래가지수의 실제 길. 그래서 맞춤 숫자 LOCK과 R0도 다시 잼),
+estate.TURN .5 → .55, foreign.TAX_F .15 → .125, dividend.MPC_DIV .2 → .39, education.LABEL .3 → .45, deal의 처음 집 산 값(해마다 똑같이 → 실거래가지수의 실제 길. 그래서 맞춤 숫자 LOCK과 R0도 다시 잼),
 education.spread(지수분포 → 감마분포 모양 2). 값은 그대로 두고 근거만 찾은 숫자는 docs/model_spec.md 6장의 'v64' 줄에 있다.
 
 과거 자료 시험을 돌리기 전에 정한 기준 (2027-01-02)
