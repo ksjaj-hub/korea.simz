@@ -2,6 +2,7 @@
 실행: python3 longrun_check.py"""
 import numpy as np
 import longrun as L
+import verdict
 
 
 def table():
@@ -13,6 +14,8 @@ def table():
     print("해    인구(만)        출생(천)      사망(천)      0~14세(만)   15~64세(만)    65세+(만)     [모형/통계청]")
     for y in (2025, 2030, 2040, 2050, 2060, 2072):
         i, comp, a = y - L.START, d["comp"][y], pop[y - L.START].sum(axis=0)
+        verdict.near(f"{y}년 인구 (만)", a.sum() / 1e4, comp[0] / 10, 0.01, "통계청 장래인구추계(중위). 1%는 v59가 정함")
+        verdict.near(f"{y}년 65세 이상 (만)", a[65:].sum() / 1e4, P[y][3] / 1e4, 0.02, "통계청 장래인구추계(중위). 2%는 v59가 정함")
         print(f"{y}  {a.sum()/1e4:5.0f}/{comp[0]/10:5.0f}   {pp['births'][i]/1e3:4.0f}/{comp[1]:4.0f}    {pp['deaths'][i]/1e3:4.0f}/{comp[2]:4.0f}"
               f"    {a[:15].sum()/1e4:4.0f}/{P[y][1]/1e4:4.0f}    {a[15:65].sum()/1e4:5.0f}/{P[y][2]/1e4:5.0f}    {a[65:].sum()/1e4:5.0f}/{P[y][3]/1e4:5.0f}")
 
@@ -24,6 +27,11 @@ def nps():
     deficit = next(y for y, g, c, s in zip(r["year"], gain, r["contrib"], sp) if y > 2025 and c + g < s)
     print(f"\n국민연금: 2030년 보험료 {r['contrib'][5]:.1f}조(예산정책처 92.0) 급여 {r['spend'][5]:.1f}조(81.9) | 적자 전환 {deficit}(2050) "
           f"| 기금 정점 {r['peak']}(2049) | 소진 {r['empty']}(2069) | 2060년 부과방식 비용률 {r['cost'][35]:.1f}%")
+    office = "국회예산정책처"
+    verdict.within("국민연금 적자가 시작되는 해", deficit, 2049, 2051, f"{office} 2050")
+    verdict.within("국민연금 기금이 바닥나는 해", r["empty"], 2068, 2070, f"{office} 2069")
+    verdict.near("국민연금 2030년 보험료 (조)", r["contrib"][5], 92.0, 0.05, f"{office} 92.0")
+    verdict.near("국민연금 2030년 급여 (조)", r["spend"][5], 81.9, 0.05, f"{office} 81.9 (맞춤)")
 
 
 def policy():
@@ -41,3 +49,4 @@ if __name__ == "__main__":
     table()
     nps()
     policy()
+    verdict.done()

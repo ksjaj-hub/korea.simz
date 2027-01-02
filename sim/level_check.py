@@ -19,6 +19,7 @@ import csv, os, sys
 from multiprocessing import Pool
 import numpy as np
 import backtest as B
+import verdict
 from base import Policy, Rule
 from korea import run
 from variables import ALL, income, level
@@ -76,11 +77,6 @@ def average(pool, f, cases, seeds):
     return [np.mean(got[i * len(seeds):(i + 1) * len(seeds)], 0) for i in range(len(cases))]
 
 
-def verdict(name, ok):
-    print(f"  => {name}: {'합격' if ok else '불합격'}\n", flush=True)
-    return ok
-
-
 def test1(pool, seeds):
     years, src = [*B.STUDY, *B.EXAM], ("GDP", "가계")
     got = {s: np.array(average(pool, one, [(s, y) for y in years], seeds)) for s in src}
@@ -98,7 +94,8 @@ def test1(pool, seeds):
     draw = np.random.default_rng(0).integers(0, len(years), (10000, len(years)))
     lo, hi = np.quantile(diff[:, 0][draw].mean(1), (0.05, 0.95))
     print(f"  전국 오차 차이(가계 - GDP) {diff[:, 0].mean():+.3f}, 해를 다시 뽑은 90% 범위 {lo:+.2f} ~ {hi:+.2f}, 나아진 해 {(diff[:, 0] < 0).sum()}/22")
-    return verdict("2004~2025년에 더 나빠지지 않음", bool((diff.mean(0) <= WORSE).all()))
+    for k, t in enumerate(("전국", "서울 - 그 외")):
+        verdict.true(f"2004~2025년 {t} 오차가 GDP를 쓸 때보다 {diff[:, k].mean():+.2f}%p, {WORSE}%p 넘게 늘지 않음", diff[:, k].mean() <= WORSE, "v58이 채점하기 전에 정한 기준")
 
 
 def test2(pool, seeds):
@@ -114,7 +111,7 @@ def test2(pool, seeds):
     print(f"  평균 오차 GDP {e['GDP']:.2f}, 가계 {e['가계']:.2f}, 안 변한다 {still:.2f}")
     if min(e.values()) > still:
         print("  둘 다 '안 변한다'보다 못하다. 합격이어도 어느 소득이 나은지 말해 주지 못한다")
-    return verdict("안 본 1990~2003년에 더 나빠지지 않음", bool(e["가계"] - e["GDP"] <= WORSE))
+    verdict.true(f"안 본 1990~2003년 오차가 GDP를 쓸 때보다 {e['가계'] - e['GDP']:+.2f}%p, {WORSE}%p 넘게 늘지 않음", e["가계"] - e["GDP"] <= WORSE, "v58이 채점하기 전에 정한 기준")
 
 
 def test3(pool, seeds):
@@ -131,12 +128,13 @@ def test3(pool, seeds):
     for k, v in zip(cases, got):
         print(f"  {k:<32} {v:+.2f}")
     print(f"  GDP 증가율만 바꿨을 때 움직인 폭: 전 {got[1] - got[0]:+.2f}, 지금 {got[3] - got[2]:+.2f}")
-    return verdict("반도체 값에 부푼 GDP에 안 흔들림", abs(got[3] - got[2]) <= MOVE)
+    verdict.true(f"GDP 전망만 바꾸면 2027년 예측이 {got[3] - got[2]:+.2f}%p, {MOVE}%p 넘게 움직이지 않음", abs(got[3] - got[2]) <= MOVE, "v58이 채점하기 전에 정한 기준")
 
 
 if __name__ == "__main__":
     seeds = B.FRESH if "full" in sys.argv else B.FRESH[:5]
     pick = [a for a in sys.argv[1:] if a != "full"] or ["1", "2", "3"]
     with Pool() as pool:
-        ok = [{"1": test1, "2": test2, "3": test3}[k](pool, seeds) for k in pick]
-    sys.exit(0 if all(ok) else 1)
+        for k in pick:
+            {"1": test1, "2": test2, "3": test3}[k](pool, seeds)
+    verdict.done()

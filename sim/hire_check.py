@@ -1,5 +1,5 @@
 """company.HIRE 확인(v55): 경기가 좋을 때 일자리가 얼마나 느는지 실제 자료로 재고, 안 쓴 자료로 시험하고, 엔진이 좋은 일과 나쁜 일에 얼마나 다르게 반응하는지 본다.
-실행: python3 hire_check.py        (코어 4개로 약 30초). 끝에 합격 판정이 있고, 하나라도 어긋나면 멈춘다.
+실행: python3 hire_check.py        (코어 4개로 약 30초). 끝에 합격 판정이 있다(verdict.py).
 
 1. 재기: 실제 GDP와 취업자 수가 지난 5년을 곧게 이은 선에서 몇 % 벗어났나(macro_backtest.off_trend). 취업자가 분기마다 정해진 몫(LAG)만큼 천천히 따라간다고 보고,
    GDP가 많을 때와 적을 때를 나눠 GDP 1%에 취업자 몇 %인지 잰다. 공부는 2015년까지이고 외환위기 앞뒤(1997년 4분기~2002년)는 뺐다: 그때는 되돌아오는 몫이 섞인다.
@@ -11,7 +11,7 @@
 """
 from multiprocessing import Pool
 import numpy as np
-import company, industry, korea, self_emp
+import company, industry, korea, self_emp, verdict
 from base import Policy, load
 from macro_backtest import LONG, again, off_trend, read, rmse
 from invest_check import CONS, level
@@ -106,12 +106,11 @@ if __name__ == "__main__":
     print("      기준 세계 24달째 (생산, 소비, 일자리, 실업률): " + ", ".join(f"{t} {np.round(got[k, 0, 23, :4], 2).tolist()}" for k, t in enumerate(("v54", *WIDTH))))
 
     up, down = ratio(d[2, 0, 11]), ratio(d[2, 1, 11])
-    print("\n4. 합격 판정")
-    for ok, text in ((SPAN[0] <= company.HIRE <= SPAN[1], f"HIRE {company.HIRE}이 공부 자료의 우연 폭 {SPAN[0]:.2f}~{SPAN[1]:.2f} 안"),
-                     (miss["취업자 수", "2016년~ 모두"][2] < miss["취업자 수", "2016년~ 모두"][0], "안 본 때 전체의 취업자 오차가 규칙이 없을 때보다 작음"),
-                     (0.2 <= up <= 0.75, f"세계 수요가 늘 때 엔진의 일자리/생산 {up:.2f}가 0.2~0.75 안 (v54 {ratio(d[0, 0, 11]):.2f})"),
-                     (ratio(d[2, 2, 11]) < up, f"반도체 호황의 일자리/생산 {ratio(d[2, 2, 11]):.2f}가 세계 호황 {up:.2f}보다 작음"),
-                     (abs(got[2, 0, 23, 3] - got[0, 0, 23, 3]) < 0.05, "기준 세계의 실업률이 v54에서 0.05%p 안")):
-        print("      " + ("합격: " if ok else "불합격: ") + text)
-        assert ok, text
     print(f"      참고: 나쁜 쪽 비율은 {down:.2f}로 자료({DOWN:.2f})보다 크다. 실업률로 맞춘 Rule.okun이 만든 것이고 v55는 안 고쳤다(docs/model_spec.md)")
+    verdict.within("매출이 1% 많을 때 늘리는 자리 (company.HIRE, %)", company.HIRE, *SPAN, "1995~2015년 GDP와 취업자 수의 우연 폭 90%")
+    plain, _, rule = miss["취업자 수", "2016년~ 모두"]
+    verdict.true(f"안 본 때(2016년~)의 취업자: 오차 {rule:.2f} < 규칙 없음 {plain:.2f}", rule < plain, "OECD 취업자 수. 규칙이 없을 때보다는 나아야 한다")
+    verdict.within(f"세계 수요가 늘 때 일자리/생산 (v54 {ratio(d[0, 0, 11]):.2f})", up, 0.2, 0.75, "규칙의 폭 0~0.75 안에서, 0.2 아래면 규칙이 없는 것과 같다 (v55가 정함)")
+    verdict.true(f"반도체 호황의 일자리/생산 {ratio(d[2, 2, 11]):.2f} < 세계 호황 {up:.2f}", ratio(d[2, 2, 11]) < up, "국회예산정책처 취업유발계수: 반도체 10억원에 1.5명, 제조업 4.7명")
+    verdict.within("기준 세계의 실업률이 v54에서 달라진 폭 (%p)", got[2, 0, 23, 3] - got[0, 0, 23, 3], -0.05, 0.05, "평소에는 매출이 평소 그대로라 규칙이 거의 안 움직여야 한다 (v55가 정함)")
+    verdict.done()

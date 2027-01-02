@@ -8,6 +8,7 @@ from base import Policy, load
 from korea import run
 import lab
 import seasonal as S
+import verdict
 
 homes = load()
 
@@ -34,7 +35,13 @@ if __name__ == "__main__":
           f" = 농림어업 취업자의 {base_in * S.MONTHS / 12 / 1366000:.1%}. 농어가가 원하는 입국 {S.CAP:,.0f}명이 천장")
     print("\n24개월 뒤, 기준 세계와의 차이 (시드 10개 평균)")
     print(f"{'배정(천 명)':<12}{'일손(만)':>9}{'농산물값(%)':>11}{'GDP(%)':>9}{'물가(%p)':>9}{'실업(%p)':>9}{'소비(%p)':>9}{'살림(조)':>9}{'1분위소비%':>11}{'5분위소비%':>11}")
+    got = {}
     cases = (0, 60, 90, 130, 150, 200)
     with Pool() as pool:
         for e8, m in zip(cases, pool.map(pair, cases)):
             print(f"{e8:<12}" + "".join(f"{v:>+10.3f}" for v in m))
+            got[e8] = m
+    verdict.true("배정을 줄이면 농산물 값이 오르고, 많이 줄일수록 더 오름", got[0][1] > got[60][1] > got[90][1] > 0, "일손이 줄면 거두는 양이 준다")
+    verdict.true("천장을 넘는 배정은 효과가 같음", np.allclose(got[130], got[200]), "농어가가 원하는 사람보다 많이는 안 들어온다")
+    verdict.within("계절근로 / 농림어업 취업자 (%)", base_in * S.MONTHS / 12 / 1366000 * 100, 0, 5, "농림어업 취업자 136.6만 (크기 확인)")
+    verdict.done()

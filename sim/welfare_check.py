@@ -3,6 +3,7 @@
 import numpy as np
 from base import load
 from korea import build
+import verdict
 import welfare
 
 # (이름, 모형에서 셀 것, 실제 수급자(만), 실제 1년 지출(조), 출처)
@@ -55,5 +56,18 @@ if __name__ == "__main__":
     disposable = market + (w.grant0 + w.other) * 12 - w.tax_rate * market
     for name, y in (("시장소득", market + 0 * size), ("처분가능소득", disposable)):
         r, pov = spread(eq(y), size)
-        print(f"{name}: 지니 {gini(eq(y), size):.3f}, 5분위 배율 {r:.2f}, 상대적 빈곤율 {pov:.1f}%")
+        g = gini(eq(y), size)
+        print(f"{name}: 지니 {g:.3f}, 5분위 배율 {r:.2f}, 상대적 빈곤율 {pov:.1f}%")
     print("실제(2026 가계금융복지조사, 2025년 소득): 시장 지니 0.412·배율 12.48, 처분 지니 0.327·배율 5.80·빈곤율 15.2%")
+    why = {"credit": "받는 집이 25% 적다. 총액을 맞췄으니 한 집이 받는 돈이 그만큼 많다"}
+    for name, k, n, m, src in REAL:
+        if n and k != "top0":
+            verdict.near(f"{name} 받는 수 (만)", people[k] * s, n, 0.15, src.split(". ")[0], known=why.get(k))
+        if m and k != "top0":
+            verdict.near(f"{name} 1년 지출 (조)", money[k] * 12 * s * 1e-4, m, 0.15, src.split(". ")[0])
+    verdict.within("생계급여 받을 자격 (만 가구)", people["top0"] * s, 133.8, 133.8 * 1.5, "받는 133.8만 가구보다 많아야 한다 (자격이 있는데 안 받는 집). 1.5배는 v59가 정함")
+    real = "2026년 가계금융복지조사 (2025년 소득)"
+    verdict.within("처분가능소득 지니", g, 0.307, 0.347, f"{real} 0.327 ± 0.02")
+    verdict.near("처분가능소득 5분위 배율", r, 5.80, 0.15, f"{real} 5.80")
+    verdict.within("상대적 빈곤율 (%)", pov, 13.2, 17.2, f"{real} 15.2 ± 2")
+    verdict.done()

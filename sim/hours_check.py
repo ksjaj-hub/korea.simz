@@ -13,6 +13,7 @@
 """
 import numpy as np
 import labor
+import verdict
 from elast_check import APPLY, BELOW, STUDIES
 
 LOW = 0.56                                                       # 최저임금이 오를 때 시급이 오르는 사람의 임금 / 평균 임금 (elast_check.py 맨 아래와 같은 값)
@@ -44,3 +45,8 @@ if __name__ == "__main__":
           f"둘을 한꺼번에 잰 연구 5편의 가운데 값 {total:.2f} (0.33~1.74)")
     print(f"조심: ELAST의 연구 10편 가운데 Lee·Park 2026은 근로시간까지 친 고용이라 조금 겹친다. 그 하나를 빼면 가운데 값 "
           f"{np.median([s[2] for s in STUDIES if s[0] != 'Lee·Park 2026']):.2f}. 합을 {total:.2f}에 맞추면 HOURLOSS는 {LOW * (total - labor.ELAST):.2f}")
+    work = labor.ELAST + labor.HOURLOSS / LOW
+    both = [s[4] for s in STUDIES if s[4] is not None]
+    verdict.within("labor.HOURLOSS", labor.HOURLOSS, 0, max(x), f"한국 연구 {len(x)}편과 영향 없음 {len(NONE)}개의 폭")
+    verdict.within("인건비 1%에 주는 일의 양 (%)", work, min(both), max(both), f"사람과 시간을 한꺼번에 잰 연구 {len(both)}편의 폭")
+    verdict.done()

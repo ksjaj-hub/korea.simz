@@ -1,8 +1,8 @@
 """정책 실험실: 화면(web/index.html)이 브라우저 안에서 돌리는 바로 그 코드다(Pyodide). 화면은 정책 세계만 계산하고,
-기준 세계는 미리 계산해 둔 web/base_worlds.json을 쓴다(python3 lab.py base로 다시 만든다). web/test.js가 둘이 같은지 확인한다.
+기준 세계는 미리 계산해 둔 web/base_worlds.json과 base_draws.json을 쓴다(python3 lab.py base로 다시 만든다). web/test.js가 둘이 같은지 확인한다.
 
 정책을 바꾼 나라와 바꾸지 않은 나라(기준 세계)를 같은 시드로 짝지어 24개월 돌리고,
-시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다.
+시드 30개의 중앙값과 80% 범위(10~90번째 백분위)를 낸다. 답의 폭(wide, v59)은 규칙 숫자까지 새로 뽑은 세계 30쌍의 80% 범위까지 덮는다(bands.py).
 
 실행: python3 lab.py rate=2.25 ltv=0.4 dsr=0.5 coupon=20 auto=1 scenario=worry   (scenario: none, worry, export, won, chip, export_up, chip_up, boom, crash, oil_up, oil_down, grain_up, metal_up)
       python3 lab.py tax_shift=0.01 budget=spend   basic=40 child=20 aid=25 aid_who=low70 min_wage=1.07
@@ -30,7 +30,7 @@ from dataclasses import replace
 import numpy as np
 from base import load
 from korea import build, crowd, retax, step
-import commodity, estate, industry, law, oil, seasonal, stocks
+import bands, commodity, estate, industry, law, oil, seasonal, stocks
 
 # 기준 세계의 정책 = 2027년 제도 (v56). 금액(min_wage, basic, child)은 2027년 원화이고, world()가 모형의 돈(2026년 12월 돈)으로 바꾼다
 BASE = dict(law="2027", rate=3.25, ltv=0.40, dsr=0.40, coupon=0.0, tax_shift=0.0, pension=0.10, basic=35.91, child=10.0, aid=0.0, aid_who="all", min_wage=1.07, vat=0.10, corp=0.0,
@@ -62,8 +62,12 @@ def policy(p, c):
                    edu_credit=c["edu_credit"], edu_voucher=c["edu_voucher"], edu_who=c["edu_who"], ctax=c["ctax"], ets_x=c["ets"], auction=c["auction"], cback=c["cback"])
 
 
-def world(homes, seed, c, months=24, rule=None):
-    """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다. rule은 민감도 분석이 흔드는 행동 규칙."""
+def world(homes, seed, c, months=24, rule=None, draw=None):
+    """정책 c로 나라 하나를 24개월 돌린다. 정책은 첫 달을 시작하기 전에 바꾼다. rule은 민감도 분석이 흔드는 행동 규칙,
+    draw는 규칙 숫자의 몇 번째 뽑기로 돌릴지(v59, bands.py). 비우면 지금 값 그대로다."""
+    if draw is not None:
+        with bands.moved(bands.draw(draw)) as moved:
+            return world(homes, seed, c, months, moved)
     c = settle(c)
     w = build(homes, seed, None, rule, None)
     if not c["auto"]:
@@ -127,18 +131,49 @@ def summarize(base, pol):
     return out
 
 
-def experiment(homes, c, seeds=SEEDS, months=24):
+def widen(out, base, pol):
+    """답의 폭(v59): out은 시드만 바꾼 summarize 결과, base와 pol은 시드와 규칙 숫자를 같이 새로 뽑은 세계(world의 draw).
+    out["wide"]에 [아래, 중앙값, 위]를 담는다. 중앙값은 지금 숫자의 답 그대로이고, 아래와 위는 두 80% 범위를 모두 덮는다."""
+    far = summarize(base, pol)
+    cover = lambda a, b: [min(a[0], b[0]), a[1], max(a[2], b[2])]
+    out["wide"] = {"series": {k: [cover(a, b) for a, b in zip(out["series"][k]["diff"], far["series"][k]["diff"])] for k in SERIES},
+                   "groups": {g: [{k: cover(a[k], b[k]) for k in ("spend", "worth")} for a, b in zip(rows, far["groups"][g])] for g, rows in out["groups"].items()},
+                   **{k: [cover(a, b) for a, b in zip(out[k], far[k])] for k in ("foreign", "seasonal")}}
+    return out
+
+
+def needs(c, seeds, months, wide):
+    """실험 하나에 필요한 세계들(world의 인자): 기준과 정책, wide면 규칙 숫자까지 새로 뽑은 기준과 정책도. 뽑기 k는 시드 k와 짝이다 (v59)."""
     c = full(c)
     base = {**c, **{k: BASE[k] for k in POLICIES}}
-    return summarize([world(homes, s, base, months) for s in seeds], [world(homes, s, c, months) for s in seeds])
+    groups = [[(s, None) for s in seeds]] + [[(k, k) for k in range(1, bands.DRAWS + 1)]] * wide
+    return [[(s, x, months, None, draw) for s, draw in g] for g in groups for x in (base, c)]
 
 
-def base_worlds(homes, seeds=range(1, 101)):
-    """화면이 쓸 기준 세계: (상황, 자동 조정) 네 가지 × 시드 100개. 엔진을 바꾸면 다시 만든다."""
+def gather(got):
+    return widen(summarize(*got[:2]), *got[2:]) if got[2:] else summarize(*got)
+
+
+def experiment(homes, c, seeds=SEEDS, months=24, wide=False):
+    return gather([[world(homes, *x) for x in g] for g in needs(c, seeds, months, wide)])
+
+
+def experiments(homes, jobs):
+    """실험 여러 개를 코어에 나눠 돌린다. 여러 실험이 같이 쓰는 세계는 한 번만 돌린다. 결과는 experiment와 같다."""
+    from multiprocessing import Pool
+    plans, key = [needs(j["c"], range(1, j["seeds"] + 1), j["months"], j.get("wide", False)) for j in jobs], lambda x: json.dumps(x, sort_keys=True)
+    todo = {key(x): x for p in plans for g in p for x in g}
+    with Pool() as pool:
+        done = dict(zip(todo, pool.starmap(world, [(homes, *x) for x in todo.values()], chunksize=4)))
+    return [gather([[done[key(x)] for x in g] for g in p]) for p in plans]
+
+
+def base_worlds(homes, seeds=range(1, 101), draws=False):
+    """화면이 쓸 기준 세계: (상황, 자동 조정) 22가지 × 시드 100개. draws면 규칙 숫자도 시드와 같은 번호로 새로 뽑는다(v59). 엔진을 바꾸면 다시 만든다."""
     from multiprocessing import Pool
     keys = [(s, a) for s in ("none", "worry", "export", "won", "chip", "export_up", "chip_up", "boom", "crash", "oil_up", "oil_down", "grain_up", "metal_up") for a in (True, False)]
     with Pool() as pool:
-        runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}) for s, a in keys for seed in seeds])
+        runs = pool.starmap(world, [(homes, seed, {**BASE, "scenario": s, "auto": a}, 24, None, seed if draws else None) for s, a in keys for seed in seeds])
     n = len(seeds)
     return {f"{s}|{str(a).lower()}": runs[i * n:(i + 1) * n] for i, (s, a) in enumerate(keys)}
 
@@ -146,6 +181,7 @@ def base_worlds(homes, seeds=range(1, 101)):
 if __name__ == "__main__":
     if sys.argv[1:] == ["base"]:
         json.dump(base_worlds(load()), open("../web/base_worlds.json", "w"), separators=(",", ":"))
+        json.dump(base_worlds(load(), range(1, bands.DRAWS + 1), True), open("../web/base_draws.json", "w"), separators=(",", ":"))
         sys.exit()
     c = {}
     for arg in sys.argv[1:]:
@@ -153,7 +189,6 @@ if __name__ == "__main__":
         c[k] = v if k in ("law", "scenario", "aid_who", "budget", "jongbu", "gap", "wolse", "cgt", "div", "edu_who", "cback") else bool(int(v)) if k == "auto" else float(v)
     if not sys.stdin.isatty() and not c:                 # test.js는 실험 목록을 표준입력으로 준다
         jobs = json.load(sys.stdin)
-        homes = load()
-        print(json.dumps([experiment(homes, j["c"], range(1, j["seeds"] + 1), j["months"]) for j in jobs]))
+        print(json.dumps(experiments(load(), jobs)))
     else:
-        print(json.dumps(experiment(load(), c)))
+        print(json.dumps(experiment(load(), c, wide=True)))

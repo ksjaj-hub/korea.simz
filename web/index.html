@@ -149,6 +149,9 @@
   .ftrack::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
   .ftrack::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: var(--base); border-radius: 2px; }
   .fband { position: absolute; top: 9px; height: 12px; left: var(--lo); width: max(2px, calc(var(--hi) - var(--lo))); background: var(--polA); border-radius: 4px; }
+  .fwide { position: absolute; top: 12px; height: 6px; left: var(--wlo, 50%); width: calc(var(--whi, 50%) - var(--wlo, 50%)); background: var(--polA); border-radius: 3px; transition: left .5s, width .5s; }
+  .frow.unsure .fdot { background: var(--surface); box-shadow: inset 0 0 0 3px var(--pol), 0 0 0 2px var(--surface); }
+  .unsure-tag { font-size: 11.5px; color: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
   .fdot { position: absolute; top: 50%; left: var(--md); width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--pol); box-shadow: 0 0 0 2px var(--surface); z-index: 1; }
   .fdot.over { border-radius: 2px; transform: rotate(45deg); }
   .fend { position: absolute; bottom: -6px; font-size: 10px; color: var(--sub); opacity: 0; } .fend.l { left: 0; } .fend.r { right: 0; }
@@ -160,7 +163,7 @@
   .warn { border-left: 3px solid var(--bad); padding: 4px 0 4px 12px; margin: 16px 0 0; font-size: 13px; color: var(--sub); max-width: 70em; } .warn b { color: var(--ink); }
   @media (max-width: 560px) {
     .frow { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 0 6px; }
-    .ftrack { grid-column: 1 / -1; grid-row: 2; height: 26px; } .fband { top: 7px; }
+    .ftrack { grid-column: 1 / -1; grid-row: 2; height: 26px; } .fband { top: 7px; } .fwide { top: 10px; }
     .forkbox { padding: 14px 12px 6px; }
   }
 
@@ -474,14 +477,15 @@
       <div class="changes" id="changed"></div>
       <p class="sub" id="what"></p>
       <div class="zero" id="zero">모든 정책이 기준값이라 기준 세계와의 차이가 시드마다 정확히 0입니다.</div>
-      <div class="forkbox"><div class="fhead"><h3>24개월 뒤 두 세계가 벌어진 정도</h3><span class="sub">가운데 세로줄이 기준 세계예요. 점은 중앙값, 띠는 80% 범위, 양 끝은 '큰 차이'로 보는 크기예요.</span></div><div class="fork" id="fork"></div></div>
+      <div class="forkbox"><div class="fhead"><h3>24개월 뒤 두 세계가 벌어진 정도</h3><span class="sub">가운데 세로줄이 기준 세계예요. 점은 중앙값, 짙은 띠는 운(시드)만 바꾼 80% 범위, 옅은 띠는 규칙 숫자까지 바꾼 답의 폭, 양 끝은 '큰 차이'로 보는 크기예요. 속이 빈 점은 늘지 줄지 확실하지 않다는 뜻이에요.</span></div><div class="fork" id="fork"></div>
+        <p class="sub" id="spread" aria-live="polite"></p></div>
       <p class="warn"><b>예측이 아니라 가정한 규칙에서 나온 결과입니다.</b> 이 모형은 실제 집값을 맞히는 시험(백테스트)에서 "변화 없음"이라는 단순한 답을 확실히 이기지 못했습니다. 정책끼리 비교하는 실험용으로만 쓰고, 투자나 정책 판단의 근거로 쓰지 마세요.</p>
     </div>
     <div class="grid" id="charts"></div>
 
 <section class="card wide" id="who">
     <div class="head"><h2>누가 이득을 보고 손해를 보나</h2><span class="grade D">근거 등급 D</span></div>
-    <p class="sub">24개월 동안 산 양(쓴 돈을 그 집 물가로 나눈 실질 소비, v23부터. 식료품·차 기름·연료비 몫이 분위마다 달라 물가도 다릅니다)의 변화와 24개월 뒤 순자산(현금 + 주식 + 보증금 + 집값 − 빚. 다주택자는 세 놓은 집을 더하고 돌려줄 보증금을 뺌, v46)의 변화. 처음 상태로 나눈 집단이고, 시드별 차이의 중앙값과 [80% 범위]입니다.</p>
+    <p class="sub">24개월 동안 산 양(쓴 돈을 그 집 물가로 나눈 실질 소비, v23부터. 식료품·차 기름·연료비 몫이 분위마다 달라 물가도 다릅니다)의 변화와 24개월 뒤 순자산(현금 + 주식 + 보증금 + 집값 − 빚. 다주택자는 세 놓은 집을 더하고 돌려줄 보증금을 뺌, v46)의 변화. 처음 상태로 나눈 집단이고, 시드별 차이의 중앙값과 [답의 폭]입니다. 답의 폭은 운과 규칙 숫자를 함께 바꾼 80% 범위입니다(v59).</p>
     <div class="tablewrap"><table id="groups"></table></div>
     <p class="limit">한계: 집값이 오를 때 집주인이 더 쓰는 정도는 가정(D)입니다. 시작할 때 집값과 보증금은 2026년 가계금융복지조사에 맞췄지만(v57), 서울과 그 외의 보증금 차이는 부동산원 비율로 나눈 값입니다(B). 쿠폰 소비성향과 품목 몫(가계동향조사)은 1·5분위만 실제 값(A)이고 2~4분위는 둘을 이은 어림입니다. 쓰는 돈(명목)은 분위별 물가와 상관없이 정해집니다(가정). 집을 사고팔 때 말고는 이사가 없어 세입자와 집주인의 차이를 단순하게 봅니다.</p>
   </section>
@@ -535,7 +539,7 @@
       <tr><td>불황 쿠폰</td><td style="white-space:normal;text-align:left">석 달마다 보아 소비가 평소보다 0.5% 넘게 적으면 나옵니다(문턱은 가정 D, v48). 새 소비 비율을 한국은행 이슈노트 제2026-13호(2026-06-10) 값으로 바꿨습니다: 전체 0.20, 하위 20% 0.25, 상위 20% 0.17 (A). 그 밖의 소비 반응은 가정(D)입니다.</td></tr>
     </table></div>
     <ul class="sub">
-      <li>범위는 운(시드)에 따른 범위만 보여줍니다. 규칙 숫자(매개변수)를 바꿨을 때 얼마나 흔들리는지는 sim/sensitivity.py(모리스 방법)로 따로 봤습니다: LTV 효과는 집값 속도, 금리 효과는 금리 반응과 집값 속도, 쿠폰 효과는 소문 규칙에 가장 민감합니다(v12).</li>
+      <li><b>답의 폭(v59)</b>: 규칙 숫자 90여 개를 저마다 그럴듯한 폭 안에서 한꺼번에 새로 뽑고 운도 바꾼 나라 30쌍의 80% 범위입니다. 운만 바꾼 범위보다 훨씬 넓습니다. 연구나 통계가 폭을 준 숫자는 그 폭을, 없는 숫자는 지금 값의 ±50%를 썼습니다(sim/bands.py). 규칙의 생김새가 틀렸거나 모형에 없는 일이 생겨 어긋나는 몫은 <b>들어 있지 않아서</b> 진짜 불확실성은 이보다 큽니다.</li>
       <li>없는 것: 이사·지역 이동, 24개월 실험 안의 인구 변화(인구는 장기 모드에만), 전기·가스 요금, 할당관세 같은 원자재 대책, 원자재 값이 소득 계층마다 다르게 주는 물가 부담, 취약 자영업자와 가게 주인의 취업·창업 이동, 배당소득세·주식 양도세, 외국인 주식 자금, 빚내서 하는 주식 투자, 불황에 은행이 회사 대출과 집 살 때 대출을 줄이는 반응(생활비 대출은 v50, 불황에 줄어드는 투자는 v54에서 넣음).</li>
       <li>자세한 내용: docs/model_spec.md, docs/validation_plan.md</li>
     </ul>
@@ -678,10 +682,10 @@
     if (Math.abs(c.min_wage - Lab.BASE.min_wage) < 1e-9) c.min_wage = Lab.BASE.min_wage;
     if (!c.aid) c.aid_who = Lab.BASE.aid_who;                          // 지원금이 없으면 대상은 상관없다
     if (!c.edu_voucher) c.edu_who = Lab.BASE.edu_who;                  // 교육 바우처도
-    const t0 = performance.now();
+    const t0 = performance.now(); let r = null;
     $("status").textContent = "계산 준비 중 (처음에는 파이썬을 내려받아요)";
     try {
-      const r = await Lab.experiment(c, n, done => { $("prog").style.width = (done / n * 100) + "%"; $("status").textContent = `계산 중 ${done}/${n}`; });
+      r = await Lab.experiment(c, n, done => { $("prog").style.width = (done / n * 100) + "%"; $("status").textContent = `계산 중 ${done}/${n}`; });
       draw(r, c, n);
       lastLab = { c, fiscal: r.series.fiscal.diff.map(d => d[1]) };    // 50년 장기 모드에 이어 붙인다 (v19)
       if ($("carry").checked) goLong(); else longLabels();
@@ -691,8 +695,37 @@
     }
     busy = false; $("go").disabled = false; $("results").removeAttribute("aria-busy");
     if (again) { again = false; return go(user); }
+    if (r) measure(c, r);
     // 휴대폰에서 직접 눌렀으면 결과로 내려간다
     if (user === true && innerWidth < 1024 && $("results").getBoundingClientRect().top > innerHeight * 0.5) $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
+  // 답의 폭(v59): 결과를 먼저 보여주고, 규칙 숫자까지 새로 뽑은 나라 30개를 더 돌려 범위를 넓힌다. 그 사이 새 실험을 누르면 그만둔다
+  async function measure(c, r) {
+    const say = t => { $("spread").textContent = t; };
+    say("규칙 숫자까지 바꿔 보며 답의 폭을 재는 중이에요. 지금 범위는 운(시드)만 바꾼 것이라 실제보다 좁아요.");
+    try {
+      const w = await Lab.widen(c, r, done => say(`규칙 숫자까지 바꿔 보며 답의 폭을 재는 중이에요 (${done}/30). 지금 범위는 운(시드)만 바꾼 것이라 실제보다 좁아요.`));
+      if (!w) return;
+      spread(w);
+      const open = METRICS.filter(m => { const b = w.series[m.k].at(-1); return unsure(b) && Math.max(-b[0], b[2]) > 0.05 * (SCALE[m.k] || 1); }).map(m => m.name.replace(/ \(.*\)/, ""));
+      say(Object.values(w.series).flat(2).every(v => v === 0) ? "" : "답의 폭: 운(시드)과 규칙 숫자를 함께 새로 뽑은 나라 30쌍으로 쟀어요. " + (open.length ? `늘지 줄지 확실하지 않은 것: ${open.join(", ")}.` : "움직임이 큰 것은 모두 방향이 한쪽이에요."));
+    } catch (e) { say("답의 폭을 못 쟀어요: " + e.message + " 지금 범위는 운(시드)만 바꾼 것이라 실제보다 좁아요."); }
+  }
+  const unsure = b => b[0] < 0 && b[2] > 0;
+  function spread(w) {
+    document.querySelectorAll("[data-at]").forEach(el => {
+      const b = el.dataset.at.split(".").reduce((o, k) => o[k], w), d = +el.dataset.d, tag = el.closest("[data-result]")?.querySelector(".unsure-tag");
+      el.textContent = `[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]`; el.dataset.wide = "1";
+      if (tag && el.dataset.main) tag.hidden = !unsure(b);
+    });
+    const top = $("headline").dataset.top;
+    if (top && unsure(w.series[top].at(-1))) $("headline").insertAdjacentHTML("beforeend", ` <span class="nb">다만 방향은</span> <span class="nb">확실하지 않아요.</span>`);
+    for (const m of METRICS) {
+      const row = document.querySelector(`.frow[data-k="${m.k}"]`), b = w.series[m.k].at(-1);
+      row.style.setProperty("--wlo", place(m, b[0]) + "%"); row.style.setProperty("--whi", place(m, b[2]) + "%"); row.classList.toggle("unsure", unsure(b));
+      row.setAttribute("aria-label", row.getAttribute("aria-label") + `, 답의 폭 ${fmt(b[0], 2)}~${fmt(b[2], 2)}${unsure(b) ? ", 방향은 확실하지 않음" : ""}`);
+    }
   }
 
   function chart(s, m) {
@@ -710,6 +743,7 @@
   }
   // 갈림길 그림의 눈금: 이 정도면 '큰 차이'로 보는 크기(끝 = 이 값). 넘으면 끝에 붙고 표시가 바뀐다
   const SCALE = { seoul: 5, rest: 5, jobless: 0.5, fiscal: 30, jeonse: 5, jeonse_share: 1, own: 1, demand: 1, kospi: 10, cpi: 0.5, shop: 5, shut: 1, co2: 2 };
+  const place = (m, v) => 50 + 50 * Math.max(-1, Math.min(1, v / (SCALE[m.k] || 1)));   // 갈림길 그림에서 값의 자리 (%)
   const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const sayName = m => josa(m.name.replace(/ \(.*\)/, ""), "이", "가");
   const sayAmt = (m, v) => Math.abs(v).toFixed(2).replace(/\.?0+$/, "") + (m.unit === "%" ? "%" : m.unit === "조" ? "조원" : "%p");
@@ -730,7 +764,10 @@
     svg.addEventListener("focus", () => show(n - 1));
     svg.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(+(el.dataset.i ?? n - 1) + (e.key === "ArrowLeft" ? -1 : 1)); } });
   }
-  const rng = (b, d = 2, u = "") => `<b class="num ${cls(b[1])}">${fmt(b[1], d)}${u}</b> <span class="sub num">[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]</span>`;
+  // 범위 칸. at은 답의 폭(v59)에서 찾을 자리라, 두 번째 계산이 끝나면 spread가 그 자리에 넓은 범위를 넣는다
+  const span = (b, d, at, main) => `<span class="num" data-at="${at}" data-d="${d}"${main ? ' data-main="1"' : ""}>[${fmt(b[0], d)} ~ ${fmt(b[2], d)}]</span>`;
+  const rng = (b, d, u, at) => `<b class="num ${cls(b[1])}">${fmt(b[1], d)}${u}</b> <span class="sub">${span(b, d, at)}</span>`;
+  const TAG = `<span class="unsure-tag" hidden>방향은 확실하지 않음</span>`;
 
   function draw(r, c, n) {
     const allZero = [...Object.values(r.series).map(s => s.diff), ...["quintile", "tenure"].map(g => r.groups[g].map(x => [x.spend, x.worth]))].flat(4).every(v => v === 0);
@@ -749,15 +786,16 @@
     const top = rows.reduce((a, b) => b.w > a.w ? b : a);
     const what = changed.length ? `「${esc(changed[0])}」${changed.length > 1 ? ` 외 ${changed.length - 1}가지` : ""}` : "";
     const idle = r.foreign && r.foreign[0].every(v => v === 0) && c.e9 > Lab.BASE.e9 && changed.length === 1 + (c.budget !== Lab.BASE.budget);   // 쿼터만 올렸는데 더 오는 사람이 없을 때 (브라우저 numpy와 기준 세계 파일의 끝자리 차이 때문에 allZero로는 못 본다)
+    $("headline").dataset.top = idle || allZero || top.w < 0.05 ? "" : top.m.k;
     $("headline").innerHTML = idle ? `쿼터를 올려도 <span class="nb">회사들이 원하는 외국인 노동자가</span> <span class="nb">(1년 약 5.3만 명) 쿼터보다 적어서</span> <span class="nb">실제로 더 오지 않아요.</span>`
       : allZero ? `아무것도 바꾸지 않으면 <span class="nb">두 한국은</span> <span class="nb">똑같이 흘러가요.</span>`
       : top.w < 0.05 ? `${what} 정책으로는 <span class="nb">24개월 동안</span> <span class="nb">큰 차이가 나지 않아요.</span>`
       : `${what} 정책으로 <span class="nb">24개월 뒤</span> <span class="nb">${sayName(top.m)}</span> <span class="nb">기준 세계보다</span> <span class="nb"><em class="num">${sayAmt(top.m, top.d[1])}</em> ${top.m.k === "fiscal" ? (top.d[1] > 0 ? "나아져요." : "나빠져요.") : top.d[1] > 0 ? "높아요." : "낮아요."}</span>`;
     $("fork").innerHTML = rows.map(({ m, d, w }) => {
-      const sc = SCALE[m.k] || 1, at = v => 50 + 50 * Math.max(-1, Math.min(1, v / sc)), over = Math.abs(d[1]) > sc;
-      return `<a class="frow${w < 0.02 ? " quiet" : ""}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${unit(m)}, 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
+      const sc = SCALE[m.k] || 1, at = v => place(m, v), over = Math.abs(d[1]) > sc;
+      return `<a class="frow${w < 0.02 ? " quiet" : ""}" data-k="${m.k}" href="#r-${m.k}" aria-label="${m.name} 24개월 뒤 차이 ${fmt(d[1], 2)}${unit(m)}, 운만 바꾼 80% 범위 ${fmt(d[0], 2)}~${fmt(d[2], 2)}" style="--lo:${at(d[0])}%;--hi:${at(d[2])}%;--md:${at(d[1])}%">
         <span class="fname">${m.name.replace(/ \(.*\)/, "")}</span>
-        <span class="ftrack" aria-hidden="true"><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
+        <span class="ftrack" aria-hidden="true"><i class="fwide"></i><i class="fband"></i><i class="fdot${over ? " over" : ""}"></i><small class="fend l num">−${sc}</small><small class="fend r num">+${sc}</small></span>
         <b class="fval num">${fmt(d[1], 2)}<small>${unit(m)}</small></b></a>`;
     }).join("");
     document.body.classList.remove("ran"); void document.body.offsetWidth; document.body.classList.add("ran");
@@ -766,32 +804,35 @@
       return `<section class="card rcard" data-result="${m.k}" id="r-${m.k}">
         <div class="head"><h3>${m.name}</h3><span class="grade ${m.grade}" title="${m.why}">근거 ${m.grade}</span></div>
         <p class="note">${m.note}</p>
-        <div class="big"><b class="num ${cls(d24[1])}">${fmt(d24[1], 2)}<small>${u}</small></b><span class="sub">24개월 뒤 차이<br><span class="num">[${fmt(d24[0], 2)} ~ ${fmt(d24[2], 2)}]</span></span></div>
+        <div class="big"><b class="num ${cls(d24[1])}">${fmt(d24[1], 2)}<small>${u}</small></b><span class="sub">24개월 뒤 차이<br>${span(d24, 2, `series.${m.k}.${s.diff.length - 1}`, true)}</span></div>
+        ${TAG}
         <div class="plot" data-k="${m.k}">${chart(s, m)}<div class="tip" hidden></div></div>
-        <div class="legend"><span class="lb">기준 세계</span><span class="lp">정책 세계</span><em>띠 = 80% 범위 · 가로 = 개월</em></div>
-        <p class="diff">12개월 뒤 차이 ${rng(d12, 2, u)}</p>
+        <div class="legend"><span class="lb">기준 세계</span><span class="lp">정책 세계</span><em>띠 = 운만 바꾼 80% 범위 · 가로 = 개월</em></div>
+        <p class="diff">12개월 뒤 차이 ${rng(d12, 2, u, `series.${m.k}.11`)}</p>
         <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> ${m.why}<br><b>한계:</b> ${m.limit}</p></details>
       </section>`;
     }).join("");
     if (r.foreign && (c.e9 !== Lab.BASE.e9 || c.e9_stay !== Lab.BASE.e9_stay)) $("charts").insertAdjacentHTML("beforeend", `<section class="card rcard" data-result="foreign" id="r-foreign">
         <div class="head"><h3>외국인 노동자 (E-9)</h3><span class="grade C" title="쿼터·입국·체류 인원은 고용노동부 자료(A), 회사가 원하는 입국은 2025년 속도(C), 내국인 일자리 효과는 KDI 2025(B), 임금·송금·체류 효과는 가정(D)입니다.">근거 C</span></div>
         <p class="note">2027년 제도(쿼터 7.5만, 체류 4년 10개월)보다 몇 명 더(덜) 일하나. 지금 28.7만 명 중 80%가 제조업, 17%가 농림어업이에요.</p>
-        <div class="big"><b class="num ${cls(r.foreign[0][1])}">${fmt(r.foreign[0][1], 1)}<small>만 명</small></b><span class="sub">24개월 뒤 차이<br><span class="num">[${fmt(r.foreign[0][0], 1)} ~ ${fmt(r.foreign[0][2], 1)}]</span></span></div>
-        <p class="diff">생산(GDP) 차이 ${rng(r.foreign[1], 2, "%")} · 외국인 한 명이 만드는 부가가치로 셈한 공급 쪽 효과예요.</p>
+        <div class="big"><b class="num ${cls(r.foreign[0][1])}">${fmt(r.foreign[0][1], 1)}<small>만 명</small></b><span class="sub">24개월 뒤 차이<br>${span(r.foreign[0], 1, "foreign.0", true)}</span></div>
+        ${TAG}
+        <p class="diff">생산(GDP) 차이 ${rng(r.foreign[1], 2, "%", "foreign.1")} · 외국인 한 명이 만드는 부가가치로 셈한 공급 쪽 효과예요.</p>
         <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> 들어오는 사람 = min(쿼터, 회사가 원하는 사람). 2025년 쿼터 13만에 실제 발급 약 5.3만. 외국인 1%p가 늘면 같은 업종 내국인 일자리 +0.1%(KDI 2025), 저임금 내국인 임금 −0.5%(가정, 연구 범위 −2.2~+0.6%), 임금의 40%를 한국에서 쓰고 나머지는 송금(가정).<br><b>한계:</b> 불법 체류, 계절근로(E-8)·방문취업(H-2), 농산물 값 효과, 회사 이익 효과는 넣지 않았어요.</p></details>
       </section>`);
     if (r.seasonal && c.e8 !== Lab.BASE.e8) $("charts").insertAdjacentHTML("beforeend", `<section class="card rcard" data-result="seasonal" id="r-seasonal">
         <div class="head"><h3>계절근로와 농산물 값</h3><span class="grade D" title="배정·입국·운영률은 농식품부 자료(A), 일손이 줄 때 농산물이 덜 나오는 정도와 값이 오르는 정도는 가정(D)입니다.">근거 D</span></div>
         <p class="note">2027년 배정 11.7만(실제 입국 약 9.9만으로 봄, 한 사람이 5개월 반 머묾)보다 한 해 평균 몇 명 더(덜) 일하고, 국산 농산물 값이 얼마나 바뀌나.</p>
-        <div class="big"><b class="num ${cls(-r.seasonal[1][1])}">${fmt(r.seasonal[1][1], 2)}<small>%</small></b><span class="sub">24개월 뒤 국산 농산물 값<br><span class="num">[${fmt(r.seasonal[1][0], 2)} ~ ${fmt(r.seasonal[1][2], 2)}]</span></span></div>
-        <p class="diff">일손 ${rng(r.seasonal[0], 2, "만 명")} · 소비자물가 ${rng(r.seasonal[3], 3, "%p")} · 생산(GDP) ${rng(r.seasonal[2], 3, "%")}. 식료품을 많이 사는 1분위의 물가가 더 올라요(아래 분위별 소비).</p>
+        <div class="big"><b class="num ${cls(-r.seasonal[1][1])}">${fmt(r.seasonal[1][1], 2)}<small>%</small></b><span class="sub">24개월 뒤 국산 농산물 값<br>${span(r.seasonal[1], 2, "seasonal.1", true)}</span></div>
+        ${TAG}
+        <p class="diff">일손 ${rng(r.seasonal[0], 2, "만 명", "seasonal.0")} · 소비자물가 ${rng(r.seasonal[3], 3, "%p", "seasonal.3")} · 생산(GDP) ${rng(r.seasonal[2], 3, "%", "seasonal.2")}. 식료품을 많이 사는 1분위의 물가가 더 올라요(아래 분위별 소비).</p>
         <details class="more"><summary>근거와 한계 보기</summary><p class="limit"><b>근거:</b> 들어오는 사람 = min(배정 × 84.3%(2025년 운영률), 농어가가 원하는 사람). 농림어업 일손 1%가 줄면 국산 농산물 0.6% 덜 나오고(가정, 계절근로는 채소·과수에 몰려 있음), 1% 덜 나오면 값 +1.5%(가정, 수입이 일부 메움). 식료품 중 국산 농산물 몫 30%(가정).<br><b>한계:</b> 철마다 오가는 것을 고르게 폈어요. 품목(배추·사과 등)별 차이, 날씨, 수입 늘리기 같은 대책, 농가 소득과 농가 빚, 이탈·불법 고용은 넣지 않았어요.</p></details>
       </section>`);
     document.querySelectorAll("#charts .plot").forEach(el => hover(el, r.series[el.dataset.k], METRICS.find(x => x.k === el.dataset.k)));
     const Q = ["1분위 (하위 20%)", "2분위", "3분위", "4분위", "5분위 (상위 20%)"], T = ["자가", "전세", "월세·기타"];
-    const row = (name, g) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%")}</td><td>${rng(g.worth, 0, "만원")}</td></tr>`;
-    $("groups").innerHTML = `<tr><th>소득 5분위</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g)).join("")}
-      <tr><th>점유 형태</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g)).join("")}`;
+    const row = (name, g, at) => `<tr><td>${name} <small>${g.homes.toLocaleString()}집</small></td><td>${rng(g.spend, 2, "%", `groups.${at}.spend`)}</td><td>${rng(g.worth, 0, "만원", `groups.${at}.worth`)}</td></tr>`;
+    $("groups").innerHTML = `<tr><th>소득 5분위</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.quintile.map((g, i) => row(Q[i], g, `quintile.${i}`)).join("")}
+      <tr><th>점유 형태</th><th>실질 소비 (24개월)</th><th>순자산 (집당)</th></tr>${r.groups.tenure.map((g, i) => row(T[i], g, `tenure.${i}`)).join("")}`;
   }
 
   $("go").addEventListener("click", () => go(true));

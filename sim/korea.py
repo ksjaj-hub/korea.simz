@@ -20,6 +20,8 @@ MW_ADJUST = 0.48    # 최저임금이 올라 소득이 는 집이 옮기는 몫 
                     # 한국은 0과 구분이 안 되고 스페인은 0.72, 중국은 1쯤이라 서로 크게 다르다. 셈은 spend_check.py
 HOLD_CUT = 0.25     # 더 낼 보유세 중 덜 쓰는 몫 (v48, B−, 폭 0~0.48). 보유세가 늘어도 고령 가구 소비는 그대로고 저축이 줄었다(송헌재 2024). v45까지 전부(1, D)
 LOST, LOST_V45 = 0.9, 0.8      # 일자리를 잃은 집의 소비 / 평소 (v48, B−, 폭 0.87~0.93). 노동패널에서 실직 뒤 8~11% 준다(장원영 2017). v45까지 0.8 (D)
+RATE_CUT = 0.5      # 기준금리가 올라 더 내는 이자 중 덜 쓰는 몫 (C, 금리 1%p의 소비 효과에 맞춤. v59에서 이름을 붙임)
+SETTLE = 0.03       # 회사가 새 매출을, 가계가 새 실업률을 평소로 여기게 되는 속도 (달마다, D. v59에서 이름을 붙임)
 # 쿠폰 중 새 소비가 되는 몫(한계소비성향), 소득 1~5분위. 한국은행 이슈노트 제2026-13호(2026-06-10): 전체 0.20,
 # 하위 20% 0.25, 상위 20% 0.17. 2~4분위는 원문에 없어 두 끝을 곧게 이은 어림이다.
 MPC = np.array([0.25, 0.23, 0.21, 0.19, 0.17])
@@ -124,13 +126,13 @@ def household(w):
     richer = np.where(w.tenure == OWN, w.rule.richer * (w.price[w.region] - 1), 0)          # 집값이 오르면 조금 더 쓴다
     mood = 1 - np.where(w.worry > 0, w.rule.cut, w.rule.cut / 2) * w.worry + richer
     save = (w.p / w.wn) ** pick(w, 1 - ADJUST, 0.0)              # 물가가 임금보다 더 오르면 그 폭의 ADJUST만큼만 실제로 덜 산다. 나머지는 저축을 줄여 메운다 (v48)
-    want = w.usual * w.wn * save * mood * np.where(w.jobless, pick(w, LOST, LOST_V45), 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - 0.5 * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
+    want = w.usual * w.wn * save * mood * np.where(w.jobless, pick(w, LOST, LOST_V45), 1) - 0.5 * np.maximum(0, pay - more - w.pay_usual) - RATE_CUT * more   # 임금 수준(w.wn, K4)에 맞춰 명목으로 쓴다
     if w.policy.prudence != "off":                               # 소비의 경기 반응 (v10)
         u = self_emp.u_rate(w)                                   # 일을 찾는 가게 전 주인이 평소보다 많은 만큼도 (v35)
         if w.u_ref is None:
             w.u_ref = u
         w.fear += PREC_LAG * ((u - w.u_ref) - w.fear)            # 실업률이 평소보다 얼마나 높은지 천천히 알아챈다
-        w.u_ref += 0.03 * (u - w.u_ref)                          # 평소 수준도 천천히 따라간다
+        w.u_ref += SETTLE * (u - w.u_ref)                          # 평소 수준도 천천히 따라간다
         short = np.where(w.jobless, 0, w.pay / 12 * w.wn - w.earn)   # 일하는 사람이 일감이 줄어 덜 번 돈
         want = want * (1 - pick(w, PREC, PREC_V48, 49) / 100 * w.fear) - pick(w, MPC_Y, MPC_Y_V45) * short
     if estate.on(w):                                             # 그해 더(덜) 낼 보유세의 HOLD_CUT만큼 덜(더) 쓴다 (v14, v48)
@@ -156,7 +158,7 @@ def household(w):
     w.debt = np.maximum(0, w.debt - w.debt / 360) + unpaid
     back = credit.repay(w, tight)                                # 그만큼 빚도 덜 남는다 (v50)
     w.last_demand, w.demand = w.demand, spend.sum() / w.p / w.total   # 실제로 산 양 = 쓴 돈 / 물가 (K4를 끄면 물가 1)
-    w.normal += 0.03 * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
+    w.normal += SETTLE * (w.demand - w.normal)                     # 새 매출 수준에 천천히 익숙해진다
     w.flow = (w.net - pay - rent - spend + unpaid).sum() - back
 
 

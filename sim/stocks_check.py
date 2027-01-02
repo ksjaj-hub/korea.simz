@@ -3,6 +3,7 @@ import numpy as np
 from base import Policy, load
 from korea import build, step
 import stocks
+import verdict
 
 homes = load()
 SEEDS = range(1, 21)
@@ -42,11 +43,18 @@ if __name__ == "__main__":
     cases = {"주가 급등 +30%": (Policy(), stocks.SCENARIOS["boom"], 0), "주가 급락 −30%": (Policy(), stocks.SCENARIOS["crash"], 0),
              "거래세 +0.05%p (0.25%)": (Policy(stx=0.05), 1, 0), "거래세 −0.05%p (코스피 거래세 폐지)": (Policy(stx=-0.05), 1, 0),
              "기준금리 +1%p": (Policy(), 1, 1.0)}
+    use = w.usual.sum() * 12 * w.scale * 1e-4                      # 가계 소비 (조/년)
+    verdict.within("주식을 꺼도 기준 세계가 같음, 가장 큰 차이", max(np.max(np.abs(mean(base, k) - mean(off, k))) for k in ("demand", "seoul", "rest", "jobless")), 0, 0.01, "주가가 그대로면 효과가 없어야 한다")
     for name, (p, mood, shock) in cases.items():
         x = logs(p, mood, shock)
         d = {k: mean(x, k) - mean(base, k) for k in KEYS}
+        if mood != 1:
+            verdict.near(f"{name}, 1년 뒤 소비 (%)", d["demand"][11], (mood - 1) * tot * 0.013 / use * 100, 0.5, "한국은행 2026: 평가이익 1만원에 소비 130원. 경기로 되먹임이 있어 ±50% (v59가 정함)")
+        if p.stx:
+            verdict.true(f"{name}, 세수가 세율과 같은 쪽", d["stx"][:12].sum() * p.stx > 0, "세율이 낮을 때는 올리면 더 걷힌다")
         spend = [np.mean([(a["spent"][a["rank"] == q].sum() / b["spent"][b["rank"] == q].sum() - 1) * 100 for a, b in zip(x, base)]) for q in range(5)]
         print(f"{name}: 주가 6개월 {d['kospi'][5]:+.1f} 24개월 {d['kospi'][-1]:+.1f}, 증권거래세 1년 {d['stx'][:12].sum():+.2f}조 2년 {d['stx'].sum():+.2f}조, "
               f"소비 1년 {d['demand'][11]:+.2f}%p 2년 {d['demand'][-1]:+.2f}%p, 서울 집값 2년 {d['seoul'][-1]:+.2f}% 그 외 {d['rest'][-1]:+.2f}%, "
               f"실업률 최대 {max(d['jobless'], key=abs):+.2f}%p, 2년 나라 살림 {d['fiscal'][-1]:+.1f}조, 분위별 2년 소비 " + " ".join(f"{s:+.2f}" for s in spend))
     print("비교: 한은 2026 주식 자산효과 1.3%(평가이익 1만원에 소비 130원). 2026년 1~5월 증권거래세 5.4조 + 농특세 7.7조(그해 지수 5,000→7,800)")
+    verdict.done()

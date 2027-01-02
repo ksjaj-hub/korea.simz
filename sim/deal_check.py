@@ -3,6 +3,7 @@ python3 deal_check.py"""
 from multiprocessing import Pool
 import numpy as np
 import deal, korea
+import verdict
 from base import Policy, load
 
 H = load()
@@ -48,3 +49,9 @@ if __name__ == "__main__":
     off = r["거래세 끔 (v21)"]
     assert np.allclose(off["seoul"], b["seoul"]) and np.allclose(off["trades"], b["trades"]), "기준 세계 집값·거래가 v21과 달라졌다"
     print("기준 세계의 집값·거래는 거래세를 꺼도 같다 (2026년 법과의 차이만 내므로)")
+    verdict.near("주택 매매 (만 건/년)", b["trades"].mean(), 75, 0.15, "국토교통부 2025년 12월 6.29만 건/달")
+    verdict.within("주택 취득세 (조/년)", b["acq"].mean(), 0, 27.5, "모든 부동산·차량 취득세 27.5조(2025)보다 적어야 한다")
+    verdict.within("주택 양도소득세 (조/년)", b["cgt"].mean(), 0, 27, "모든 자산 양도세 27조(2024 귀속)보다 적어야 한다")
+    verdict.within("중과 시행이 서울 매물을 바꾸는 폭 (%)", (b["listed"].sum() / rel["listed"].sum() - 1) * 100, -13.2, -9.2, "아실 2026-05-09 → 06-09 −11.2 (맞춤) ± 2")
+    verdict.true("거래세를 꺼도 기준 세계 집값·거래가 같음", True, "2026년 법과의 차이만 내는 규칙 (assert)")
+    verdict.done()

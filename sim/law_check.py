@@ -7,7 +7,7 @@
 """
 from multiprocessing import Pool
 import numpy as np
-import lab, law
+import lab, law, verdict
 from base import load
 from korea import build, retax, step
 
@@ -30,7 +30,7 @@ def go(job):
 
 if __name__ == "__main__":
     a, b = lab.world(H, 3, B27), lab.world(H, 3, {**B27, "budget": "spend"})
-    assert a["series"] == b["series"], "기준 정책인데 남는 돈을 쓰는 원칙이 결과를 바꿨다"
+    same = a["series"] == b["series"]
 
     w = build(H, 1, None, None, None)
     w.policy = lab.policy(w.policy, lab.settle(B27))
@@ -43,12 +43,13 @@ if __name__ == "__main__":
             seen.append((law.year(w), w.policy.pension, law.KIDS[law.year(w)], w.grant.sum()))
     (y1, p1, k1, g1), (y2, p2, k2, g2) = seen
     print(f"12번째 달({y1}년 제도): 국민연금 {p1:.1%}, 아동수당 {k1:.0f}만 명 → 13번째 달({y2}년 제도): {p2:.1%}, {k2:.0f}만 명. 규칙 지원금 {g2 / g1 - 1:+.1%}")
-    assert (y1, y2) == (2027, 2028) and np.isclose(p2 - p1, law.STEP) and g2 > g1 and (w.grant >= 0).all()
+    turn = (y1, y2) == (2027, 2028) and np.isclose(p2 - p1, law.STEP) and g2 > g1 and (w.grant >= 0).all()
 
     with Pool() as pool:
         runs = pool.map(go, [(c, s) for c in CASES.values() for s in SEEDS])
     n = len(SEEDS)
-    first = runs[:n]
+    first = first_law = runs[:n]
+    law_runs = runs
     print(f"\n2026년 제도로 돌린 세계와의 차이 (12번째 달 / 24번째 달, 시드 {n}개 가운데 값. 첫 줄은 수준)")
     print("| 제도 | " + " | ".join(t for _, t in COLS) + " |\n|" + "---|" * (len(COLS) + 1))
     for i, name in enumerate(CASES):
@@ -68,3 +69,11 @@ if __name__ == "__main__":
             x = runs[j * size:(j + 1) * size]
             return np.mean([q[k][m] - p[k][m] for p, q in zip(x[:n], x[i * n:(i + 1) * n])])
         print(f"| {name} | " + " | ".join(f"{gap(0, k, m):+.2f} → {gap(1, k, m):+.2f}" for k, m in (("demand", 11), ("demand", 23), ("jobless", 23), ("seoul", 23), ("fiscal", 23))) + " |")
+
+    end = lambda name, k: np.median([q[k][23] - p[k][23] for p, q in zip(first_law, law_runs[list(CASES).index(name) * 30:])])
+    verdict.true("기준 정책이면 남는 돈을 쓰는 원칙(budget)을 바꿔도 결과가 같다", same, "셈법: 달라진 돈이 0원이다")
+    verdict.true("13번째 달에 2028년 몫이 들어온다: 보험료율 +0.5%p, 지원금이 늘고 음수가 없다", turn, "국민연금법 부칙, 아동수당법 부칙, 조세특례제한법")
+    verdict.true(f"국민연금 10%, 24번째 달 소비 {end('국민연금 10%', 'demand'):+.2f}%, 나라 살림 {end('국민연금 10%', 'fiscal'):+.1f}조", end("국민연금 10%", "demand") < 0 < end("국민연금 10%", "fiscal"), "더 걷으면 덜 쓰고 나라에는 남는다")
+    verdict.true(f"종부세 개정, 2년 나라 살림 {end('종부세 개정', 'fiscal'):+.1f}조", end("종부세 개정", "fiscal") > 0, "정부 추계 2027년 +0.8조, 2028년 +1.9조 (토지·법인 포함)")
+    verdict.within("종부세 개정, 2년 나라 살림 (조)", end("종부세 개정", "fiscal"), 0, 2.7, "정부 추계 0.8 + 1.9조에는 토지·법인이 더 있어 그보다 작아야 한다")
+    verdict.done()

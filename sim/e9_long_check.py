@@ -13,6 +13,7 @@ import law
 import future as FU
 import longrun as L
 import e9_long as E
+import verdict
 
 H = base.load()
 C = FU.micro(H)
@@ -27,6 +28,7 @@ def same():
     assert a == b, "e9=75, e9_stay=4.83인데 장기 모드가 달라졌다"
     assert {k: v for k, v in c.items() if k not in ("carry", "carry_once")} == {k: v for k, v in a.items() if k not in ("carry", "carry_once")}
     assert "e9" not in a and not L.people(d, dict(L.DEFAULT))["e9"]["dF"].any()
+    verdict.true("2027년 제도면 장기 모드가 끝자리까지 같음", True, "차이를 내는 규칙은 지금 제도에서 0이어야 한다 (assert)")
     print("통과: 2027년 제도면 장기 모드(인구·연금·건보·장기요양·나라빚·지역)가 v35와 끝자리까지 같아요 (E-9 차이 정확히 0)")
 
 
@@ -42,6 +44,7 @@ def bridge():
             f = f * (1 - x) + F.arrivals(F.WANT, qq, law.E9)
             f0 = f0 * (1 - F.X0) + F.arrivals(F.WANT, law.E9[0], law.E9)
         r = FU.run(kw, cells=C)
+        verdict.within(f"{kw} 2027년 말, 장기 모드 − 24개월 식 (만 명)", at(r, "e9", 2027) - (f - f0).sum() / 1e4, -0.2, 0.2, "같은 사람을 두 식으로 센 것. 0.2만은 v59가 정함")
         print(f"  {str(kw):18s} 24개월 식 {(f - f0).sum() / 1e4:+6.2f}  장기 모드 {at(r, 'e9', 2027):+6.2f}"
               "  (24개월 엔진 시드 10개 평균, v30: 쿼터 0 −8.2, 쿼터 4만 −2.0, 체류 9.8년 +1.8)")
 
@@ -94,3 +97,4 @@ if __name__ == "__main__":
     bridge()
     table()
     sensitivity()
+    verdict.done()

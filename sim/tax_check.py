@@ -10,6 +10,7 @@
 import numpy as np
 from base import Policy, Rule, World, load
 import tax
+import verdict
 
 TAX_Q = [24, 71, 175, 351, 1875]
 INSURE_Q = [46, 180, 355, 594, 1150]
@@ -33,7 +34,7 @@ def made(policy, homes=None):
 if __name__ == "__main__":
     w = made(Policy(tax="2026"))
     kept = tax.OTHER
-    print(f"맞춘 값 OTHER: 다시 찾으면 {tax.fit_other(w):.4f}, 코드의 값 {kept:.4f} (근로소득세/총급여 6.46%에 맞춤)")
+    print(f"맞춘 값 OTHER: 다시 찾으면 {(again := tax.fit_other(w)):.4f}, 코드의 값 {kept:.4f} (근로소득세/총급여 6.46%에 맞춤)")
     tax.OTHER = kept
     w = made(Policy(tax="2026"))
     q = np.empty(w.n, int)
@@ -53,3 +54,10 @@ if __name__ == "__main__":
     eq = lambda x: x / np.sqrt(size)
     print(f"\n균등화 지니: 세전 경상소득 {gini(eq(w.income), size):.3f}, 처분가능소득 {gini(eq(w.income - w.tax_year - w.insure_year), size):.3f}"
           f" (실제 처분가능소득 0.327). flat 세금이면 {gini(eq(w.income * (1 - tax.FLAT)), size):.3f}")
+    verdict.within("다시 맞춘 공제 몫 − 코드의 값", again - kept, -0.001, 0.001, "맞춤(C)이 그대로인지")
+    for k in range(5):
+        verdict.near(f"{k + 1}분위 보험료", w.insure_year[q == k].mean(), INSURE_Q[k], 0.15, "2026년 가계금융복지조사")
+    verdict.near("전체 보험료", w.insure_year.mean(), 465, 0.15, "2026년 가계금융복지조사")
+    verdict.within("전체 소득세+지방소득세 (만원)", w.tax_year.mean(), 0.7 * 500, 500, "조사의 '세금' 500만원에는 재산세·자동차세가 더 들어 있다")
+    verdict.within("소득세 전국 합계 (조)", w.tax_year.sum() / 1.1 * homes_real / 1e8, 68.4, 130.5, "근로소득세만(68.4)보다 많고 양도·이자·배당까지(130.5)보다 적어야 한다")
+    verdict.done()

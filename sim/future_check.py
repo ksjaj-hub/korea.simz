@@ -6,6 +6,7 @@ from multiprocessing import Pool
 import numpy as np
 import future as F
 import longrun as L
+import verdict
 from base import load
 
 
@@ -22,11 +23,10 @@ def funds_table(r):
     print(f"  장기요양 인정자 2025년 {at(r, 'ltc_who', 2025):.0f}만 (123.5만), 2050년 {at(r, 'ltc_who', 2050):.0f}만, 2072년 {at(r, 'ltc_who', 2072):.0f}만")
 
 
-def debt_table(r, cells):
+def debt_table(r, old, cells):
     print("\n국가채무 (D1, GDP 대비 %)                              [모형 / 기관]")
     years = (2025, 2027, 2030, 2040, 2050, 2065, 2072)
     line = lambda x: "".join(f"{at(x, 'debt_ratio', y):7.1f}" for y in years)
-    old = F.run(dict(plan="v55"), cells=cells)
     print("  해                            2025   2027   2030   2040   2050   2065   2072")
     print("  모형                        " + line(r))
     print("  모형, 반도체 값이 되돌아가면" + line(old) + "   (GDP가 옛 전망대로. v55까지의 기본)")
@@ -90,9 +90,21 @@ if __name__ == "__main__":
         print("HI_X, LTC_X =", F.fit(cells=cells))
         sys.exit()
     r = F.run({}, cells=cells)
+    old = F.run(dict(plan="v55"), cells=cells)                    # GDP가 2025-09 기관 전망 때의 옛 전망대로
     pop = L.people(L.load(), {**L.DEFAULT})["pop"].sum(axis=1)
     funds_table(r)
-    debt_table(r, cells)
+    debt_table(r, old, cells)
     region_table(r)
     bridge_table(r, cells, pop)
     carry_table(H, cells, r)
+    moef, nabo = "기재부 제3차 장기재정전망 (2025-09)", "국회예산정책처 (2025-09)"
+    verdict.within("건강보험 준비금이 바닥나는 해", r["hi_empty"], 2031, 2035, f"{moef} 2033 ± 2")
+    verdict.within("장기요양 준비금이 바닥나는 해", r["ltc_empty"], 2029, 2031, f"{moef} 2030 ± 1")
+    verdict.near("장기요양 2065년 지출 (조)", at(r, "ltc_spend", 2065), 203, 0.15, "건보공단 추계 203")
+    verdict.near("장기요양 인정자 2025년 (만)", at(r, "ltc_who", 2025), 123.5, 0.05, "건보공단 123.5")
+    # 2025-09 기관 전망은 옛 GDP로 나눈 값이라 옛 GDP로 돌린 모형과 견준다 (v56). 새 GDP로 낸 먼 앞날 전망은 아직 어느 기관에도 없다
+    verdict.within("나랏빚 2030년, 새 GDP (GDP의 %)", at(r, "debt_ratio", 2030), 41.5, 43.5, "국회예산정책처 중기 전망 42.5 ± 1")
+    verdict.near("나랏빚 2065년, 옛 GDP (GDP의 %)", at(old, "debt_ratio", 2065), 156.3, 0.15, moef)
+    verdict.near("나랏빚 2072년, 옛 GDP (GDP의 %)", at(old, "debt_ratio", 2072), 173.0, 0.15, nabo)
+    verdict.near("서울 인구 2052년 (만)", at(r, "seoul", 2052), 793, 0.02, "통계청 시도별 장래인구추계")
+    verdict.done()

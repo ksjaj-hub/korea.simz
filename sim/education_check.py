@@ -4,6 +4,7 @@ python3 education_check.py"""
 from multiprocessing import Pool
 import numpy as np
 import education, korea
+import verdict
 from base import Policy, load
 
 H = load()
@@ -49,6 +50,13 @@ if __name__ == "__main__":
     print(f"   사교육 참여율 {(k * w.edu_P).sum() / k.sum() * 100:.1f}% (실제 75.7%), 참여 학생 1인당 {f.sum() / (k * w.edu_P).sum():.1f}만원 (실제 60.4만)")
     below, _ = education.spread(education.per_kid(w, f))
     print(f"   참여 학생 학원비가 지수분포라 볼 때 공제 한도(월 25만) 아래에서 쓰는 돈 몫 {(f * below).sum() / f.sum() * 100:.0f}%")
+    survey = "2025년 초중고 사교육비조사"
+    verdict.near("학생 (만 명)", k.sum() * w.scale, 502, 0.02, survey)
+    verdict.near("학생 1인당 월 사교육비 (만원)", f.sum() / k.sum(), 45.8, 0.15, survey)
+    verdict.near("사교육비 1년 총액 (조)", f.sum() * 12 * w.scale * 1e-4, 27.5, 0.15, survey)
+    verdict.near("월소득 300만 미만 1인당 (만원)", f[pay < 300].sum() / k[pay < 300].sum(), 19.2, 0.05, f"{survey} (맞춤)")
+    verdict.near("월소득 800만 이상 1인당 (만원)", f[pay >= 800].sum() / k[pay >= 800].sum(), 66.2, 0.05, f"{survey} (맞춤)")
+    verdict.within("사교육 참여율 (%)", (k * w.edu_P).sum() / k.sum() * 100, 70.7, 80.7, f"{survey} 75.7 ± 5")
     with Pool() as pool:
         got = pool.map(one, [(n, s) for n in CASES for s in SEEDS])
     r = {n: got[i * len(SEEDS):(i + 1) * len(SEEDS)] for i, n in enumerate(CASES)}
@@ -70,3 +78,7 @@ if __name__ == "__main__":
     for n in ("학원비 공제 15%", "바우처 10만 (교육급여 대상)", "바우처 10만 (소득 아래 50%)"):
         print(f"   {n}: 5분위 / 1분위 {np.mean([p['q_fee'][4] / p['q_fee'][0] for p in r[n]]):.2f}배, 연말정산 환급 {np.mean([p['refund'] for p in r[n]]):.2f}조(2년째 2월)")
     print("   공제는 한도(학생 1명 연 300만, 월 25만) 아래로 쓰는 집만 학원비를 늘리고, 많이 쓰는 집은 돌려받은 돈만 소득으로 받는다.")
+    ratio = lambda n: np.mean([p["q_fee"][4] / p["q_fee"][0] for p in r[n]])
+    verdict.true("아래 50%에만 주는 바우처는 학원비 격차를 줄임", ratio("바우처 10만 (소득 아래 50%)") < g, "못사는 집만 학원비를 더 쓴다")
+    verdict.within("바우처 10만원 가운데 학원비로 새로 느는 몫", np.mean([p["fee"] - a["fee"] for a, p in zip(b, r["바우처 10만 (소득 아래 50%)"])]) / np.mean([p["cost"] for p in r["바우처 10만 (소득 아래 50%)"]]), 0, 1, "준 돈보다 더 늘 수 없다")
+    verdict.done()

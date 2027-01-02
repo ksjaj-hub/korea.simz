@@ -6,7 +6,7 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 import numpy as np
-import corp, squeeze
+import corp, squeeze, verdict
 
 API = Path(__file__).resolve().parent.parent / "data" / "api"
 CHIPS = ("005930", "000660")             # 삼성전자, SK하이닉스
@@ -139,3 +139,9 @@ if __name__ == "__main__":
         print(f"   한전 영업이익 {kepco.get(2021, float('nan')):.1f} → {kepco.get(2022, float('nan')):.1f}조. 가스공사 손실은 미수금으로 쌓임(2022년 약 +8.4조, 다트 영업이익엔 안 보임)")
     pub = (sq - sq2) + 8.4
     print(f"   공기업 약 {pub:.0f}조 / (공기업 + 민간 {sq2:.0f}조) = {pub / (pub + sq2):.2f} → squeeze.UTIL {squeeze.UTIL} (비상장 민간 몫을 생각해 조금 낮춤)")
+    listed = "OpenDART 상장사 2015~2025"
+    verdict.within("corp.LEVER_DART", corp.LEVER_DART, np.percentile(boot, 5), np.percentile(boot, 95), f"{listed}, 회사 묶음 부트스트랩 5~95%")
+    verdict.within("corp.CHIP_BUST_DART", corp.CHIP_BUST_DART, ofs[2023][1] / ofs[2022][1] - 0.03, ofs[2019][1] / ofs[2018][1] + 0.03, f"{listed}, 반도체 불황 두 번 (± .03)")
+    verdict.within("corp.CHIP_DART − 다시 셈한 몫", corp.CHIP_DART - tax26 / corp.TAX0, -0.05, 0.05, "2026년 분기 실적과 4분기 컨센서스")
+    verdict.within("squeeze.UTIL − 다시 셈한 몫", squeeze.UTIL - pub / (pub + sq2), -0.05, 0.05, f"{listed}, 2022년 영업이익률")
+    verdict.done()

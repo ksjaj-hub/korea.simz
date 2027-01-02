@@ -1,7 +1,8 @@
 """검사: 돈, 집, 보증금이 저절로 생기거나 사라지지 않는지 매달 확인한다."""
 from dataclasses import replace
+from multiprocessing import Pool
 import numpy as np
-import estate, lab
+import bands, estate, lab
 from base import OWN, RENT, Policy, load
 from korea import build, crowd, run, step
 from variables import ALL
@@ -40,9 +41,13 @@ cases = [(None, None, None), (("hope", 0.9, 300), None, None), (("worry", 1.0, 1
          (None, Policy(hire="off", vat=0.05, corp_rate=-3), None), (("hope", 0.9, 300), Policy(vat=0.0, corp_rate=-3, shock=-2, auto_rate=False, tax_shift=-0.03, budget="spend"), None),   # 매출이 늘어 더 뽑는 호황 (v55)
          (None, L27, None), (("worry", 1.0, 1000), replace(L27, coupon=20, min_wage=1.25, pension=0.13, tax_shift=0.02, budget="spend"), None), (("hope", 0.9, 300), replace(L27, jongbu="2026", cgt="relief", acq_x=0.5, gap_ban=False, shock=2, auto_rate=False), None),   # 2027년 제도와 13번째 달의 2028년 몫 (v56)
          (None, Policy(auto_rate=False), 2008), (None, Policy(auto_rate=False), 2021)]   # 실제 변수를 모두 켠 해
-for seed in range(1, 6):
-    for word, policy, year in cases:
-        w = build(homes, seed, policy, None, word and (*word[:2], crowd(n, word[2], seed)), year, tuple(ALL.values()) if year else ())
+
+
+def ledger(seed, i, draw=None):
+    """i번째 나라를 돌리며 매달 장부를 맞춰 본다. draw면 규칙 숫자도 새로 뽑는다(v59): 숫자를 폭 끝까지 옮겨도 돈이 새면 안 된다."""
+    word, policy, year = cases[i]
+    with bands.moved(bands.draw(draw) if draw else {}) as rule:
+        w = build(homes, seed, policy, rule, word and (*word[:2], crowd(n, word[2], seed)), year, tuple(ALL.values()) if year else ())
         homes_of = lambda: [((w.tenure == OWN) & (w.region == k)).sum() + ((w.lord >= 0) & (w.region == k)).sum() for k in range(2)]
         owners = homes_of()                                          # 사는 집 + 다주택자가 세 놓은 집 (v14)
         stock = lambda: np.sort(np.concatenate([w.value[w.value > 0], w.unit_value[w.lord >= 0]]))
@@ -61,6 +66,11 @@ for seed in range(1, 6):
             assert np.isclose(w.deposit.sum(), dep - w.deposit_flow), "보증금이 안 맞는다"
             assert min(w.cash.min(), w.debt.min(), w.deposit.min(), w.fee.min(), w.stock.min()) >= -1e-6, "음수 돈이 생겼다"
             assert ((w.firm >= 0) <= w.works).all() and all(np.isfinite(v) for v in w.log[-1].values())
+
+
+JOBS = [(seed, i) for seed in range(1, 6) for i in range(len(cases))] + [(6, i, i % bands.DRAWS + 1) for i in range(len(cases))]
+with Pool() as pool:                                              # 나라마다 따로라 코어에 나눠도 결과는 같다
+    pool.starmap(ledger, JOBS, chunksize=4)
 for mood, p in ((0.4, Policy()), (0.4, Policy(mfloor=1.8, mcap=1.5)), (1.6, Policy(mcap=0.25))):   # 주가 폭락·급등과 빚투 (v26)
     w = build(homes, 5, p, None, None)
     w.k_mood = mood
@@ -85,4 +95,4 @@ assert w.lord[s] >= 0 and w.deposit[s] >= 0, "갭투자로 판 집의 전세금�
 a, b = run(homes, 24, 3).log, run(homes, 24, 3).log
 assert a == b, "같은 나라인데 결과가 다르다"
 assert a == run(homes, 24, 3, word=("worry", 0.9, crowd(n, 0, 3))).log, "아무도 못 들었는데 달라졌다"
-print(f"통과: {len(cases) * 5}가지 나라를 12~60개월씩, 매달 돈·집·보증금을 검사했어요")
+print(f"통과: {len(JOBS)}가지 나라를 (그중 {len(cases)}가지는 규칙 숫자도 새로 뽑아) 12~60개월씩, 매달 돈·집·보증금을 검사했어요")

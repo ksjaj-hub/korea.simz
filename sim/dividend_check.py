@@ -3,6 +3,7 @@ python3 dividend_check.py"""
 from multiprocessing import Pool
 import numpy as np
 import dividend, korea
+import verdict
 from base import Policy, load
 
 H = load()
@@ -49,3 +50,9 @@ if __name__ == "__main__":
     a, c = r["기준"], r["배당 끔"]
     assert all(x == y for x, y in zip(a, c)), "기준 세계가 v23과 달라졌다"
     print("기준(2026년 법)은 배당을 꺼도 끝자리까지 같다 (법과의 차이만 냄)")
+    verdict.within("가계 배당 (조/년)", d.sum() * s, 20.4, 35, "국세청 2023년 귀속: 상위 1%가 20.4조 = 58%. 모두 약 35조이고 외국인 몫을 빼면 더 작다")
+    verdict.within("배당 받는 집 상위 1% 몫 (%)", top[:round(0.01 * (d > 0).sum())].sum() / d.sum() * 100, 56, 60, "국세청 58.0 (맞춤)")
+    verdict.within("한 해 2,000만원 넘게 받는 집 (만)", (d > 2000).sum() * w.scale, 15, 30, "금융소득 종합과세 약 30만(이자 포함)보다 적어야 한다. 아래 끝은 v59가 정함")
+    verdict.within("2026년 법이 덜 걷는 돈 (조)", (dividend.tax(w, d, "old") - dividend.tax(w, d, "2026")).sum() * s, 0.15, 0.25, "정부 추계 약 0.2 (맞춤)")
+    verdict.true("배당 규칙을 꺼도 기준 세계가 같음", True, "법과의 차이만 내는 규칙 (assert)")
+    verdict.done()

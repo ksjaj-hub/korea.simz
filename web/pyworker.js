@@ -1,6 +1,6 @@
 // 브라우저 안의 파이썬(Pyodide)으로 sim 폴더의 엔진을 그대로 돌리는 일꾼. 화면(lab.js)이 여러 개를 띄워 시드를 나눠 맡긴다.
 // 파이썬 엔진이 유일한 원본이라 화면용 엔진을 따로 맞출 필요가 없다.
-const FILES = ["base.py", "law.py", "korea.py", "company.py", "government.py", "housing.py", "rate.py", "rumor.py", "school.py", "tax.py", "welfare.py", "labor.py", "money.py", "industry.py", "corp.py", "estate.py", "stocks.py", "oil.py", "commodity.py", "self_emp.py", "deal.py", "basket.py", "dividend.py", "margin.py", "foreign.py", "seasonal.py", "education.py", "carbon.py", "squeeze.py", "credit.py", "tax_flow.py", "lab.py", "homes.csv",
+const FILES = ["base.py", "law.py", "korea.py", "company.py", "government.py", "housing.py", "rate.py", "rumor.py", "school.py", "tax.py", "welfare.py", "labor.py", "money.py", "industry.py", "corp.py", "estate.py", "stocks.py", "oil.py", "commodity.py", "self_emp.py", "deal.py", "basket.py", "dividend.py", "margin.py", "foreign.py", "seasonal.py", "education.py", "carbon.py", "squeeze.py", "credit.py", "tax_flow.py", "bands.py", "lab.py", "homes.csv",
   "longrun.py", "people/by_age.csv", "people/mortality.csv", "people/fertility.csv", "people/migration.csv", "people/components.csv",
   "future.py", "e9_long.py", "visas.py", "residency.py", "people/regions.csv", "people/sido.csv"];
 let ready;
@@ -29,10 +29,7 @@ if L_: L_["homes"] = H
 json.dumps({'base': future.run({}, D, C, R=R), 'policy': future.run(json.loads(cj), D, C, lab=L_, R=R)})`)) });
     return;
   }
-  const py = await ready, { job, c, seeds } = e.data;
-  py.globals.set("cj", JSON.stringify(c));
-  for (const s of seeds) {
-    py.globals.set("seed", s);
-    postMessage({ job, seed: s, world: JSON.parse(py.runPython("json.dumps(lab.world(H, seed, json.loads(cj)))")) });
-  }
+  const py = await ready, { job, at, c, seed, draw } = e.data;         // 세계 하나. draw가 있으면 규칙 숫자도 그 번호로 새로 뽑는다 (v59)
+  py.globals.set("cj", JSON.stringify(c)); py.globals.set("seed", seed); py.globals.set("draw", draw || 0);
+  postMessage({ job, at, world: JSON.parse(py.runPython("json.dumps(lab.world(H, seed, json.loads(cj), draw=draw or None))")) });
 };
