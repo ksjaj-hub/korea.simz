@@ -10,7 +10,7 @@ def left(year):
 
 def start(w):
     owners = (w.tenure == OWN).mean() * count(HOUSEHOLD, w.year)
-    w.extra = (left(w.year) - left(2025)) / owners / 12          # 모형의 '평소'가 2025년이라 그해와의 차이만 쓴다
+    w.extra[:] = (left(w.year) - left(2025)) / owners / 12          # 모형의 '평소'가 2025년이라 그해와의 차이만 쓴다
 
 
 def step(w):
